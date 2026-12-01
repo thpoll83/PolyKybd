@@ -11,6 +11,11 @@ Writes, next to this script:
 - layout_e_legends.png  one 72x40 legend cell per key (white on black), for the renderer
 - numpad_n1.kle.json, numpad_n1.qmk.json  the 20-key number block N1, 5x4 matrix
 
+    python3 export_layout_e.py --layout E3
+
+writes only the renderer input for layout E3: layout_e3_keys.json (with the status display
+and expansion port areas) and layout_e3_legends.png.
+
 The legends need a TrueType font: DejaVu Sans by default (Debian/Ubuntu: apt install
 fonts-dejavu-core), or any other with --font PATH. After a change here, rebuild the trace
 tool (make_trace_tool.py), which embeds layout_e_keys.json.
@@ -55,11 +60,11 @@ def find_font(path=None):
                      "or pass --font PATH to another TrueType font")
 
 
-def keys():
-    t.check_cuts(t.place(E))            # every key on one side of the split line
+def keys(layout=E):
+    t.check_cuts(t.place(layout))       # every key on one side of the split line
     out = []
     order = "ntcsb"
-    for r, x, w, lab in t.place(E):
+    for r, x, w, lab in t.place(layout):
         out.append({"row": order.index(r), "x": x, "w": w, "label": lab,
                     "half": "left" if x < t.CUT[r] else "right",
                     "legend": RENDER_LEGEND.get(lab, lab.split("|")[0])})
@@ -136,11 +141,32 @@ def export_numpad():
     print("numpad", len(ks), "keys")
 
 
+def export_e3():
+    """Renderer input for E3: keys, legends and the cut-outs above the arrows (U, from the
+    top of the number row; size in mm). The port area is the lid flange; its plate
+    cut-out is 2 mm smaller (parts/cover_insert/cover_insert.scad)."""
+    e3 = next(l for l in t.STATUS if l["name"].startswith("E3:"))
+    ks = keys(e3)
+    legends(ks, os.path.join(HERE, "layout_e3_legends.png"))
+    areas = [{"what": "display" if lab.startswith("status") else "port", "half": "right",
+              "x": x, "y": y, "w_mm": w, "h_mm": h}
+             for x, y, w, h, lab, cls in e3["areas"] if cls == "area"]
+    json.dump({"cut": t.CUT, "pitch_mm": 19.05, "cell": [72, 40], "keys": ks, "areas": areas},
+              open(os.path.join(HERE, "layout_e3_keys.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    for half in ("left", "right"):
+        print(half, sum(k["half"] == half for k in ks), "keys")
+
+
 def main():
     global FONT
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--font", help="TrueType font for the legends (default DejaVu Sans)")
-    FONT = find_font(ap.parse_args().font)
+    ap.add_argument("--layout", default="E", choices=("E", "E3"), help="E (default, all files) or E3 (render input only)")
+    a = ap.parse_args()
+    FONT = find_font(a.font)
+    if a.layout == "E3":
+        export_e3()
+        return
     ks = keys()
     assign_matrix(ks)
     legends(ks, os.path.join(HERE, "layout_e_legends.png"))

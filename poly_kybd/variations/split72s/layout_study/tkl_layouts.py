@@ -293,15 +293,17 @@ def svg_board(layout, keys, oy):
     else:
         out.append(f'<text x="{(PAD+width)*U}" y="{by+(6.75+dy)*U}" class="note" text-anchor="end">'
                    f'{count(keys)} keys</text>')
+    labels = []                     # drawn after every area, so the module does not hide them
     for ax, ay, wmm, hmm, label, cls in layout.get("areas", []):
         px, py = (PAD + ax) * U, by + (ay + Y["n"] + dy) * U     # ay counts from the top key row
         w, h = wmm / MM_U * U, hmm / MM_U * U
         out.append(f'<rect x="{px:.1f}" y="{py:.1f}" width="{w:.1f}" height="{h:.1f}" rx="3" class="{cls}"/>')
         if cls == "area":
-            out.append(f'<text x="{px + w / 2:.1f}" y="{py + 9:.1f}" font-size="7.5" class="k">{esc(label)}</text>')
-            out.append(f'<text x="{px + w / 2:.1f}" y="{py + h - 3:.1f}" font-size="7.5" class="k">{wmm:g} x {hmm:g} mm</text>')
+            labels.append(f'<text x="{px + w / 2:.1f}" y="{py + 7:.1f}" font-size="6.5" class="k">{esc(label)}</text>')
+            labels.append(f'<text x="{px + w / 2:.1f}" y="{py + h - 2:.1f}" font-size="6.5" class="k">{wmm:g} x {hmm:g} mm</text>')
         elif label:
-            out.append(f'<text x="{px + w / 2:.1f}" y="{py + h / 2 + 3:.1f}" font-size="7" class="k" fill="#ddd">{esc(label)} {wmm:g} x {hmm:g}</text>')
+            labels.append(f'<text x="{px + w / 2:.1f}" y="{py + h / 2 + 3:.1f}" font-size="7" class="k" fill="#ddd">{esc(label)} {wmm:g} x {hmm:g}</text>')
+    out += labels
     return "\n".join(out), by + (7.1 + dy) * U, left, right
 
 
@@ -338,7 +340,7 @@ NUMPAD[2]["rows"] = _docked(COMPACT[2]["rows"], NP4)
 # expansion port lid (17 x 14 mm cut-out plus a 1 mm flange, parts/cover_insert) above the
 # arrow keys. The nav column goes; the arrows sit 0.25U right of the modifiers.
 DISPLAY_MM, EXPANSION_MM = (27.0, 26.0), (19.0, 16.0)
-CLEARANCE_MM = 1.0                                  # assumed gap around the display holder
+CLEARANCE_MM = 0.0          # the split72 plates cut 27 x 26 mm, the holder size (Edge.Cuts)
 DISPLAY_CUT_MM = (DISPLAY_MM[0] + 2 * CLEARANCE_MM, DISPLAY_MM[1] + 2 * CLEARANCE_MM)
 DISPLAY_MODULE_MM, DISPLAY_ACTIVE_MM = (27.0, 19.5), (21.7, 10.9)   # display_holder.scad
 MM_U = 19.05          # mm per key unit (U above is pixels per unit)
@@ -364,7 +366,7 @@ def _status_stack(cx_u, up_top_u, strip_top_u=0.0):
     cut-out above the port, display module and visible screen inside the cut-out. The
     free height is split into three equal gaps: above the cut-out, between cut-out and
     port, and between port and key. (On the split72 the gap between the display cut-out
-    and the port cut-out is 18.8 mm, from the J39 model offsets; 3U leaves 13.2 mm.)"""
+    and the port cut-out is 18.8 mm, on the plate Edge.Cuts; 3U leaves 17.2 mm in total.)"""
     free = (up_top_u - strip_top_u) - DISPLAY_CUT_MM[1] / MM_U - EXPANSION_MM[1] / MM_U
     gap_u = free / 3
     cut_top = strip_top_u + gap_u

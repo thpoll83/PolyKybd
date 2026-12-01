@@ -13,6 +13,10 @@ corner radii, the display pocket and the stem hole stay as they are; the display
 flush at the split line: the plate (z 3.4 to 5.0 mm, like the real one, no switch holes)
 PLATE_MARGIN wider than the keys on the outer edges, the case 4 mm wider than the plate.
 
+If LAYOUT_KEYS.json has "areas" (export_layout_e.py --layout E3), the plate gets the
+status display cut-out with the status display holder model in it, and the expansion
+port cut-out with its lid model (poly_kybd/models, as on J39 of the split72 boards).
+
 `joined` renders the halves touching; `apart` moves the right half 60 mm away and
 turns each half 8 degrees. Saves out.blend next to the PNG.
 
@@ -65,6 +69,9 @@ CW, CH = data["cell"]
 ROWS = "ntcsb"
 W = max(k["x"] + k["w"] for k in KEYS)           # layout width in U
 NROWS = max(k["row"] for k in KEYS) + 1
+AREAS = data.get("areas", [])
+MODELS = os.path.join(os.path.dirname(HERE), "poly_kybd", "models")
+FLANGE_MM = 2.0     # the lid flange is 2 mm larger than its plate cut-out (cover_insert.scad)
 
 
 def template():
@@ -228,6 +235,38 @@ def legend_mesh(half_keys, parent, t, dz, mat):
     return textured_parts._mesh("legends", verts, tris, uv, mat, parent)
 
 
+def add_areas(halves):
+    """Cut the display and port holes into the plate and put the insert models in them.
+
+    Model frames (poly_kybd/models/gen_inserts.py): the holder's cut-out is x 0..27,
+    y 0..26 with the plate top at z 2.5, and J39 turns it 180 degrees; the lid is centred
+    on the origin with its flange underside at z 0.4. Offsets z 2.5 and 4.6 put both on
+    the plate top (z 5.0), as on the split72 boards."""
+    for a in AREAS:
+        half = halves[a["half"]]
+        plate = bpy.data.objects[f"plate {a['half']}"]
+        x0, y1 = a["x"] * U, -a["y"] * U
+        x1, y0 = x0 + a["w_mm"], y1 - a["h_mm"]
+        cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+        if a["what"] == "display":
+            hole = (x0, y0, x1, y1)
+            model = key_scene.import_model(os.path.join(MODELS, "status_display_holder.wrl"),
+                                           (x1, y1, 2.5), (0.3937,) * 3, (0, 0, 180))
+        else:
+            hw, hh = (a["w_mm"] - FLANGE_MM) / 2, (a["h_mm"] - FLANGE_MM) / 2
+            hole = (cx - hw, cy - hh, cx + hw, cy + hh)
+            model = key_scene.import_model(os.path.join(MODELS, "cover_insert.wrl"),
+                                           (cx, cy, 4.6), (0.3937,) * 3, (0, 0, 0))
+        model.parent = half
+        hx0, hy0, hx1, hy1 = hole
+        cutter = prism(f"cut {a['what']}", [(hx0, hy0), (hx1, hy0), (hx1, hy1), (hx0, hy1)],
+                       PLATE_Z0 - 1, PLATE_Z1 + 1, (1, 1, 1), half)
+        cutter.hide_render = cutter.hide_viewport = True
+        mod = plate.modifiers.new(f"cut {a['what']}", "BOOLEAN")
+        mod.operation, mod.object = "DIFFERENCE", cutter
+        plate.modifiers.move(len(plate.modifiers) - 1, 0)       # cut before the bevel
+
+
 def fit_camera(sc, cam, objs, elev_rad, margin=0.04):
     """Move the camera back along its line of sight until every bounding-box corner of objs is inside
     the frame with `margin` (fraction of the frame) to spare. Never moves it closer."""
@@ -285,6 +324,7 @@ def main():
         legend_mesh(placed[h], halves[h], (tx, ty), dz, legend_mat)
         prism(f"case {h}", outline(h, CASE_MARGIN), CASE_Z0, CASE_Z1, (0.35, 0.35, 0.37), halves[h], 1.2)
         prism(f"plate {h}", outline(h, PLATE_MARGIN), PLATE_Z0, PLATE_Z1, (0.58, 0.59, 0.61), halves[h], 0.4)
+    add_areas(halves)
     # remove the template and its parts; only the board stays at the top level
     for o in list(troot.children_recursive) + [troot]:
         bpy.data.objects.remove(o, do_unlink=True)
@@ -348,7 +388,7 @@ def main():
     cam.constraints.new("TRACK_TO").target = tgt
     sc.render.resolution_x, sc.render.resolution_y = width, int(width * 9 / 16)
     # the cases and every key part: the caps stand 15 mm above the case
-    fit_camera(sc, cam, [o for o in board.children_recursive if o.type == "MESH"], e_)
+    fit_camera(sc, cam, [o for o in board.children_recursive if o.type == "MESH" and not o.hide_render], e_)
     studio.flag(sc)                     # black card in the caps' mirror direction
 
     sc.render.engine = "CYCLES"
