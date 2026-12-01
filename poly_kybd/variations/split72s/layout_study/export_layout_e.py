@@ -13,8 +13,8 @@ Writes, next to this script:
 
     python3 export_layout_e.py --layout E3
 
-writes only the renderer input for layout E3: layout_e3_keys.json (with the status display
-and expansion port areas) and layout_e3_legends.png.
+writes only the renderer input for layout E3: layout_e3_keys.json (with the status display,
+light sensor and expansion port areas) and layout_e3_legends.png.
 
 The legends need a TrueType font: DejaVu Sans by default (Debian/Ubuntu: apt install
 fonts-dejavu-core), or any other with --font PATH. After a change here, rebuild the trace
@@ -148,9 +148,9 @@ def export_e3():
     e3 = next(l for l in t.STATUS if l["name"].startswith("E3:"))
     ks = keys(e3)
     legends(ks, os.path.join(HERE, "layout_e3_legends.png"))
-    areas = [{"what": "display" if lab.startswith("status") else "port", "half": "right",
-              "x": x, "y": y, "w_mm": w, "h_mm": h}
-             for x, y, w, h, lab, cls in e3["areas"] if cls == "area"]
+    what = {"status display cut-out": "display", "light sensor": "sensor", "expansion port": "port"}
+    areas = [{"what": what[lab], "half": "right", "x": x, "y": y, "w_mm": w, "h_mm": h}
+             for x, y, w, h, lab, cls in e3["areas"] if cls in ("area", "sensor")]
     json.dump({"cut": t.CUT, "pitch_mm": 19.05, "cell": [72, 40], "keys": ks, "areas": areas},
               open(os.path.join(HERE, "layout_e3_keys.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     for half in ("left", "right"):

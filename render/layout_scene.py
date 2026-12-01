@@ -14,8 +14,8 @@ flush at the split line: the plate (z 3.4 to 5.0 mm, like the real one, no switc
 PLATE_MARGIN wider than the keys on the outer edges, the case 4 mm wider than the plate.
 
 If LAYOUT_KEYS.json has "areas" (export_layout_e.py --layout E3), the plate gets the
-status display cut-out with the status display holder model in it, and the expansion
-port cut-out with its lid model (poly_kybd/models, as on J39 of the split72 boards).
+status display cut-out with the status display holder model in it, the round light
+sensor hole, and the expansion port cut-out with its lid model (poly_kybd/models, as on J39 of the split72 boards).
 
 `joined` renders the halves touching; `apart` moves the right half 60 mm away and
 turns each half 8 degrees. Saves out.blend next to the PNG.
@@ -236,7 +236,8 @@ def legend_mesh(half_keys, parent, t, dz, mat):
 
 
 def add_areas(halves):
-    """Cut the display and port holes into the plate and put the insert models in them.
+    """Cut the display, sensor and port holes into the plate; put the insert models in
+    the display and port holes.
 
     Model frames (poly_kybd/models/gen_inserts.py): the holder's cut-out is x 0..27,
     y 0..26 with the plate top at z 2.5, and J39 turns it 180 degrees; the lid is centred
@@ -252,15 +253,23 @@ def add_areas(halves):
             hole = (x0, y0, x1, y1)
             model = key_scene.import_model(os.path.join(MODELS, "status_display_holder.wrl"),
                                            (x1, y1, 2.5), (0.3937,) * 3, (0, 0, 180))
+        elif a["what"] == "sensor":                      # round hole, nothing in it
+            hole, model = None, None
         else:
             hw, hh = (a["w_mm"] - FLANGE_MM) / 2, (a["h_mm"] - FLANGE_MM) / 2
             hole = (cx - hw, cy - hh, cx + hw, cy + hh)
             model = key_scene.import_model(os.path.join(MODELS, "cover_insert.wrl"),
                                            (cx, cy, 4.6), (0.3937,) * 3, (0, 0, 0))
-        model.parent = half
-        hx0, hy0, hx1, hy1 = hole
-        cutter = prism(f"cut {a['what']}", [(hx0, hy0), (hx1, hy0), (hx1, hy1), (hx0, hy1)],
-                       PLATE_Z0 - 1, PLATE_Z1 + 1, (1, 1, 1), half)
+        if model:
+            model.parent = half
+        if hole:
+            hx0, hy0, hx1, hy1 = hole
+            poly = [(hx0, hy0), (hx1, hy0), (hx1, hy1), (hx0, hy1)]
+        else:
+            r = a["w_mm"] / 2
+            poly = [(cx + r * math.cos(2 * math.pi * i / 48), cy + r * math.sin(2 * math.pi * i / 48))
+                    for i in range(48)]
+        cutter = prism(f"cut {a['what']}", poly, PLATE_Z0 - 1, PLATE_Z1 + 1, (1, 1, 1), half)
         cutter.hide_render = cutter.hide_viewport = True
         mod = plate.modifiers.new(f"cut {a['what']}", "BOOLEAN")
         mod.operation, mod.object = "DIFFERENCE", cutter
