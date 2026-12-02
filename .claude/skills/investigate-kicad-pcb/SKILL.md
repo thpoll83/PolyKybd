@@ -32,7 +32,8 @@ concrete lead.
 | **kiutils** | structured parse (footprints, pads, positions) | Correct pad world-position needs rotation **sign = −1**; validate against a known-good board. |
 | **kicad-tools** (`rjwalters` PyPI, `import kicad_tools as kt`) | pure-Python **DRC** | `IncrementalDRC(pcb, DesignRules(track_w, clearance, via_d, via_drill, hole))` then `.full_check()`; `kt.PCB.load(path)`; `.get_ratsnest()`. `net_count` is an **attribute**, not a method. `DRCReport.load` only *parses* a report — it does not run DRC. |
 | **kicad-skip** | alt structured parse | installed; interchangeable with kiutils for most reads. |
-| **pcbnew** (KiCad 9's Python API) and **kicad-cli** | DRC with the board's own rules, zone fill, editing and saving a board | Needs the KiCad 9 install (about 5 minutes, see Pitfalls). `import pcbnew` then works in the system `python3`. Its pitfalls: `polykybd-claude/docs/kicad-scripting.md`. The KiCad GUI does not run here. |
+| **kicad-cli** (KiCad 9) | **DRC with the board's own rules** (`kicad-cli pcb drc -o out.rpt board.kicad_pcb`) | Needs the KiCad 9 install (about 5 minutes, see Pitfalls) and the board's `.kicad_pro` (and `.kicad_dru`, if any) next to it, or it checks KiCad's defaults. |
+| **pcbnew** (KiCad 9's Python API) | zone fill, editing and saving a board | Same install; `import pcbnew` then works in the system `python3`. Pitfalls: `polykybd-claude/docs/kicad-scripting.md`. The KiCad GUI does not run here. |
 
 ## Procedure
 
@@ -54,8 +55,10 @@ concrete lead.
    `U10.6/7 (MCU GP4/GP5) → U26 (shunt ESD array) → USB2 (bridge connector)`, no
    series element (the 22 Ω `R1/R2` are on USB D±, not COM). Same-length, same-pad,
    same-layer between variants ⇒ design equivalent.
-5. **DRC** (shorts/clearance) via kicad-tools when a short is suspected — do **not**
-   hand-roll a zone-overlap check (see Pitfalls).
+5. **DRC** (shorts/clearance) when a short is suspected: `kicad-cli pcb drc` if KiCad 9
+   is installed, because it uses the board's own rules. Without the install, use
+   kicad-tools with the clearances and widths copied from the board's `.kicad_pro`. Do
+   **not** hand-roll a zone-overlap check (see Pitfalls).
 6. **Report** what's identical vs different, and state the conclusion at the
    confidence the files support — "design equivalent to the known-good board, so the
    fault is not in the layout" is a valid, valuable result. Do **not** upgrade a
@@ -178,8 +181,9 @@ concrete lead.
   KiCad 9 PPA added by hand worked on 2026-10-15 (`render/README.md` → *Setting up a fresh
   cloud container*; earlier sessions found it proxy-blocked). It worked again on 2026-12-02
   (KiCad 9.0.9): `import pcbnew` and `kicad-cli pcb drc` both ran. If `apt-get install kicad`
-  reports an `occt-misc` conflict, `polykybd-claude/docs/kicad-scripting.md` → *Install* has
-  the downgrade. For reading a board, the Python-only path above is still faster than the
+  reports an `occt-misc` conflict, run
+  `apt-get install -y --allow-downgrades occt-misc=7.6.3+dfsg1-7.1build1` first (more in
+  `polykybd-claude/docs/kicad-scripting.md` → *Install*). For reading a board, the Python-only path above is still faster than the
   install.
 - **A layout diff is a lead, not a verdict.** Identical files exonerate the design;
   a delta (trace layer, GND-pour clearance) is worth flagging but is rarely, on its
