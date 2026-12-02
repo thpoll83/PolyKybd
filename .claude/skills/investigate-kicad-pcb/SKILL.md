@@ -60,8 +60,9 @@ concrete lead.
    kicad-tools with the clearances and widths copied from the board's `.kicad_pro`.
    `kicad-cli pcb drc` checks the zone fill saved in the file and does not refill it: for
    the copper that was manufactured, that is the right check. To check the current
-   layout, refill a **copy** with pcbnew first (`ZONE_FILLER(board).Fill(board.Zones())`,
-   save, then DRC the copy). Do **not** hand-roll a zone-overlap check (see Pitfalls).
+   layout, refill a **copy** with pcbnew first: copy the board together with its
+   `.kicad_pro` (and `.kicad_dru`, if any) under the same base name, then
+   `ZONE_FILLER(board).Fill(board.Zones())`, save, and DRC the copy. Do **not** hand-roll a zone-overlap check (see Pitfalls).
 6. **Report** what's identical vs different, and state the conclusion at the
    confidence the files support — "design equivalent to the known-good board, so the
    fault is not in the layout" is a valid, valuable result. Do **not** upgrade a
