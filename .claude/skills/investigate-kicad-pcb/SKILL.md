@@ -17,7 +17,7 @@ description: >-
 This repo (**thpoll83/PolyKybd**) holds the PolyKybd hardware — KiCad 9 boards under
 `poly_kybd/`. This skill is the tool-aware way to answer "what is on this net?", "do
 these two boards differ?", and "is the symptom a board fault or firmware?" — without
-the KiCad GUI, which is **not installable here**.
+the KiCad GUI (the container has no display).
 
 The recurring high-value move is a **variant diff**: compare the same net (by NAME)
 between a *failing* board and a *known-good* one (e.g. split42 vs split72). Identical
@@ -32,7 +32,7 @@ concrete lead.
 | **kiutils** | structured parse (footprints, pads, positions) | Correct pad world-position needs rotation **sign = −1**; validate against a known-good board. |
 | **kicad-tools** (`rjwalters` PyPI, `import kicad_tools as kt`) | pure-Python **DRC** | `IncrementalDRC(pcb, DesignRules(track_w, clearance, via_d, via_drill, hole))` then `.full_check()`; `kt.PCB.load(path)`; `.get_ratsnest()`. `net_count` is an **attribute**, not a method. `DRCReport.load` only *parses* a report — it does not run DRC. |
 | **kicad-skip** | alt structured parse | installed; interchangeable with kiutils for most reads. |
-| ~~pcbnew / KiCad GUI~~ | — | **UNAVAILABLE** (see Pitfalls). Don't try to install it. |
+| **pcbnew** (KiCad 9's Python API) and **kicad-cli** | DRC with the board's own rules, zone fill, editing and saving a board | Needs the KiCad 9 install (about 5 minutes, see Pitfalls). `import pcbnew` then works in the system `python3`. Its pitfalls: `polykybd-claude/docs/kicad-scripting.md`. The KiCad GUI does not run here. |
 
 ## Procedure
 
@@ -176,8 +176,11 @@ concrete lead.
 - **KiCad 9 is not preinstalled, and the distro KiCad 7 cannot open v9 `.kicad_pcb`**
   (or run its DRC). `add-apt-repository` breaks (`ModuleNotFoundError: apt_pkg`), but the
   KiCad 9 PPA added by hand worked on 2026-10-15 (`render/README.md` → *Setting up a fresh
-  cloud container*; earlier sessions found it proxy-blocked). For reading a board, the
-  Python-only path above is still faster than a 5-minute install.
+  cloud container*; earlier sessions found it proxy-blocked). It worked again on 2026-12-02
+  (KiCad 9.0.9): `import pcbnew` and `kicad-cli pcb drc` both ran. If `apt-get install kicad`
+  reports an `occt-misc` conflict, `polykybd-claude/docs/kicad-scripting.md` → *Install* has
+  the downgrade. For reading a board, the Python-only path above is still faster than the
+  install.
 - **A layout diff is a lead, not a verdict.** Identical files exonerate the design;
   a delta (trace layer, GND-pour clearance) is worth flagging but is rarely, on its
   own, proof of a fault. Keep hardware-mechanism claims (joints, coupling) as
