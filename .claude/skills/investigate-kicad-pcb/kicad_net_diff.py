@@ -9,8 +9,8 @@ files to diff the same net name across board variants/revisions.
     python3 kicad_net_diff.py SERIAL_COM1 SERIAL_COM2 -- board_a.kicad_pcb board_b.kicad_pcb
 
 Pure stdlib (regex over the S-expr text) — deliberately NOT kiutils/pcbnew:
-KiCad 9 / pcbnew is unavailable in this environment (see the skill's Pitfalls),
-and text parsing is the most robust way to pull nets/pads/tracks/vias.
+pcbnew needs a 5-minute KiCad 9 install (see the skill's Pitfalls), and text
+parsing is the most robust way to pull nets/pads/tracks/vias.
 """
 import re, sys, math
 
