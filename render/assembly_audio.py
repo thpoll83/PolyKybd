@@ -16,7 +16,7 @@ camera pulls back at bar 23 (57.6 s). The piece is in D minor and led by a churc
 a held chord with a pedal note in every bar, and a rocking figure of chord tones above it
 that gets busier through the piece (DENSITY: 4, 8, then 16 notes a bar), over a quiet
 clock tick on every beat. The level (LEVEL) climbs evenly from -20 dB to -4 dB at 57.6 s, and the music fades out
-over the last FADE (5) seconds.
+over the last FADE (3.7) seconds.
 
   bar   0     intro: the organ chord, pads and crystal sparkles
   bars  1-5   the bottom side: the figure in quarter notes, the clock starts (Dm Bb F C)
@@ -303,7 +303,7 @@ def effects(ev, total):
 # (seconds, dB) for the music: it climbs evenly through the whole build
 LEVEL = [(0, -20), (57.6, -4), (80, -4)]
 THIN = 3                              # from the switches on, one part sound in THIN
-FADE = 5.0                            # s: the music fades out over the video's last FADE seconds   # one steady climb (in dB) from the first bar to the finale
+FADE = 3.7                            # s: the music fades out over the video's last FADE seconds   # one steady climb (in dB) from the first bar to the finale
 
 
 def space(x, wet=0.45, seconds=6.0):
