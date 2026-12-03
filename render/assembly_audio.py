@@ -303,7 +303,7 @@ def effects(ev, total):
 # (seconds, dB) for the music: it climbs evenly through the whole build
 LEVEL = [(0, -20), (57.6, -4), (80, -4)]
 THIN = 3                              # from the switches on, one part sound in THIN
-FADE = 3.7                            # s: the music fades out over the video's last FADE seconds   # one steady climb (in dB) from the first bar to the finale
+FADE = 3.7                            # s: the music fades out over the video's last FADE seconds
 
 
 def space(x, wet=0.45, seconds=6.0):
