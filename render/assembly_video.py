@@ -541,6 +541,23 @@ sc.render.resolution_x, sc.render.resolution_y = WIDTH, int(round(WIDTH * 9 / 16
 sc.render.resolution_percentage = 100
 sc.render.image_settings.file_format = "PNG"
 os.makedirs(OUT, exist_ok=True)
+# PK_EVENTS=<file.json>: the timeline for the soundtrack (assembly_audio.py): every part's
+# landing (seconds, kind), the flex plugs (the flap closing) and the fixed phases
+if os.environ.get("PK_EVENTS"):
+    import json
+    land, seen = [], set()
+    for o, t in start.items():
+        g = o["pk_ref"] if kind(o) in ("display", "display_decal", "flex") else o.name
+        if g in seen:
+            continue
+        seen.add(g)
+        land.append([round(t + moves[g][1], 3), kind(o)])
+    plugs = sorted(round(t + 2 * FLAP_T + BEND_T, 3) for t in plug_at.values())
+    phases = {k: v for k, v in globals().items() if k.isupper() and isinstance(v, tuple)
+              and all(isinstance(x, (int, float)) for x in v)}
+    with open(os.environ["PK_EVENTS"], "w") as fh:
+        json.dump({"end": END, "fps": FPS, "land": sorted(land), "plugs": plugs, "phases": phases}, fh, indent=1)
+    print("events written to", os.environ["PK_EVENTS"])
 if len(argv) > 3 and argv[3] == "stills":
     frames = [int(x) for x in argv[4].split(",") if x]          # "stills ," renders none (for a script after this one)
 elif len(argv) > 4:
