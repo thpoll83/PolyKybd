@@ -22,8 +22,10 @@
 #   PK_CREDIT text along the bottom of the video, such as the soundfont's attribution
 #             (the image sets the Salamander credit)
 #   SCENE     the saved scene (default: render/out/hero.blend)
-# ⚠️ Run ONE Blender at a time: each holds about 6 GB, and three at once ran a 15 GB
-# machine out of memory, which killed render passes half way.
+#   PK_JOBS   anim: Blender processes rendering blocks of frames side by side (default:
+#             one per 8 cores, capped by free memory at 7 GB each)
+# ⚠️ Each Blender holds about 6 GB: three at once ran a 15 GB machine out of memory and
+# killed render passes half way. PK_JOBS is capped by free memory for that reason.
 set -euo pipefail
 cd "$(dirname "$0")"
 MODE=${1:-anim}
@@ -47,8 +49,32 @@ if [ "$MODE" = anim ]; then
     OUT=out/midi_anim_${WIDTH}
     mkdir -p "$OUT"
     say "frames -> render/$OUT ($WIDTH px, $SAMPLES samples, every $STEP. frame at $FPS fps)"
-    PK_STEP=$STEP "$BLENDER" -b "$SCENE" --python midi_anim.py -- "$OUT" "$SAMPLES" "$WIDTH" "$FPS" > "$OUT/blender.log" 2>&1 \
-        || { tail -30 "$OUT/blender.log" >&2; exit 1; }
+    # PK_JOBS Blender processes side by side, each on its own block of frames with
+    # cores/PK_JOBS threads: at low samples a frame is mostly single-threaded work (posing
+    # the keys, swapping the screen images, syncing the scene, writing the PNG), so one
+    # process leaves most of a big machine idle. Default: one job per 8 cores, as many as
+    # the free memory allows at 7 GB each.
+    N=$("$BPY" -c "import sys; sys.argv=['x']; sys.path.insert(0, '.'); import midi_video as m; print(int(m.TOTAL * $FPS))")
+    CORES=$(nproc)
+    MEM_JOBS=$(( $(awk '/MemAvailable/ {print int($2 / 1024 / 1024)}' /proc/meminfo) / 7 ))
+    JOBS=${PK_JOBS:-$(( CORES / 8 ))}
+    [ "$JOBS" -gt "$MEM_JOBS" ] && [ -z "${PK_JOBS:-}" ] && JOBS=$MEM_JOBS
+    [ "$JOBS" -lt 1 ] && JOBS=1
+    THREADS=$(( CORES / JOBS > 0 ? CORES / JOBS : 1 ))
+    say "$N frames in $JOBS jobs x $THREADS threads"
+    pids=()
+    for j in $(seq 0 $(( JOBS - 1 ))); do
+        a=$(( N * j / JOBS )); b=$(( N * (j + 1) / JOBS - 1 ))
+        [ "$b" -ge "$a" ] || continue
+        PK_STEP=$STEP PK_FRAMES="$a,$b" "$BLENDER" -b "$SCENE" -t "$THREADS" --python midi_anim.py -- \
+            "$OUT" "$SAMPLES" "$WIDTH" "$FPS" > "$OUT/blender_$j.log" 2>&1 &
+        pids+=($!)
+    done
+    fail=0
+    for p in "${pids[@]}"; do wait "$p" || fail=1; done
+    if [ $fail = 1 ] || grep -l Traceback "$OUT"/blender_*.log >/dev/null 2>&1; then
+        tail -30 "$OUT"/blender_*.log >&2; exit 1
+    fi
     BPY=$BPY ./midi_anim_video.sh "$OUT" "out/midi_anim_${WIDTH}.mp4" "$FPS"
     exit 0
 fi

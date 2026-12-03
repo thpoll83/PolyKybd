@@ -83,6 +83,10 @@ docker run --rm --user "$(id -u):$(id -g)" -v "$PWD":/work polykybd-render midi-
 - Both resume. Delete the frame or layer folder to start over, for example after the
   camera path (`SHOTS` in `render/midi_anim.py`) or the shot list changes.
 - ⚠️ Give the container at least 8 GB of RAM: one Blender holds about 6 GB with the scene.
+- `midi-anim` runs `PK_JOBS` Blender processes side by side, each on its own block of
+  frames (default: one per 8 cores, capped by free memory at 7 GB each). At low samples a
+  frame is mostly single-threaded work, so one process leaves a big CPU idle. On 64
+  cores with 64 GB, `-e PK_JOBS=8` runs 8 x 8 threads.
 - The soundtrack plays the Salamander Grand Piano (CC BY 3.0), and the video carries its
   credit along the bottom ("Piano: Salamander Grand Piano by Alexander Holm, CC BY 3.0",
   `PK_CREDIT`; `-e PK_CREDIT=` leaves it out). Credit it where the video is published too.
