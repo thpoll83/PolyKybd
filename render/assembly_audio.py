@@ -32,8 +32,12 @@ piano, timpani and taiko):
 The effects, quiet under the music: a soft tick for each small part landing (thinned so
 no two fall within 40 ms), a key stroke for each switch, a lighter click for stems and
 keycaps, a glassy tick for each display, low thuds for the board, spacer, plate and case,
-a whoosh for every turn of the board, a clean latch click (pure tones, no noise) when
-each flex socket's flap opens and closes, and a firmer one for the two cables.
+a whoosh for every turn of the board, a soft wind swoosh while each flex ribbon bends
+into its socket, and a clean click (pure tones, no noise) for the two cables.
+
+The space around it: halo and new-age pads under every bar, a church organ under the big
+sections, crystal sparkles from the D minor pentatonic in the calm ones, FluidSynth's
+reverb at its largest room, then space(): a 6 s synthetic hall and a ping-pong echo.
 """
 import json
 import os
@@ -73,15 +77,18 @@ THEME = [(0, 69, 3), (3, 70, 1), (4, 74, 4), (8, 72, 3), (11, 70, 1), (12, 67, 4
 FINALE = [(0, 74, 3), (3, 72, 1), (4, 70, 4), (8, 72, 2), (10, 74, 2), (12, 78, 4), (16, 74, 8)]
 
 # General MIDI programs; channel 9 is the drum kit
-PROGRAMS = {0: 52, 1: 48, 2: 61, 3: 43, 4: 49, 5: 60, 6: 0, 7: 47, 8: 116}
+PROGRAMS = {0: 52, 1: 48, 2: 61, 3: 43, 4: 49, 5: 60, 6: 0, 7: 47, 8: 116, 10: 94, 11: 19, 12: 98, 13: 88}
 # choir, string ostinato, brass section, contrabass, slow strings, horn, piano, timpani, taiko
-VOLUME = {0: 92, 1: 100, 2: 96, 3: 110, 4: 88, 5: 112, 6: 90, 7: 112, 8: 120}
+VOLUME = {0: 92, 1: 84, 2: 96, 3: 110, 4: 88, 5: 112, 6: 70, 7: 112, 8: 120, 10: 100, 11: 80, 12: 90, 13: 96}
+# the space: halo pad (10) and new-age pad (13) under every bar, a church organ (11) under the
+# big sections, crystal (12) sparkles from the D minor pentatonic in the calm ones
 CRASH, TOM_LO, TOM_MID, TOM_HI, KICK = 49, 41, 45, 48, 35
 
 
 def score():
     """[(seconds, channel, note, velocity, seconds long)] for the whole piece."""
     n = []
+    spark = np.random.default_rng(11)
 
     def add(t, ch, note, vel, dur):
         n.append((t, ch, note, max(1, min(127, int(vel))), dur))
@@ -116,6 +123,19 @@ def score():
         if sec in ("plate", "keys", "turn", "break", "rise", "final", "end", "intro"):
             for x in tones:
                 add(t0, 0, x, 35 + 70 * w, hold)
+        # the space layers
+        for x in tones:
+            add(t0, 10, x, 50 + 40 * w, hold)
+        add(t0, 13, tones[0] + 12, 45 + 30 * w, hold)
+        add(t0, 13, root + 24, 40 + 30 * w, hold)
+        if sec in ("plate", "keys", "case", "final", "end"):
+            add(t0, 11, root + 12, 40 + 50 * w, hold)
+            for x in tones:
+                add(t0, 11, x - 12, 35 + 50 * w, hold)
+        if sec in ("intro", "bottom", "turn", "top", "break", "plugs", "rise", "end"):
+            pent = [74, 77, 79, 81, 84, 86, 89]
+            for i in range(3 if sec != "end" else 5):
+                add(t0 + spark.uniform(0, BAR - 0.3), 12, pent[spark.integers(len(pent))], spark.integers(40, 70), 1.2)
         # brass chords on 1 in the big sections
         if sec in ("keys", "case", "final", "end"):
             for x in tones:
@@ -220,12 +240,12 @@ def thud(freq=70, dur=0.35, level=1.0):
     return level * np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t / (dur / 4))
 
 
-def whoosh(dur, level=1.0):
+def whoosh(dur, level=1.0, bright=0.15):
     n = int(dur * SR)
     noise = rng.standard_normal(n)
     env = np.sin(np.linspace(0, np.pi, n)) ** 2
-    # a sweep: brighter in the middle of the turn
-    bright = lowpass(noise, 0.02) * (1 - env) + lowpass(noise, 0.15) * env
+    # a sweep: brighter in the middle (bright: the low-pass at the peak, 0..1)
+    bright = lowpass(noise, 0.02) * (1 - env) + lowpass(noise, bright) * env
     return level * bright * env
 
 
@@ -277,14 +297,39 @@ def effects(ev, total):
     place(buf, whoosh(2.6), ph["RIGHT_IN"][0], 0.05, 0.5)
     # each flex: the socket's flap opens, the ribbon bends in, the flap closes. A clean,
     # soft latch click for the flap (pure tones, no noise), lower for the closing
+    # each flex ribbon bends into its socket over BEND_T after the flap opens: a soft wind
+    # swoosh over the bend, panned a little, never the same twice
     for t in ev["plugs"]:
-        pan = rng.uniform(-0.4, 0.4)
-        place(buf, latch(2100), t - 2 * 0.4 - 1.6, 0.05, pan)
-        place(buf, latch(1500), t, 0.09, pan)
+        bend = 1.6
+        place(buf, whoosh(bend * rng.uniform(0.9, 1.15), bright=rng.uniform(0.05, 0.10)), t - 0.4 - bend, 0.035,
+              rng.uniform(-0.6, 0.6))
     for t in (ph["BRIDGE_IN"][3], ph["HOST_IN"][1]):
         place(buf, latch(900, 0.05), t, 0.30)
         place(buf, thud(120, 0.15), t, 0.25)
     return buf
+
+
+def space(x, wet=0.45, seconds=6.0):
+    """A long, wide hall: x convolved with a decorrelated stereo noise tail (decay 1.6 s,
+    darker as it fades), plus a slow ping-pong echo, mixed `wet` under the dry signal."""
+    n = int(seconds * SR)
+    t = np.arange(n) / SR
+    ir = np.zeros((n, 2), np.float32)
+    g = np.random.default_rng(5)
+    for c in range(2):
+        tail = g.standard_normal(n) * np.exp(-t / 1.6)
+        ir[:, c] = 0.6 * lowpass(tail, 0.25) + 0.4 * lowpass(tail, 0.05)
+    ir[:int(0.03 * SR)] = 0                          # a 30 ms pre-delay
+    ir /= np.sqrt((ir ** 2).sum(0))
+    size = 1 << int(np.ceil(np.log2(len(x) + n)))
+    wetsig = np.stack([np.fft.irfft(np.fft.rfft(x[:, c], size) * np.fft.rfft(ir[:, c], size), size)[:len(x)]
+                       for c in range(2)], 1).astype(np.float32)
+    echo = np.zeros_like(x)                          # ping-pong at 3/8 note, 4 repeats
+    d = int(BEAT * 1.5 * SR)
+    for k in range(1, 5):
+        c = k % 2
+        echo[k * d:, c] += x[:len(x) - k * d, 1 - c] * 0.45 ** k
+    return x + wet * wetsig * (np.abs(x).max() / max(1e-6, np.abs(wetsig).max())) + 0.3 * echo
 
 
 def main():
@@ -295,19 +340,23 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         mid, raw = os.path.join(tmp, "score.mid"), os.path.join(tmp, "music.wav")
         write_midi(mid, score())
-        subprocess.run(["fluidsynth", "-ni", "-q", "-g", "0.3", "-r", str(SR), "-F", raw, sf2, mid], check=True)
+        subprocess.run(["fluidsynth", "-ni", "-q", "-g", "0.25", "-r", str(SR),
+                        "-o", "synth.reverb.room-size=0.95", "-o", "synth.reverb.level=0.9",
+                        "-o", "synth.reverb.width=1.0", "-o", "synth.reverb.damp=0.2",
+                        "-F", raw, sf2, mid], check=True)
         music = read_wav(raw)
     music = music[:int(total * SR)]
     music = np.pad(music, ((0, int(total * SR) - len(music)), (0, 0)))
+    music = space(music)
     fx = effects(ev, total)
-    mix = music + fx
+    mix = music + 0.4 * space(fx, wet=0.25) + 0.6 * fx
     fade = int(2.4 * SR)                              # the picture holds; the music fades over the last 2.4 s
     mix[-fade:] *= np.linspace(1, 0, fade)[:, None] ** 1.5
     mix[:int(0.02 * SR)] *= np.linspace(0, 1, int(0.02 * SR))[:, None]
-    # a soft limiter: the peak to 0 dBFS, 3 dB more gain, then tanh, so the few
+    # a soft limiter: the peak to 0 dBFS, 1.5 dB more gain, then tanh, so the few
     # strokes and thuds that set the peak do not hold the whole piece down
-    mix *= 10 ** (3 / 20) / np.abs(mix).max()
-    mix = np.tanh(mix) * 0.89 / np.tanh(10 ** (3 / 20))
+    mix *= 10 ** (1.5 / 20) / np.abs(mix).max()
+    mix = np.tanh(mix) * 0.89 / np.tanh(10 ** (1.5 / 20))
     with wave.open(out, "wb") as w:
         w.setnchannels(2)
         w.setsampwidth(2)
