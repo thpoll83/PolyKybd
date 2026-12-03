@@ -15,7 +15,8 @@ over at bar 5 (12.5 s), the switches start in bar 11, it turns over again at bar
 camera pulls back at bar 23 (57.6 s). The piece is in D minor and led by a church organ:
 a held chord with a pedal note in every bar, and a rocking figure of chord tones above it
 that gets busier through the piece (DENSITY: 4, 8, then 16 notes a bar), over a quiet
-clock tick on every beat. The level (LEVEL) climbs evenly from -16 dB to full at 57.6 s.
+clock tick on every beat. The level (LEVEL) climbs evenly from -20 dB to -4 dB at 57.6 s, and the music fades out
+over the last FADE (5) seconds.
 
   bar   0     intro: the organ chord, pads and crystal sparkles
   bars  1-5   the bottom side: the figure in quarter notes, the clock starts (Dm Bb F C)
@@ -247,7 +248,15 @@ def effects(ev, total):
     stroke = read_wav(os.path.join(keys, "largekey_1.wav"))
     light = [read_wav(os.path.join(keys, f"xemptful_{i}.wav")) for i in range(1, 6)]
     last = -1.0
+    # from the key switches on, only every third part of each kind sounds (THIN): 36 strokes
+    # in a row were too busy
+    thin_from = min(t for t, k in ev["land"] if k == "switch") - 0.01
+    seen = {}
     for t, kind in ev["land"]:
+        if t >= thin_from:
+            seen[kind] = seen.get(kind, -1) + 1
+            if seen[kind] % THIN:
+                continue
         pan = rng.uniform(-0.5, 0.5)
         if kind == "comp":
             if t - last < 0.04:
@@ -281,7 +290,7 @@ def effects(ev, total):
     # soft latch click for the flap (pure tones, no noise), lower for the closing
     # each flex ribbon bends into its socket over BEND_T after the flap opens: a soft wind
     # swoosh over the bend, panned a little, never the same twice
-    for t in ev["plugs"]:
+    for t in ev["plugs"][::THIN]:
         bend = 1.6
         place(buf, whoosh(bend * rng.uniform(0.9, 1.15), bright=rng.uniform(0.05, 0.10)), t - 0.4 - bend, 0.035,
               rng.uniform(-0.6, 0.6))
@@ -292,7 +301,9 @@ def effects(ev, total):
 
 
 # (seconds, dB) for the music: it climbs evenly through the whole build
-LEVEL = [(0, -16), (57.6, 0), (80, 0)]   # one steady climb (in dB) from the first bar to the finale
+LEVEL = [(0, -20), (57.6, -4), (80, -4)]
+THIN = 3                              # from the switches on, one part sound in THIN
+FADE = 5.0                            # s: the music fades out over the video's last FADE seconds   # one steady climb (in dB) from the first bar to the finale
 
 
 def space(x, wet=0.45, seconds=6.0):
@@ -338,10 +349,11 @@ def main():
     t = np.arange(len(music)) / SR
     db = np.interp(t, *zip(*LEVEL))
     music *= (10 ** (db / 20))[:, None]
+    fade = int(FADE * SR)                             # the picture holds; the music fades out under it
+    music[-fade:] *= np.linspace(1, 0, fade)[:, None] ** 1.5
     fx = effects(ev, total)
     mix = music + 0.4 * space(fx, wet=0.25) + 0.6 * fx
-    fade = int(2.4 * SR)                              # the picture holds; the music fades over the last 2.4 s
-    mix[-fade:] *= np.linspace(1, 0, fade)[:, None] ** 1.5
+
     mix[:int(0.02 * SR)] *= np.linspace(0, 1, int(0.02 * SR))[:, None]
     # a soft limiter: the peak to 0 dBFS, 1.5 dB more gain, then tanh, so the few
     # strokes and thuds that set the peak do not hold the whole piece down
