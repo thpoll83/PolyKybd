@@ -17,9 +17,9 @@ orchestra over a string ostinato (FluidR3's choir, strings, brass, horn, contrab
 piano, timpani and taiko):
 
   bar   0     intro: low strings and the choir, the bare board comes down
-  bars  1-5   the bottom side: the ostinato and low piano hits (Dm Bb F C)
+  bars  1-5   the bottom side, calm: pads, choir and sparkles only (Dm Bb F C)
   bar   5     the first turn: a timpani roll and the choir (Gm)
-  bars  6-7   the top side (Bb C)
+  bars  6-7   the top side: the ostinato and low piano hits start (Bb C)
   bars  7-11  spacer, plate, diffuser: taiko, timpani and the choir come in, toms into bar 11
   bars 11-16  switches, stems, displays, keycaps: brass chords and the horn theme
   bar  16     the turn back: the choir and a roll (Gm)
@@ -104,14 +104,15 @@ def score():
         for x in tones:
             add(t0, 4, x - 12, 40 + 50 * w, hold)
         add(t0, 3, root, 50 + 60 * w, hold)
-        # the ostinato: eighths on root, fifth, octave, fifth, in every moving section
-        if sec in ("bottom", "top", "plate", "keys", "plugs", "case", "final"):
+        # the ostinato: eighths on root, fifth, octave, fifth, from the top side on (the
+        # bottom side stays calm: pads, choir and sparkles only)
+        if sec in ("top", "plate", "keys", "plugs", "case", "final"):
             r = root + 12
             for i in range(8):
                 x = (r, r + 7, r + 12, r + 7)[i % 4]
                 add(t0 + i * BEAT / 2, 1, x, 46 + 50 * w + (10 if i % 2 == 0 else 0), BEAT * 0.22)
         # the low hit on the bar's first beat: piano octaves, timpani, taiko
-        if sec not in ("intro",):
+        if sec not in ("intro", "bottom"):
             add(t0, 6, root, 50 + 60 * w, BEAT * 2)
             add(t0, 6, root + 12, 40 + 60 * w, BEAT * 2)
         if sec in ("plate", "keys", "case", "final", "end"):
@@ -120,7 +121,7 @@ def score():
             add(t0 + 1.5 * BEAT, 8, 45, 40 + 40 * w, BEAT * 0.5)       # soft on the and of 2,
             add(t0 + 2 * BEAT, 8, 41, 55 + 50 * w, BEAT)               # firm on 3
         # choir: from the plate on, and in the calm bars
-        if sec in ("plate", "keys", "turn", "break", "rise", "final", "end", "intro"):
+        if sec in ("plate", "keys", "turn", "break", "rise", "final", "end", "intro", "bottom"):
             for x in tones:
                 add(t0, 0, x, 35 + 70 * w, hold)
         # the space layers
@@ -309,6 +310,11 @@ def effects(ev, total):
     return buf
 
 
+# (seconds, dB) for the music: calm and low through the build, full from the case on
+LEVEL = [(0, -9), (12.5, -9), (15, -8), (27.5, -7), (40, -7), (42.5, -9), (50, -9), (52.4, -8),
+         (55.8, 0), (80, 0)]
+
+
 def space(x, wet=0.45, seconds=6.0):
     """A long, wide hall: x convolved with a decorrelated stereo noise tail (decay 1.6 s,
     darker as it fades), plus a slow ping-pong echo, mixed `wet` under the dry signal."""
@@ -348,6 +354,11 @@ def main():
     music = music[:int(total * SR)]
     music = np.pad(music, ((0, int(total * SR) - len(music)), (0, 0)))
     music = space(music)
+    # the music's level over time: well under the effects while the half is built, up to
+    # full as the case comes in and the board settles into it, full to the end
+    t = np.arange(len(music)) / SR
+    db = np.interp(t, *zip(*LEVEL))
+    music *= (10 ** (db / 20))[:, None]
     fx = effects(ev, total)
     mix = music + 0.4 * space(fx, wet=0.25) + 0.6 * fx
     fade = int(2.4 * SR)                              # the picture holds; the music fades over the last 2.4 s
