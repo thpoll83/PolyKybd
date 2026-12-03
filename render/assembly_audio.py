@@ -12,22 +12,21 @@ render/audio/keys. So nothing in the result needs a credit.
 At 96 bpm one bar is 2.5 s, and the video's phases fall on bar lines: the board turns
 over at bar 5 (12.5 s), the switches start in bar 11, it turns over again at bar 16
 (40 s), the plugs run through bars 17 to 19, the case comes in at bar 21 (52.4 s) and the
-camera pulls back at bar 23 (57.6 s). The piece is in D minor, in half time, for an
-orchestra over a string ostinato (FluidR3's choir, strings, brass, horn, contrabass,
-piano, timpani and taiko):
+camera pulls back at bar 23 (57.6 s). The piece is in D minor and led by a church organ:
+a held chord with a pedal note in every bar, and a rocking figure of chord tones above it
+that gets busier through the piece (DENSITY: 4, 8, then 16 notes a bar), over a quiet
+clock tick on every beat. The level (LEVEL) climbs evenly from -16 dB to full at 57.6 s.
 
-  bar   0     intro: low strings and the choir, the bare board comes down
-  bars  1-5   the bottom side, calm: pads, choir and sparkles only (Dm Bb F C)
-  bar   5     the first turn: a timpani roll and the choir (Gm)
-  bars  6-7   the top side: the ostinato and low piano hits start (Bb C)
-  bars  7-11  spacer, plate, diffuser: taiko, timpani and the choir come in, toms into bar 11
-  bars 11-16  switches, stems, displays, keycaps: brass chords and the horn theme
-  bar  16     the turn back: the choir and a roll (Gm)
-  bars 17-20  the plugs: the ostinato and the theme an octave lower, quietly
-  bar  20     the turn up: a roll on Asus4
-  bars 21-23  case and screws: the full orchestra, toms into the finale
-  bars 23-26  the finale on both halves: horns and brass in octaves over Dm Bb C, then
-              D major on the host cable's plug (65 s), held to the end
+  bar   0     intro: the organ chord, pads and crystal sparkles
+  bars  1-5   the bottom side: the figure in quarter notes, the clock starts (Dm Bb F C)
+  bars  6-7   the top side: eighth notes, and a high piano line (Bb C)
+  bars  7-11  spacer, plate, diffuser: contrabass and slow strings come in
+  bars 11-16  switches, stems, displays, keycaps: the choir comes in
+  bar  16     the turn back: the figure thins out (Gm)
+  bars 17-20  the plugs: eighths again
+  bars 20-23  the turn up, case and screws: sixteenths, a timpani roll into bar 23
+  bars 23-26  the finale on both halves (Dm Bb C), then D major on the host cable's plug
+              (65 s), with a timpani hit, held to the end
 
 The effects, quiet under the music: a soft tick for each small part landing (thinned so
 no two fall within 40 ms), a key stroke for each switch, a lighter click for stems and
@@ -72,17 +71,18 @@ for b in range(28):
 # how big each section is, 0..1
 WEIGHT = {"intro": 0.25, "bottom": 0.4, "turn": 0.5, "top": 0.45, "plate": 0.65, "keys": 0.85,
           "break": 0.5, "plugs": 0.45, "rise": 0.7, "case": 0.8, "final": 1.0, "end": 1.0}
-# the horn theme: (beat from its start, MIDI note, beats)
-THEME = [(0, 69, 3), (3, 70, 1), (4, 74, 4), (8, 72, 3), (11, 70, 1), (12, 67, 4), (16, 65, 2), (18, 67, 2)]
-FINALE = [(0, 74, 3), (3, 72, 1), (4, 70, 4), (8, 72, 2), (10, 74, 2), (12, 78, 4), (16, 74, 8)]
-
 # General MIDI programs; channel 9 is the drum kit
-PROGRAMS = {0: 52, 1: 48, 2: 61, 3: 43, 4: 49, 5: 60, 6: 0, 7: 47, 8: 116, 10: 94, 11: 19, 12: 98, 13: 88}
-# choir, string ostinato, brass section, contrabass, slow strings, horn, piano, timpani, taiko
-VOLUME = {0: 92, 1: 84, 2: 96, 3: 110, 4: 88, 5: 112, 6: 70, 7: 112, 8: 120, 10: 100, 11: 80, 12: 90, 13: 96}
-# the space: halo pad (10) and new-age pad (13) under every bar, a church organ (11) under the
-# big sections, crystal (12) sparkles from the D minor pentatonic in the calm ones
-CRASH, TOM_LO, TOM_MID, TOM_HI, KICK = 49, 41, 45, 48, 35
+PROGRAMS = {0: 52, 1: 19, 3: 43, 4: 49, 6: 0, 7: 47, 10: 94, 11: 19, 12: 98, 13: 88}
+# choir, organ figure, contrabass, slow strings, piano, timpani, halo pad, organ chords,
+# crystal, new-age pad
+VOLUME = {0: 96, 1: 92, 3: 108, 4: 96, 6: 92, 7: 110, 10: 96, 11: 100, 12: 84, 13: 90}
+TICK, CRASH = 76, 49                   # hi wood block: the clock; a soft cymbal on the last chord
+# the organ figure gets busier through the piece: notes per bar
+DENSITY = {"intro": 0, "bottom": 4, "turn": 4, "top": 8, "plate": 8, "keys": 8, "break": 4,
+           "plugs": 8, "rise": 16, "case": 16, "final": 16, "end": 0}
+# the piano: a few long, high notes per bar from the top side on (beat, offset in the chord
+# tones an octave up), the same shape in every bar so it reads as one idea
+PIANO = [(0, 2), (1.5, 1), (2, 0), (3, 1)]
 
 
 def score():
@@ -100,67 +100,48 @@ def score():
         hold = BAR * (2 if b == 26 else 1.0)
         if b == 27:
             continue                                     # bar 26's chord rings through
-        # slow strings and contrabass under everything
+        # the organ: the chord and a pedal note, every bar, the whole piece
+        add(t0, 11, root, 70 + 40 * w, hold)
         for x in tones:
-            add(t0, 4, x - 12, 40 + 50 * w, hold)
-        add(t0, 3, root, 50 + 60 * w, hold)
-        # the ostinato: eighths on root, fifth, octave, fifth, from the top side on (the
-        # bottom side stays calm: pads, choir and sparkles only)
-        if sec in ("top", "plate", "keys", "plugs", "case", "final"):
-            r = root + 12
-            for i in range(8):
-                x = (r, r + 7, r + 12, r + 7)[i % 4]
-                add(t0 + i * BEAT / 2, 1, x, 46 + 50 * w + (10 if i % 2 == 0 else 0), BEAT * 0.22)
-        # the low hit on the bar's first beat: piano octaves, timpani, taiko
-        if sec not in ("intro", "bottom"):
-            add(t0, 6, root, 50 + 60 * w, BEAT * 2)
-            add(t0, 6, root + 12, 40 + 60 * w, BEAT * 2)
-        if sec in ("plate", "keys", "case", "final", "end"):
-            add(t0, 7, root + 12 if root < 40 else root, 60 + 60 * w, BEAT)
-            add(t0, 8, 38, 70 + 55 * w, BEAT)                         # taiko: big on 1,
-            add(t0 + 1.5 * BEAT, 8, 45, 40 + 40 * w, BEAT * 0.5)       # soft on the and of 2,
-            add(t0 + 2 * BEAT, 8, 41, 55 + 50 * w, BEAT)               # firm on 3
-        # choir: from the plate on, and in the calm bars
-        if sec in ("plate", "keys", "turn", "break", "rise", "final", "end", "intro", "bottom"):
-            for x in tones:
-                add(t0, 0, x, 35 + 70 * w, hold)
-        # the space layers
+            add(t0, 11, x - 12, 60 + 40 * w, hold)
+        # the halo and new-age pads, the space under it
         for x in tones:
-            add(t0, 10, x, 50 + 40 * w, hold)
-        add(t0, 13, tones[0] + 12, 45 + 30 * w, hold)
+            add(t0, 10, x, 45 + 40 * w, hold)
         add(t0, 13, root + 24, 40 + 30 * w, hold)
-        if sec in ("plate", "keys", "case", "final", "end"):
-            add(t0, 11, root + 12, 40 + 50 * w, hold)
+        # the organ figure: chord tones an octave up, rocking low-high, at DENSITY per bar
+        k = DENSITY[sec]
+        if k:
+            fig = [tones[0], tones[2], tones[1], tones[2] + 12 if k == 16 else tones[2]]
+            for i in range(k):
+                add(t0 + i * BAR / k, 1, fig[i % 4] + 12, 50 + 50 * w, BAR / k * 0.9)
+        # the clock: a quiet tick on every beat from the first bar to the finale
+        if sec not in ("intro", "end"):
+            for beat in range(4):
+                add(t0 + beat * BEAT, 9, TICK, 34 + 30 * w + (8 if beat == 0 else 0), 0.05)
+        # the piano from the top side on
+        if sec in ("top", "plate", "keys", "break", "plugs", "case", "final"):
+            for beat, i in PIANO:
+                add(t0 + beat * BEAT, 6, tones[i] + 12, 46 + 40 * w, BEAT * 1.4)
+        # contrabass and slow strings from the plate on, the choir from the switches on
+        if sec in ("plate", "keys", "break", "plugs", "rise", "case", "final", "end"):
+            add(t0, 3, root, 50 + 60 * w, hold)
             for x in tones:
-                add(t0, 11, x - 12, 35 + 50 * w, hold)
-        if sec in ("intro", "bottom", "turn", "top", "break", "plugs", "rise", "end"):
+                add(t0, 4, x, 40 + 60 * w, hold)
+        if sec in ("keys", "break", "rise", "case", "final", "end"):
+            for x in tones:
+                add(t0, 0, x, 40 + 70 * w, hold)
+        # crystal sparkles in the calm bars
+        if sec in ("intro", "bottom", "turn", "break", "plugs", "end"):
             pent = [74, 77, 79, 81, 84, 86, 89]
             for i in range(3 if sec != "end" else 5):
                 add(t0 + spark.uniform(0, BAR - 0.3), 12, pent[spark.integers(len(pent))], spark.integers(40, 70), 1.2)
-        # brass chords on 1 in the big sections
-        if sec in ("keys", "case", "final", "end"):
-            for x in tones:
-                add(t0, 2, x - 12, 50 + 60 * w, BEAT * (6 if b == 26 else 1.8))
-        # a timpani roll into each turn, the rise, the finale and the last chord
-        if sec in ("turn", "rise", "break") or b in (22, 25):
-            steps = 16
-            for i in range(steps):
-                add(t0 + BAR * 0.5 + i * BAR * 0.5 / steps, 7, 50 if root >= 40 else root + 12, 30 + 80 * i / steps, 0.1)
-        # toms into the big sections, crashes on their downbeats
-        if b in (10, 22, 25):
-            for i, x in enumerate((TOM_HI, TOM_HI, TOM_MID, TOM_MID, TOM_LO, TOM_LO)):
-                add(t0 + 2.5 * BEAT + i * BEAT / 4, 9, x, 70 + 8 * i, 0.15)
-        if b in (5, 8, 11, 16, 20, 21, 23, 26):
-            add(t0, 9, CRASH, 60 + 50 * w, 3.0)
-    # the horn theme over the keys section (bars 11-15), quieter echo in the plugs (17-19)
-    for beat, x, d in THEME:
-        add(11 * BAR + beat * BEAT, 5, x, 96, d * BEAT)
-    for beat, x, d in THEME[:6]:
-        add(17 * BAR + beat * BEAT, 5, x - 12, 64, d * BEAT)
-    # the finale: horns and brass in octaves, the last note held into the D major chord
-    for beat, x, d in FINALE:
-        add(23 * BAR + beat * BEAT, 5, x, 110, d * BEAT)
-        add(23 * BAR + beat * BEAT, 2, x - 12, 90, d * BEAT)
+        # one timpani roll into the finale, and a soft hit on the last chord
+        if b == 22:
+            for i in range(24):
+                add(t0 + BAR * 0.4 + i * BAR * 0.6 / 24, 7, 50, 30 + 90 * i / 24, 0.1)
+        if b == 26:
+            add(t0, 7, 38, 110, BEAT * 2)
+            add(t0, 9, CRASH, 50, 4.0)
     return n
 
 
@@ -310,9 +291,8 @@ def effects(ev, total):
     return buf
 
 
-# (seconds, dB) for the music: calm and low through the build, full from the case on
-LEVEL = [(0, -9), (12.5, -9), (15, -8), (27.5, -7), (40, -7), (42.5, -9), (50, -9), (52.4, -8),
-         (55.8, 0), (80, 0)]
+# (seconds, dB) for the music: it climbs evenly through the whole build
+LEVEL = [(0, -16), (57.6, 0), (80, 0)]   # one steady climb (in dB) from the first bar to the finale
 
 
 def space(x, wet=0.45, seconds=6.0):
@@ -354,8 +334,7 @@ def main():
     music = music[:int(total * SR)]
     music = np.pad(music, ((0, int(total * SR) - len(music)), (0, 0)))
     music = space(music)
-    # the music's level over time: well under the effects while the half is built, up to
-    # full as the case comes in and the board settles into it, full to the end
+    # the music's level over time: an even climb from the start to the camera pulling back
     t = np.arange(len(music)) / SR
     db = np.interp(t, *zip(*LEVEL))
     music *= (10 ** (db / 20))[:, None]
