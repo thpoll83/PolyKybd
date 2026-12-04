@@ -5,7 +5,7 @@
 <pass dir> holds closeup_view.py's renders of one camera: lit.png (the legends at the
 still's strength), off.png (the same with PK_STRENGTH=0: every legend dark), the
 screen maps uv.exr / id.exr (PK_MAP, twice the size) and, optional, dark.png (off.png
-with the RGB lights off too: PK_EMIT=0 PK_GLOW=0). Each frame is built in 2D:
+with the RGB lights off too: PK_EMIT=0 PK_GLOW=0 PK_LED=0). Each frame is built in 2D:
 
 - the legends' light is lit - off; the firmware fades it out (idle_fade_tick) and a key
   press brings it back at once, so the frame is off + level * (lit - off);
