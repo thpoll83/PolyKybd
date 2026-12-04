@@ -110,7 +110,13 @@ def main():
             e[m] = b[py[m], px[m]] & grid[m]
         return e.reshape(H, 2, W, 2).mean((1, 3))
 
-    tmp = tempfile.mkdtemp()
+    with tempfile.TemporaryDirectory() as tmp:     # the frames go when the export ends, either way
+        encode(tmp, out, fps, render_frames(tmp, fps, width, off, legend, colour, eden, H, W))
+
+
+def render_frames(tmp, fps, width, off, legend, colour, eden, H, W):
+    """Write the loop's frames as PNGs into tmp; return how many. A resized frame keeps
+    both sides even: libx264 with yuv420p refuses an odd width or height."""
     n_frames = int(round(LOOP * fps))
     for f in range(n_frames):
         t = f / fps
@@ -126,8 +132,12 @@ def main():
             img = img + (e + glow)[..., None] * colour[None, None, :]
         frame = Image.fromarray((np.clip(img, 0, 1) * 255 + 0.5).astype(np.uint8))
         if width:
-            frame = frame.resize((width, round(H * width / W)), Image.LANCZOS)
+            frame = frame.resize((width // 2 * 2, round(H * width / W / 2) * 2), Image.LANCZOS)
         frame.save(os.path.join(tmp, f"{f:04d}.png"))
+    return n_frames
+
+
+def encode(tmp, out, fps, n_frames):
     src = ["-framerate", str(fps), "-i", os.path.join(tmp, "%04d.png")]
     if out.endswith(".gif"):
         pal = os.path.join(tmp, "pal.png")
