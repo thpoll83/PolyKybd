@@ -643,3 +643,24 @@ silkscreen art is most of the triangles) and decimates to the budget. The GLBs
 are not compressed: Draco and meshopt need a decoder fetched at runtime, which
 an artifact page cannot do, so the triangle budget is the size control
 (about 30 bytes per triangle; artifact files are capped at 15 MB).
+
+### The Intl picker close-up (polykybd-docs, Intl layer page)
+
+O's accent picker on the right half over layer 1, with u-grave and i-grave dark, on a red-purple
+faux-leather backdrop. The atlas (`textures/screens_intl_o_l1_blank`) is committed; rebuild it
+with `QT_QPA_PLATFORM=offscreen PK_SKIP_LLD_CHECK=1 PK_BLANK="6,2;6,3" ../PolyKybdHost/.venv/bin/python
+render/emoji_atlas.py screens_intl_o_l1_blank intl o _L1`. The render, then the crop to 6/7 of
+the width and 5/6 of the height:
+
+```bash
+PK_NO_SEEN_THROUGH=1 PK_COVE_GRAIN=600,0.35,2 PK_COVE_CLOUDS=25,0.35 PK_COVE_LIGHT=0,-0.5,0.8,0.8,6 \
+PK_ROLL=16 PK_COVE_RGB=0.40,0.13,0.33 PK_SIDE=right PK_RASTER=0.86,1 PK_STRENGTH=3 \
+PK_TINT=0.40,0.647,1.0 PK_DENT=0.3,2.5 PK_ASPECT=0.3785 PK_FLAG=4,3 PK_LIGHT=0.8 \
+  blender -b render/out/hero.blend --python render/closeup_view.py -- out.png 128 3200 \
+  screens_intl_o_l1_blank 0.36 0.80 0.09 53 -25 35
+ffmpeg -i out.png -vf "crop=iw*6/7:ih*5/6:0:0" intl-picker.png
+```
+
+- `PK_NO_SEEN_THROUGH=1` matters at this angle: without it the studio lights refract through
+  the two caps nearest the camera and turn them light grey. Hiding the lights from glossy
+  rays (`PK_NO_GLOSS_LIGHTS`) does not fix that and darkens the plate.

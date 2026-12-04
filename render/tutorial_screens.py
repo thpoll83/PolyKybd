@@ -119,11 +119,11 @@ class Screens:
         self.latin = ipd.parse_latin_ex_map(_pkf("lang", "lang_lut.c"))
 
     # ---- whole layers --------------------------------------------------------
-    def layer(self, name="_L0", shift=False):
+    def layer(self, name="_L0", shift=False, base="_L0"):
         """A layer as the board draws it; `_______` keys show the base layer below."""
-        key = (name, shift)
+        key = (name, shift, base)
         if key not in self._layers:
-            base = dict(zip(MATRICES, ld.parse_base_layer_keycodes(KEYMAP, "_L0")))
+            base = dict(zip(MATRICES, ld.parse_base_layer_keycodes(KEYMAP, base)))
             toks = dict(zip(MATRICES, ld.parse_base_layer_keycodes(KEYMAP, name)))
             toks = {mp: (base[mp] if t in ("_______", "KC_TRNS") else t) for mp, t in toks.items()}
             fr = ld.build_frame(self.L, self.R, toks, self.lang, self.static, 0, shift=shift)
@@ -185,12 +185,13 @@ class Screens:
                 fr.keys[mp] = np.maximum(fr.keys[mp] * (1 - court), cell)
         return fr
 
-    def intl(self, letter=None, picker=False, chosen=None):
-        """_ADDLANG1 held. Letters show their selected variation; with `picker` the
-        number row shows `letter`'s variations (KC_LAT0..11)."""
-        fr = self.layer("_ADDLANG1")
+    def intl(self, letter=None, picker=False, chosen=None, base_layer="_L0"):
+        """_ADDLANG1 held over `base_layer` (_L0, or _L1 for the default layer 1).
+        Letters show their selected variation; with `picker` the number row shows
+        `letter`'s variations (KC_LAT0..11)."""
+        fr = self.layer("_ADDLANG1", base=base_layer)
         rows = dict(zip(MATRICES, ld.parse_base_layer_keycodes(KEYMAP, "_ADDLANG1")))
-        base = dict(zip(MATRICES, ld.parse_base_layer_keycodes(KEYMAP, "_L0")))
+        base = dict(zip(MATRICES, ld.parse_base_layer_keycodes(KEYMAP, base_layer)))
         chosen = chosen or {}
         for mp, tok in base.items():               # every letter shows its chosen variation
             if len(tok) == 4 and tok.startswith("KC_") and tok[3].isalpha():
