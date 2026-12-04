@@ -10,7 +10,7 @@ yaw in degrees, lens in mm, fstop > 0 turns on depth of field. PK_STRENGTH sets
 the legends' emission (6 saturates to white at close range; 3 keeps the
 LIT_TINT visible), PK_STATUS the status-panel suffix (_l1), PK_BORDER a crop, PK_SIDE=right
 frames the right half, PK_CLEAR_CASE=1 makes the case clear in the studio,
-PK_COVE_RGB="r,g,b" colours the studio floor, PK_COVE_GRAIN="cells_per_m,depth" gives it a leather grain, PK_COVE_LIGHT="dx,dy,dz,size[,energy]" moves its light for a soft shadow, PK_MAT_GRID="r,g,b[,lr,lg,lb]" lays a cutting mat
+PK_COVE_RGB="r,g,b" colours the studio floor, PK_COVE_GRAIN="cells_per_m,depth[,x_density]" gives it a leather grain, PK_COVE_CLOUDS="patches_per_m,darkness" uneven soft shadows, PK_COVE_LIGHT="dx,dy,dz,size[,energy]" moves its light for a soft shadow, PK_MAT_GRID="r,g,b[,lr,lg,lb]" lays a cutting mat
 of that colour with a 10 mm grid (lines lr,lg,lb) under the board, PK_STEM_RGB="r,g,b"
 recolours the keycap stems and PK_CAP_ROUGH frosts the caps, PK_SPLAY the left
 half's turn (default -2; 0 squares its columns to the frame), PK_SPLAY_RIGHT
@@ -220,13 +220,18 @@ else:
         lo.data.size = lo.data.size_y = _c[3]
         if len(_c) > 4:
             lo.data.energy = _c[4]
-    grain = os.environ.get("PK_COVE_GRAIN")        # "cells_per_m,depth": a leather-like grain on the floor
-    if grain:                                      # (the faux-leather desk mat of the photos)
-        g_scale, g_depth = (float(v) for v in grain.split(","))
+    grain = os.environ.get("PK_COVE_GRAIN")        # "cells_per_m,depth[,x_density]": a leather-like grain on
+    if grain:                                      # the floor (the faux-leather desk mat of the photos);
+        _g = [float(v) for v in grain.split(",")]  # x_density > 1 packs the cells closer along x only
+        g_scale, g_depth = _g[0], _g[1]
+        g_x = _g[2] if len(_g) > 2 else 1.0
         cm = bpy.data.objects["cove"].active_material
         nt = cm.node_tree
         bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
         tc = nt.nodes.new("ShaderNodeTexCoord")
+        stretch = nt.nodes.new("ShaderNodeMapping")
+        stretch.inputs["Scale"].default_value = (g_x, 1.0, 1.0)
+        nt.links.new(tc.outputs["Object"], stretch.inputs["Vector"])
         vor = nt.nodes.new("ShaderNodeTexVoronoi")             # the pebbled cells, edges pressed in
         vor.feature = "DISTANCE_TO_EDGE"
         vor.inputs["Scale"].default_value = g_scale
@@ -239,13 +244,36 @@ else:
         bump = nt.nodes.new("ShaderNodeBump")
         bump.inputs["Strength"].default_value = g_depth
         bump.inputs["Distance"].default_value = 0.0004
-        nt.links.new(tc.outputs["Object"], vor.inputs["Vector"])
-        nt.links.new(tc.outputs["Object"], noi.inputs["Vector"])
+        nt.links.new(stretch.outputs["Vector"], vor.inputs["Vector"])
+        nt.links.new(stretch.outputs["Vector"], noi.inputs["Vector"])
         nt.links.new(noi.outputs["Fac"], mix.inputs[0])
         nt.links.new(vor.outputs["Distance"], mix.inputs[2])
         nt.links.new(mix.outputs[0], bump.inputs["Height"])
         nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
         bsdf.inputs["Roughness"].default_value = 0.5           # leather has a soft sheen
+    clouds = os.environ.get("PK_COVE_CLOUDS")      # "patches_per_m,darkness": uneven soft shadows on the
+    if clouds:                                     # floor, as clouds or a window frame would cast
+        c_scale, c_dark = (float(v) for v in clouds.split(","))
+        cm = bpy.data.objects["cove"].active_material
+        nt = cm.node_tree
+        bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+        tc = nt.nodes.new("ShaderNodeTexCoord")
+        cn = nt.nodes.new("ShaderNodeTexNoise")
+        cn.inputs["Scale"].default_value = c_scale
+        cn.inputs["Detail"].default_value = 2.0
+        cn.inputs["Roughness"].default_value = 0.45
+        ramp = nt.nodes.new("ShaderNodeValToRGB")              # mid-grey noise -> mostly lit, a few dark patches
+        ramp.color_ramp.elements[0].position, ramp.color_ramp.elements[1].position = 0.38, 0.62
+        ramp.color_ramp.elements[0].color = (1 - c_dark, 1 - c_dark, 1 - c_dark, 1)
+        ramp.color_ramp.elements[1].color = (1, 1, 1, 1)
+        mul = nt.nodes.new("ShaderNodeMix")
+        mul.data_type, mul.blend_type = "RGBA", "MULTIPLY"
+        mul.inputs["Factor"].default_value = 1.0
+        mul.inputs[6].default_value = bsdf.inputs["Base Color"].default_value[:]
+        nt.links.new(tc.outputs["Object"], cn.inputs["Vector"])
+        nt.links.new(cn.outputs["Fac"], ramp.inputs["Fac"])
+        nt.links.new(ramp.outputs["Color"], mul.inputs[7])
+        nt.links.new(mul.outputs[2], bsdf.inputs["Base Color"])
     mat_grid = os.environ.get("PK_MAT_GRID")       # "r,g,b": a cutting mat of that colour under the board,
     if mat_grid:                                   # pale lines every 10 mm, wider ones every 50 mm
         _mg = [float(v) for v in mat_grid.split(",")]
