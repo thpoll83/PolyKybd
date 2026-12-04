@@ -198,8 +198,10 @@ def path(o, keys, world=False):
 
 
 def fly(o, t, dist, dur):
-    """o straight down (or up) its side's axis onto its place."""
-    side = o["pk_side"] if kind(o) != "pcb" else 1
+    """o straight down (or up) its side's axis onto its place. The board itself lands
+    while it is still bottom side up (FLIP turns it later), so its root-frame offset is
+    -z, which is world up: it comes down, as the bottom-side parts after it do."""
+    side = o["pk_side"] if kind(o) != "pcb" else -1
     path(o, [(t, (0, 0, side * dist), None), (t + dur, (0, 0, 0), ease_out)])
 
 

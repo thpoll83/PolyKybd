@@ -32,6 +32,7 @@ need render/out/split72_left.wrl "build it first (render/export_boards.sh)"
 run() {                                   # run a step, its output into the log, and fail loudly
     local name=$1; shift
     say "$name"
+    : > "$OUT/$name.log"                  # a fresh log: an old attempt's Traceback must not fail a good retry
     if ! "$@" >> "$OUT/$name.log" 2>&1 || grep -q Traceback "$OUT/$name.log"; then
         say "$name FAILED, see $OUT/$name.log"; exit 1
     fi
@@ -60,6 +61,7 @@ THREADS=$(( CORES / JOBS > 0 ? CORES / JOBS : 1 ))
 read -r FIRST LAST <<< "${PK_FRAMES:-1 1686}"
 say "assembly video: ${WIDTH} px, ${SAMPLES} samples, frames ${FIRST}-${LAST}, ${JOBS} jobs x ${THREADS} threads, GPU=${PK_GPU:-none}, out $OUT"
 pids=()
+rm -f "$OUT"/frames_*.log                 # only this run's job logs are checked below
 for j in $(seq 0 $(( JOBS - 1 ))); do
     frames=$(seq -s, $(( FIRST + j )) "$JOBS" "$LAST")
     [ -n "$frames" ] || continue
