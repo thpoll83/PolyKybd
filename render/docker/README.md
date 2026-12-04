@@ -55,7 +55,7 @@ of RAM at 2048 px, and joins the pieces without re-encoding.
 ## The assembly video
 
 The left half built part by part on a white desk, then both halves and the USB cables
-(67 s, `render/assembly_video.py`). It needs `PolyKybd` on `video/assembly` and the same
+(67 s, `render/assembly_video.py`). It needs the same
 `render/out/hero.blend`; PolyKybdHost and qmk_firmware are not read.
 
 ```bash
@@ -75,3 +75,42 @@ holding about 5 GB), and encodes `<outdir>/assembly_<width>.mp4` once all are th
 - `-e PK_GPU=OPTIX` (with `--gpus all`) renders on the GPU, one job by default.
 - After a board change, delete `render/out/assembly*.blend`, `render/out/left.pcb3d`
   and `render/out/pcb_left.blend`; they are rebuilt on the next run.
+
+## The MIDI video (Für Elise on the MIDI layer)
+
+The same image renders the MIDI layer video (`render/midi_build.sh`). It needs the same
+three checkouts, with `PolyKybdHost` on `main`, and
+the scene `render/out/hero.blend` (build it with `scene` as above).
+
+```bash
+cd <folder with the three checkouts>
+docker build -t polykybd-render PolyKybd/render/docker
+
+# a quick look at the camera path: 480 px, 8 samples, every 2nd frame (about 1 h on 4 cores)
+docker run --rm --user "$(id -u):$(id -g)" -v "$PWD":/work polykybd-render midi-anim 480 8 25 2
+
+# the moving-camera video: width samples fps step (defaults 1280 64 25 1)
+docker run --rm --user "$(id -u):$(id -g)" --gpus all -e PK_GPU=OPTIX -v "$PWD":/work polykybd-render midi-anim 1920 64
+
+# the fixed-camera video and its GIF: width samples (defaults 2560 256)
+docker run --rm --user "$(id -u):$(id -g)" -v "$PWD":/work polykybd-render midi-fixed
+```
+
+- `midi-anim` renders every frame in Cycles (1,150 at 25 fps), so it is the slow one:
+  about 7 s a frame at 360 px and 6 samples on 4 CPU cores, and it grows with pixels times
+  samples. Use a GPU (`PK_GPU`, as above) for anything past a preview. Frames land in
+  `PolyKybd/render/out/midi_anim_<width>/`, the video beside them as
+  `midi_anim_<width>.mp4`.
+- `midi-fixed` renders 14 layers once and composes the frames in 2D: about 3 h at 2560 px
+  and 256 samples on 4 CPU cores, then a few minutes for the frames. Output:
+  `render/out/midi_fixed_<width>.mp4` and `.gif`.
+- Both resume. Delete the frame or layer folder to start over, for example after the
+  camera path (`SHOTS` in `render/midi_anim.py`) or the shot list changes.
+- ⚠️ Give the container at least 8 GB of RAM: one Blender holds about 6 GB with the scene.
+- `midi-anim` runs `PK_JOBS` Blender processes side by side, each on its own block of
+  frames (default: one per 8 cores, capped by free memory at 7 GB each). At low samples a
+  frame is mostly single-threaded work, so one process leaves a big CPU idle. On 64
+  cores with 64 GB, `-e PK_JOBS=8` runs 8 x 8 threads.
+- The soundtrack plays the Salamander Grand Piano (CC BY 3.0), and the video carries its
+  credit along the bottom ("Piano: Salamander Grand Piano by Alexander Holm, CC BY 3.0",
+  `PK_CREDIT`; `-e PK_CREDIT=` leaves it out). Credit it where the video is published too.

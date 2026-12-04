@@ -115,6 +115,14 @@ if PASS in MAP_PASSES:
     screens.TEX = tex                             # the status quads load a real panel image;
     for side, root, board in halves:              # their material is replaced below
         screens.status(root, side, strength=1.0)
+elif env("PK_LEGENDS"):
+    # PK_LEGENDS="atlas,status suffix": lit legends and status panels in a light pass, as
+    # the stills have them (midi_anim.py rewrites the atlas per frame). Added before the
+    # profile below, which re-poses them with their displays.
+    _atlas, _suffix = (env("PK_LEGENDS") + ",").split(",")[:2]
+    for side, root, board in halves:
+        screens.keys(root, board, side, strength=float(env("PK_STRENGTH", 5.0)), atlas_name=_atlas)
+        screens.status(root, side, strength=float(env("PK_STRENGTH", 5.0)), suffix=_suffix)
 for side, root, board in halves:
     if env("PK_DENT"):
         profile.dent(root, board, *[float(v) for v in env("PK_DENT").split(",")])
@@ -170,7 +178,10 @@ if env("PK_GAP"):                 # mm between the halves' facing edges: move bo
     print("eden gap", round(gap * 1000, 1), "->", round((half_box(halves[1][1])[0] - half_box(halves[0][1])[1]) * 1000, 1), "mm")
 CABLES = env("PK_CABLES", "").split("+")
 if "bridge" in CABLES:
-    bridge_cable.add(sc, [(root, board) for _, root, board in halves])
+    # PK_BRIDGE="depth,toward,spread,clear" (bridge_cable.add): toward -1 hangs the U in
+    # front of the keyboard, where a camera from above sees it (the MIDI video)
+    _bk = dict(zip(("depth", "toward", "spread", "clear"), (float(v) for v in env("PK_BRIDGE", "").split(",") if v)))
+    bridge_cable.add(sc, [(root, board) for _, root, board in halves], **_bk)
 if "host" in CABLES:
     bridge_cable.add_host(sc, halves[0][1], halves[0][2])
 bpy.context.view_layer.update()
@@ -687,6 +698,24 @@ def shot(path, focus=None, elev=None, azim=0.0, lens=None, margin=None, presses=
         cam.data.dof.focus_object = tgt
         cam.data.dof.aperture_fstop = fstop
     print("eden camera", PASS, os.path.basename(path), "dist", round(dist, 3), "elev", math.degrees(e), "frame", W, H)
+    if env("PK_OUTLINES"):
+        # every key's cap outline in this camera's light-pass pixels (x right, y down):
+        # the footprint at the display top and 9 mm lower, so the cap's sides are in it
+        # (midi_video.py swaps a pressed key's pixels inside it)
+        from bpy_extras.object_utils import world_to_camera_view
+        bpy.context.view_layer.update()
+        res = {}
+        for lab, (root, (x, y, r, dz)) in KEYS.items():
+            w_, h_ = SIZES.get(lab, (1.0, 1.0))
+            hw, hh = w_ * 19.05 / 2, h_ * 19.05 / 2
+            pts = []
+            for z in (textured_parts.DISP_TOP + dz, textured_parts.DISP_TOP + dz - 9.0):
+                for u, v in ((-hw, -hh), (hw, -hh), (hw, hh), (-hw, hh)):
+                    p = root.matrix_world @ mathutils.Vector((*(textured_parts._rot((u, v), r) + (x, y)), z))
+                    c = world_to_camera_view(sc, cam, p)
+                    pts.append([c.x * W / scale, (1 - c.y) * H / scale])
+            res[lab] = pts
+        json.dump(res, open(os.path.splitext(path)[0] + ".outlines.json", "w"))
     sc.render.filepath = path
     bpy.ops.render.render(write_still=True)
     unpress()
@@ -700,5 +729,7 @@ if env("PK_SHOTS"):                               # out is a directory: <out>/<s
             continue
         shot(os.path.join(out, s["name"] + EXT), s.get("focus"), s.get("elev"), s.get("azim", 0.0),
              s.get("lens"), s.get("margin"), s.get("press"), s.get("fstop", 0), s.get("size", 1.0))
+elif env("PK_NO_SHOT"):                          # the scene only: midi_anim.py renders it
+    pass
 else:
     shot(out)
