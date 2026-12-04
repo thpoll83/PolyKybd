@@ -36,7 +36,7 @@ sys.path.insert(0, os.path.join(HERE, "..", "..", "PolyKybdHost", "tools"))
 import keymatch  # noqa: E402
 from fw_anim_sim import FwSim, mp_to_half_idx  # noqa: E402
 
-LOOP, FADE_AT, FADE_S, EDEN_AT, WAKE_AT = 10.0, 2.5, 2.0, 4.6, 9.3
+LOOP, FADE_AT, FADE_S, EDEN_AT, WAKE_AT = 15.0, 2.5, 2.0, 4.6, 14.3
 EDEN = float(os.environ.get("PK_EDEN_LEVEL", 1.6))   # the idle glow, a share of the legends' level
 FILL = float(os.environ.get("PK_FILL", 0.70))         # the OLED pixel grid, as PK_RASTER in the still
 BLOOM = float(os.environ.get("PK_BLOOM_GAIN", 0.5))
