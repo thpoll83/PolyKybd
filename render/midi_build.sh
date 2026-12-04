@@ -82,6 +82,7 @@ if [ "$MODE" = anim ]; then
     trap stop_workers INT TERM
     for j in $(seq 0 $(( JOBS - 1 ))); do
         a=$(( N * j / JOBS )); b=$(( N * (j + 1) / JOBS - 1 ))
+        a=$(( (a + STEP - 1) / STEP * STEP ))      # on the shared step grid, whatever PK_JOBS is
         [ "$b" -ge "$a" ] || continue
         PK_STEP=$STEP PK_FRAMES="$a,$b" "$BLENDER" -b "$SCENE" -t "$THREADS" --python midi_anim.py -- \
             "$OUT" "$SAMPLES" "$WIDTH" "$FPS" > "$OUT/blender_$j.log" 2>&1 &
