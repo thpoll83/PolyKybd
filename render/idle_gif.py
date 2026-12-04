@@ -14,7 +14,11 @@ with the RGB lights off too: PK_EMIT=0 PK_GLOW=0 PK_LED=0). Each frame is built 
 - the Eden screensaver (sa_render_idle_frame) is PolyKybdHost's tools/fw_anim_sim.py with
   idle set, drawn into every display through the uv and id maps with the OLED pixel grid
   (PK_FILL of each pixel's pitch lit), averaged down 2x2, in the legends' own colour (read
-  off lit - off) at the dim EDEN level, plus a faint bloom.
+  off lit - off) at the dim EDEN level, plus a faint bloom;
+- over the comets each key's legend is drawn as the firmware's eden_idle_erase_legend
+  (key_render_helpers.c) draws it: every other row lit (the scanline), at a random spot
+  inside the legend's free space, both rolled again every EDEN_LEGEND_DRIFT_MS. The
+  legends come from PK_LEGEND_ATLAS (the atlas lit.png was rendered with).
 
 The timeline (seconds, LOOP long): the legends until FADE_AT, a fade of FADE_S, dark
 until EDEN_AT, Eden until WAKE_AT, then the legends again to the end, so the loop's seam
@@ -37,11 +41,15 @@ import keymatch  # noqa: E402
 from fw_anim_sim import FwSim, mp_to_half_idx  # noqa: E402
 
 LOOP, FADE_AT, FADE_S, EDEN_AT, WAKE_AT = 15.0, 2.5, 2.0, 4.6, 14.3
-EDEN = float(os.environ.get("PK_EDEN_LEVEL", 1.6))   # the idle glow, a share of the legends' level
+EDEN = float(os.environ.get("PK_EDEN_LEVEL", 2.1))   # the idle glow, a share of the legends' level
 FILL = float(os.environ.get("PK_FILL", 0.70))         # the OLED pixel grid, as PK_RASTER in the still
 BLOOM = float(os.environ.get("PK_BLOOM_GAIN", 0.5))
+GAIN = float(os.environ.get("PK_LEGEND_GAIN", 1.3))  # the awake legends' light, against the render
 RGB_FLOOR = float(os.environ.get("PK_RGB_FLOOR", 0.15))  # the RGB lights' share left when idle
 FW = os.path.join(HERE, "..", "..", "qmk_firmware", "keyboards", "polykybd", "features", "anim")
+LEGEND_ATLAS = os.environ.get("PK_LEGEND_ATLAS", "screens_idle_photo")
+DRIFT_MS = 7000            # EDEN_LEGEND_DRIFT_MS in key_render_helpers.c
+DRIFT_PHASE_MS = 3000      # where in the drift period Eden starts, so the legends jump once mid-loop
 KLE = os.path.join(HERE, "..", "..", "PolyKybdHost", "polyhost", "res", "polykybd-split72.json")
 
 
@@ -103,16 +111,41 @@ def main():
         if hx is not None:
             keys[n] = (hx, on & (cell == n))
     print(len(keys), "key displays in view")
+    # each key's resting legend, 40 x 72, from the atlas the lit pass used
+    la = json.load(open(os.path.join(HERE, "textures", LEGEND_ATLAS + ".json"), encoding="utf-8"))
+    lim = np.asarray(Image.open(os.path.join(HERE, "textures", LEGEND_ATLAS + ".png")).convert("L")) > 127
+    glyph = {}
+    for n in keys:
+        xy = la["keys"].get(labels[n])
+        if xy is not None and lim[xy[1]:xy[1] + 40, xy[0]:xy[0] + 72].any():
+            glyph[n] = lim[xy[1]:xy[1] + 40, xy[0]:xy[0] + 72]
+    print(len(glyph), "legends drawn over Eden")
+
+    def legend_at(n, epoch):
+        """Key n's legend as Eden draws it in drift period `epoch`: moved to a random
+        spot inside its free space (roll_idle_offset), every other row lit."""
+        g = glyph[n]
+        ys, xs = np.nonzero(g)
+        rng = np.random.default_rng(epoch * 2654435761 % 2**32 + int(n))
+        dx = int(rng.integers(-xs.min(), 72 - xs.max()))
+        dy = int(rng.integers(-ys.min(), 40 - ys.max()))
+        phase = int(rng.integers(0, 2))
+        moved = np.zeros_like(g)
+        moved[ys + dy, xs + dx] = True
+        moved[(np.arange(40) + phase) % 2 == 1] = False
+        return moved
     sim = FwSim(os.path.join(FW, "startup_anim.c"), os.path.join(FW, "startup_anim_geom.h"))
     sim.idle = True
 
     def eden(ms):
         e = np.zeros((2 * H, 2 * W), np.float32)
-        for (hx, m) in keys.values():
+        for n, (hx, m) in keys.items():
             b = sim.panel(hx[0], hx[1], ms)
             if b is None:
                 continue
             b = np.asarray(b, bool)
+            if n in glyph:
+                b = b | legend_at(n, (ms + DRIFT_PHASE_MS) // DRIFT_MS)
             e[m] = b[py[m], px[m]] & grid[m]
         return e.reshape(H, 2, W, 2).mean((1, 3))
 
@@ -130,7 +163,7 @@ def render_frames(tmp, fps, width, off, dark, legend, colour, eden, H, W):
             level = 1.0
         else:
             level = 1.0 - smooth((t - FADE_AT) / FADE_S)
-        img = dark + (RGB_FLOOR + (1 - RGB_FLOOR) * level) * (off - dark) + level * legend
+        img = dark + (RGB_FLOOR + (1 - RGB_FLOOR) * level) * (off - dark) + level * GAIN * legend
         if EDEN_AT <= t < WAKE_AT:
             ramp = smooth((t - EDEN_AT) / 0.4)
             e = eden(int((t - EDEN_AT) * 1000)) * EDEN * ramp
