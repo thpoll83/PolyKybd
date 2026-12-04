@@ -1,10 +1,14 @@
 """Write the emoji layer's screens as a legend atlas for the render scripts.
 
     QT_QPA_PLATFORM=offscreen ../PolyKybdHost/.venv/bin/python render/emoji_atlas.py <name> [category] [page]
+    QT_QPA_PLATFORM=offscreen ../PolyKybdHost/.venv/bin/python render/emoji_atlas.py <name> intl <letter>
 
 Writes textures/<name>.png/.json in export_screens.py's format (72x40 cells, 10
 columns, matrix "row,col" -> cell), from tutorial_screens.Screens().emoji_menu(),
-which draws the emoji layer as the firmware does on the default split72 keymap.
+which draws the emoji layer as the firmware does on the default split72 keymap. With
+`intl <letter>` it writes the Intl layer's accent picker for that letter instead
+(Screens().intl(letter, picker=True)): Intl held, the letter pressed, its variations on the
+number row.
 """
 import json
 import os
@@ -18,9 +22,12 @@ sys.path.insert(0, HERE)
 import tutorial_screens as ts  # noqa: E402
 
 name = sys.argv[1]
-cat = int(sys.argv[2]) if len(sys.argv) > 2 else 0
-page = int(sys.argv[3]) if len(sys.argv) > 3 else 0
-fr = ts.Screens().emoji_menu(cat, page)
+if len(sys.argv) > 2 and sys.argv[2] == "intl":
+    fr = ts.Screens().intl(sys.argv[3], picker=True)
+else:
+    cat = int(sys.argv[2]) if len(sys.argv) > 2 else 0
+    page = int(sys.argv[3]) if len(sys.argv) > 3 else 0
+    fr = ts.Screens().emoji_menu(cat, page)
 keys = sorted(fr.keys, key=lambda mp: tuple(map(int, mp.split(","))))
 W, H, C = 72, 40, 10
 rows = (len(keys) + C - 1) // C

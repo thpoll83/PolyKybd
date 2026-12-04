@@ -246,7 +246,14 @@ else:
         nt.links.new(mix.outputs[2], b.inputs["Base Color"])
         mat_o.data.materials.append(m)
     # PK_FLAG="w,h": a larger black card in the caps' mirror direction (less studio light on the caps)
-    studio.flag(sc, **({"size": tuple(float(v) for v in os.environ["PK_FLAG"].split(","))} if os.environ.get("PK_FLAG") else {}))
+    _flag = studio.flag(sc, **({"size": tuple(float(v) for v in os.environ["PK_FLAG"].split(","))} if os.environ.get("PK_FLAG") else {}))
+    # studio.flag() mirrors the camera about the scene's origin; a close-up of one half
+    # looks at a point far from it, so the card is moved into the cap tops' mirror
+    # direction as seen from the target, and turned to face it
+    _v = cam.location - tgt.location
+    _d = mathutils.Vector((-_v.x, -_v.y, _v.z)).normalized()
+    _flag.location = tgt.location + _d * 1.13
+    _flag.rotation_euler = (tgt.location - _flag.location).to_track_quat("-Y", "Z").to_euler()
     studio.white_look(sc)
 sc.cycles.filter_width = 1.0
 sc.cycles.samples = samples
