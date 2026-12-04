@@ -10,7 +10,7 @@ yaw in degrees, lens in mm, fstop > 0 turns on depth of field. PK_STRENGTH sets
 the legends' emission (6 saturates to white at close range; 3 keeps the
 LIT_TINT visible), PK_STATUS the status-panel suffix (_l1), PK_BORDER a crop, PK_SIDE=right
 frames the right half, PK_CLEAR_CASE=1 makes the case clear in the studio,
-PK_COVE_RGB="r,g,b" colours the studio floor, PK_COVE_GRAIN="cells_per_m,depth" gives it a leather grain, PK_MAT_GRID="r,g,b[,lr,lg,lb]" lays a cutting mat
+PK_COVE_RGB="r,g,b" colours the studio floor, PK_COVE_GRAIN="cells_per_m,depth" gives it a leather grain, PK_COVE_LIGHT="dx,dy,dz,size[,energy]" moves its light for a soft shadow, PK_MAT_GRID="r,g,b[,lr,lg,lb]" lays a cutting mat
 of that colour with a 10 mm grid (lines lr,lg,lb) under the board, PK_STEM_RGB="r,g,b"
 recolours the keycap stems and PK_CAP_ROUGH frosts the caps, PK_SPLAY the left
 half's turn (default -2; 0 squares its columns to the frame), PK_SPLAY_RIGHT
@@ -211,6 +211,15 @@ if RGB:
 else:
     cove = os.environ.get("PK_COVE_RGB")           # "r,g,b": a coloured floor (the language photos' purple mat)
     studio.cove(sc, colour=tuple(float(v) for v in cove.split(",")) if cove else (0.9, 0.9, 0.9))
+    cl = os.environ.get("PK_COVE_LIGHT")           # "dx,dy,dz,size[,energy]": the floor's own light moved to
+    if cl:                                         # the target + (dx,dy,dz) m and aimed at it, smaller, so the
+        _c = [float(v) for v in cl.split(",")]     # board casts a light shadow on the floor behind it
+        lo = bpy.data.objects["cove light"]
+        lo.location = tgt.location + mathutils.Vector(_c[:3])
+        lo.rotation_euler = (tgt.location - lo.location).to_track_quat("-Z", "Y").to_euler()
+        lo.data.size = lo.data.size_y = _c[3]
+        if len(_c) > 4:
+            lo.data.energy = _c[4]
     grain = os.environ.get("PK_COVE_GRAIN")        # "cells_per_m,depth": a leather-like grain on the floor
     if grain:                                      # (the faux-leather desk mat of the photos)
         g_scale, g_depth = (float(v) for v in grain.split(","))
