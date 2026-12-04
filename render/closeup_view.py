@@ -10,7 +10,7 @@ yaw in degrees, lens in mm, fstop > 0 turns on depth of field. PK_STRENGTH sets
 the legends' emission (6 saturates to white at close range; 3 keeps the
 LIT_TINT visible), PK_STATUS the status-panel suffix (_l1), PK_BORDER a crop, PK_SIDE=right
 frames the right half, PK_CLEAR_CASE=1 makes the case clear in the studio,
-PK_COVE_RGB="r,g,b" colours the studio floor, PK_MAT_GRID="r,g,b[,lr,lg,lb]" lays a cutting mat
+PK_COVE_RGB="r,g,b" colours the studio floor, PK_COVE_GRAIN="cells_per_m,depth" gives it a leather grain, PK_MAT_GRID="r,g,b[,lr,lg,lb]" lays a cutting mat
 of that colour with a 10 mm grid (lines lr,lg,lb) under the board, PK_STEM_RGB="r,g,b"
 recolours the keycap stems and PK_CAP_ROUGH frosts the caps, PK_SPLAY the left
 half's turn (default -2; 0 squares its columns to the frame), PK_SPLAY_RIGHT
@@ -211,6 +211,32 @@ if RGB:
 else:
     cove = os.environ.get("PK_COVE_RGB")           # "r,g,b": a coloured floor (the language photos' purple mat)
     studio.cove(sc, colour=tuple(float(v) for v in cove.split(",")) if cove else (0.9, 0.9, 0.9))
+    grain = os.environ.get("PK_COVE_GRAIN")        # "cells_per_m,depth": a leather-like grain on the floor
+    if grain:                                      # (the faux-leather desk mat of the photos)
+        g_scale, g_depth = (float(v) for v in grain.split(","))
+        cm = bpy.data.objects["cove"].active_material
+        nt = cm.node_tree
+        bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+        tc = nt.nodes.new("ShaderNodeTexCoord")
+        vor = nt.nodes.new("ShaderNodeTexVoronoi")             # the pebbled cells, edges pressed in
+        vor.feature = "DISTANCE_TO_EDGE"
+        vor.inputs["Scale"].default_value = g_scale
+        noi = nt.nodes.new("ShaderNodeTexNoise")               # cells of uneven size and depth
+        noi.inputs["Scale"].default_value = g_scale * 0.35
+        noi.inputs["Detail"].default_value = 4.0
+        mix = nt.nodes.new("ShaderNodeMath")
+        mix.operation = "MULTIPLY_ADD"
+        mix.inputs[1].default_value = 0.35
+        bump = nt.nodes.new("ShaderNodeBump")
+        bump.inputs["Strength"].default_value = g_depth
+        bump.inputs["Distance"].default_value = 0.0004
+        nt.links.new(tc.outputs["Object"], vor.inputs["Vector"])
+        nt.links.new(tc.outputs["Object"], noi.inputs["Vector"])
+        nt.links.new(noi.outputs["Fac"], mix.inputs[0])
+        nt.links.new(vor.outputs["Distance"], mix.inputs[2])
+        nt.links.new(mix.outputs[0], bump.inputs["Height"])
+        nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+        bsdf.inputs["Roughness"].default_value = 0.5           # leather has a soft sheen
     mat_grid = os.environ.get("PK_MAT_GRID")       # "r,g,b": a cutting mat of that colour under the board,
     if mat_grid:                                   # pale lines every 10 mm, wider ones every 50 mm
         _mg = [float(v) for v in mat_grid.split(",")]
