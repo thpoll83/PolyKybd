@@ -10,7 +10,7 @@ yaw in degrees, lens in mm, fstop > 0 turns on depth of field. PK_STRENGTH sets
 the legends' emission (6 saturates to white at close range; 3 keeps the
 LIT_TINT visible), PK_STATUS the status-panel suffix (_l1), PK_BORDER a crop, PK_SIDE=right
 frames the right half, PK_CLEAR_CASE=1 makes the case clear in the studio,
-PK_COVE_RGB="r,g,b" colours the studio floor, PK_COVE_GRAIN="cells_per_m,depth[,x_density]" gives it a leather grain, PK_COVE_CLOUDS="patches_per_m,darkness" uneven soft shadows, PK_NO_GLOSS_LIGHTS=1 keeps the lights out of reflections, PK_NO_SEEN_THROUGH=1 out of refraction through the caps, PK_COVE_LIGHT="dx,dy,dz,size[,energy]" moves its light for a soft shadow, PK_MAT_GRID="r,g,b[,lr,lg,lb]" lays a cutting mat
+PK_COVE_RGB="r,g,b" colours the studio floor, PK_COVE_GRAIN="cells_per_m,depth[,x_density]" gives it a leather grain, PK_COVE_CLOUDS="patches_per_m,darkness" uneven soft shadows, PK_NO_GLOSS_LIGHTS=1 keeps the lights out of reflections, PK_NO_SEEN_THROUGH=1 out of refraction through the caps, PK_MAP=uv|id the screen-map passes for a 2D compositor (an EXR at twice the size), PK_COVE_LIGHT="dx,dy,dz,size[,energy]" moves its light for a soft shadow, PK_MAT_GRID="r,g,b[,lr,lg,lb]" lays a cutting mat
 of that colour with a 10 mm grid (lines lr,lg,lb) under the board, PK_STEM_RGB="r,g,b"
 recolours the keycap stems and PK_CAP_ROUGH frosts the caps, PK_SPLAY the left
 half's turn (default -2; 0 squares its columns to the frame), PK_SPLAY_RIGHT
@@ -59,7 +59,44 @@ for _m in bpy.data.materials:                      # PK_STEM_RGB="r,g,b": light 
     if _m.get("pk_role") == "keycap glass" and os.environ.get("PK_CAP_ROUGH"):
         _b.inputs["Roughness"].default_value = float(os.environ["PK_CAP_ROUGH"])
 PROFILE = os.environ.get("PK_PROFILE")
-print("lit", screens.keys(root, board, SIDE, strength=float(os.environ.get("PK_STRENGTH", 6.0)), atlas_name=atlas), screens.status(root, SIDE, suffix=os.environ.get("PK_STATUS", "")))
+MAP = os.environ.get("PK_MAP")                     # "uv" | "id": the screen-map pass for a 2D compositor
+if MAP:                                            # (eden_view.py's, for this camera): every display shows
+    import json, tempfile                          # its own pixel coordinates (uv) or cell number (id)
+    import numpy as np
+    import keymatch
+    import OpenImageIO as oiio
+    assert MAP in ("uv", "id"), MAP
+    ref = json.load(open(os.path.join(screens.TEX, "screens_layer0.json"), encoding="utf-8"))
+    ref["keys"] = keymatch.code_atlas(ref, screens.KLE)
+    (aw, ah), (cw, ch) = ref["size"], ref["cell"]
+    sup = int(os.environ.get("PK_UV_SUPER", 8)) if MAP == "uv" else 1   # finer than the display, for the pixel grid
+    img = np.zeros((ah * sup, aw * sup, 3), np.float32)
+    labels = sorted(ref["keys"])
+    for n, label in enumerate(labels):
+        x, y = ref["keys"][label]
+        x, y, w_, h_ = x * sup, y * sup, cw * sup, ch * sup
+        if MAP == "uv":
+            img[y:y + h_, x:x + w_, 0] = ((np.arange(w_) + 0.5) / w_)[None, :]
+            img[y:y + h_, x:x + w_, 1] = ((np.arange(h_) + 0.5) / h_)[:, None]
+        else:
+            img[y:y + h_, x:x + w_, 0] = (n + 0.5) / 128
+        img[y:y + h_, x:x + w_, 2] = 1.0
+    tmp = tempfile.mkdtemp()
+    atlas = f"eden_{MAP}"
+    json.dump({**ref, "labels": labels}, open(os.path.join(tmp, atlas + ".json"), "w"))
+    for ext, data in ((".png", (img * 255).astype(np.uint8)), (".exr", img)):
+        o_ = oiio.ImageOutput.create(atlas + ext)
+        o_.open(os.path.join(tmp, atlas + ext), oiio.ImageSpec(aw * sup, ah * sup, 3, oiio.UINT8 if ext == ".png" else oiio.FLOAT))
+        o_.write_image(data)
+        o_.close()
+    _im = bpy.data.images.load(os.path.join(tmp, atlas + ".exr"))
+    _im.name = atlas
+    _tex, screens.TEX = screens.TEX, tmp
+    print("map", MAP, screens.keys(root, board, SIDE, strength=1.0, atlas_name=atlas))
+    screens.TEX = _tex
+    screens.status(root, SIDE, suffix=os.environ.get("PK_STATUS", ""))
+else:
+    print("lit", screens.keys(root, board, SIDE, strength=float(os.environ.get("PK_STRENGTH", 6.0)), atlas_name=atlas), screens.status(root, SIDE, suffix=os.environ.get("PK_STATUS", "")))
 TUNE = os.environ.get("PK_MARK_TUNE")             # a directory: chip marks and edge lines at many positions,
 MARKS = {}                                         # each in its own light group, for a page that moves them
 CHIP_POS = [6.6 + 0.3 * i for i in range(9)]       # chip top edge, mm from the panel's top (0.8 mm deep)
@@ -82,7 +119,7 @@ if TUNE:
             for n_ in o.active_material.node_tree.nodes:
                 if n_.type == "EMISSION":
                     n_.inputs["Strength"].default_value *= TUNE_K
-elif screens.marks_on():                    # the OLED driver chips on the displays' glass ledges,
+elif screens.marks_on() and not MAP:           # (a map pass draws them black anyway)                    # the OLED driver chips on the displays' glass ledges,
     print("chips", screens.driver_chips(root, board, SIDE))   # and the lit glass edge under each lit display
     print("matrix edges", screens.matrix_edge(root, board, SIDE, float(os.environ.get("PK_STRENGTH", 6.0)), atlas_name=atlas))
 if os.environ.get("PK_DENT"):                     # "depth_mm[,rim_mm]": a real dented top
@@ -431,4 +468,54 @@ if TUNE:                                           # every other emitter and the
             nt.links.new(rl.outputs["Denoising Albedo"], dn.inputs["Albedo"])
             src = dn.outputs["Image"]
         nt.links.new(src, fo.inputs[name])
+if MAP:
+    # every material emits black except the key displays (the code atlas as is) and the clear
+    # caps (pure refraction, one deterministic path); no lights, no compositor, raw values
+    for o_ in [o_ for o_ in sc.objects if o_.type == "LIGHT"]:
+        bpy.data.objects.remove(o_)
+    for m in bpy.data.materials:
+        if not m.use_nodes:
+            continue
+        nt_ = m.node_tree
+        o_ = next((n for n in nt_.nodes if n.type == "OUTPUT_MATERIAL"), None)
+        if o_ is None:
+            continue
+        for s_ in ("Surface", "Volume"):
+            for link in list(o_.inputs[s_].links):
+                nt_.links.remove(link)
+        if m.get("pk_role") == "keycap glass":
+            rf = nt_.nodes.new("ShaderNodeBsdfRefraction")
+            rf.inputs["Roughness"].default_value = 0.0
+            rf.inputs["IOR"].default_value = 1.49
+            rf.inputs["Color"].default_value = (1, 1, 1, 1)
+            nt_.links.new(rf.outputs[0], o_.inputs["Surface"])
+        elif m.name == f"lit legends {atlas}":
+            tx = next(n for n in nt_.nodes if n.type == "TEX_IMAGE")
+            tx.image = bpy.data.images[atlas]
+            tx.image.colorspace_settings.name = "Non-Color"
+            tx.interpolation = "Closest"
+            em = nt_.nodes.new("ShaderNodeEmission")
+            em.inputs["Strength"].default_value = 1.0
+            nt_.links.new(tx.outputs["Color"], em.inputs["Color"])
+            nt_.links.new(em.outputs[0], o_.inputs["Surface"])
+        else:
+            em = nt_.nodes.new("ShaderNodeEmission")
+            em.inputs["Color"].default_value = (0, 0, 0, 1)
+            nt_.links.new(em.outputs[0], o_.inputs["Surface"])
+    if sc.world:
+        sc.world.use_nodes = False
+        sc.world.color = (0, 0, 0)
+    sc.use_nodes = False
+    sc.cycles.caustics_refractive = True
+    sc.cycles.use_denoising = False
+    sc.cycles.filter_width = 0.01
+    sc.cycles.samples = 1
+    sc.cycles.use_adaptive_sampling = False
+    sc.view_settings.view_transform = "Standard"
+    sc.view_settings.look = "None"
+    sc.render.resolution_x *= 2                    # twice the image's resolution: the compositor averages down
+    sc.render.resolution_y *= 2
+    sc.render.image_settings.file_format = "OPEN_EXR"
+    sc.render.image_settings.color_depth = "32"
+    sc.render.image_settings.color_mode = "RGB"
 bpy.ops.render.render(write_still=True)
