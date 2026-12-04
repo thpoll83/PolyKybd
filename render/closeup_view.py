@@ -15,7 +15,7 @@ of that colour with a 10 mm grid (lines lr,lg,lb) under the board, PK_STEM_RGB="
 recolours the keycap stems and PK_CAP_ROUGH frosts the caps, PK_SPLAY the left
 half's turn (default -2; 0 squares its columns to the frame), PK_SPLAY_RIGHT
 the right half's (default -9), PK_BLOOM="threshold,mix[,size]"
-a compositor fog glow around bright pixels, PK_LIGHT_RGB="r,g,b" tints the studio lights, PK_ROLL=<deg> turns the camera about its view axis, PK_SHEEN="W[,size]" a panel the cap tops mirror, PK_PASSES=<dir> light-group EXRs for a tuning page, PK_CHIP=1 the OLED driver chips, PK_PANEL_FLOOR="r,g,b"
+a compositor fog glow around bright pixels, PK_LIGHT_RGB="r,g,b" tints the studio lights, PK_ROLL=<deg> turns the camera about its view axis, PK_SHEEN="W[,size]" a panel the cap tops mirror, PK_PASSES=<dir> light-group EXRs for a tuning page, PK_CHIP=1 the OLED driver chips (PK_CHIP_GLOSS="gain,roughness", PK_CHIP_GLOW a faint glow for dark scenes, PK_CHIP_FADE the fade exponent, PK_CHIP_TOP_ONLY=1 a reflection on the top face only; all only add light), PK_PANEL_FLOOR="r,g,b"
 (screens.py) gives every key panel a faint glow of that colour, PK_LIGHT scales
 the studio lights (0.15 is a dim room, for the docs' idle close-up).
 PK_RGB="h0,h1" is the night shot: the studio off, the case clear, and every
@@ -60,7 +60,29 @@ for _m in bpy.data.materials:                      # PK_STEM_RGB="r,g,b": light 
         _b.inputs["Roughness"].default_value = float(os.environ["PK_CAP_ROUGH"])
 PROFILE = os.environ.get("PK_PROFILE")
 print("lit", screens.keys(root, board, SIDE, strength=float(os.environ.get("PK_STRENGTH", 6.0)), atlas_name=atlas), screens.status(root, SIDE, suffix=os.environ.get("PK_STATUS", "")))
-if os.environ.get("PK_CHIP"):                      # the OLED driver chips on the displays' glass ledges,
+TUNE = os.environ.get("PK_MARK_TUNE")             # a directory: chip marks and edge lines at many positions,
+MARKS = {}                                         # each in its own light group, for a page that moves them
+CHIP_POS = [6.6 + 0.3 * i for i in range(9)]       # chip top edge, mm from the panel's top (0.8 mm deep)
+LINE_POS = [0.05 + 0.1 * i for i in range(10)]     # line top, mm below the active area (0.2 mm deep)
+TUNE_K = float(os.environ.get("PK_MARK_K", 0.01))                                    # the marks' light in the image is TUNE_K x one unit
+if TUNE:
+    os.environ["PK_CHIP_GLOSS"], os.environ["PK_CHIP_GLOW"] = "0,0.4", str(TUNE_K)
+    for i, a in enumerate(CHIP_POS):
+        before = set(bpy.data.objects)
+        os.environ["PK_CHIP_AT"] = f"{a},{a + 0.8}"
+        screens.driver_chips(root, board, SIDE)
+        for o in set(bpy.data.objects) - before:
+            MARKS[o.name] = f"chip{i}"
+    for i, a in enumerate(LINE_POS):
+        before = set(bpy.data.objects)
+        os.environ["PK_EDGE_AT"] = f"{a},{a + 0.2}"
+        screens.matrix_edge(root, board, SIDE, float(os.environ.get("PK_STRENGTH", 6.0)), atlas_name=atlas)
+        for o in set(bpy.data.objects) - before:
+            MARKS[o.name] = f"line{i}"
+            for n_ in o.active_material.node_tree.nodes:
+                if n_.type == "EMISSION":
+                    n_.inputs["Strength"].default_value *= TUNE_K
+elif screens.marks_on():                    # the OLED driver chips on the displays' glass ledges,
     print("chips", screens.driver_chips(root, board, SIDE))   # and the lit glass edge under each lit display
     print("matrix edges", screens.matrix_edge(root, board, SIDE, float(os.environ.get("PK_STRENGTH", 6.0)), atlas_name=atlas))
 if os.environ.get("PK_DENT"):                     # "depth_mm[,rim_mm]": a real dented top
@@ -108,27 +130,35 @@ if os.environ.get("PK_ROLL"):                       # degrees: turn the camera a
     for _c in list(cam.constraints):
         cam.constraints.remove(_c)
     cam.matrix_world = _mw @ mathutils.Matrix.Rotation(math.radians(float(os.environ["PK_ROLL"])), 4, "Z")
-sheen = os.environ.get("PK_SHEEN")                 # "strength[,size]": a soft white panel where the flat cap
-if sheen:                                          # tops mirror it to the camera (the camera mirrored in the
-    _sv = [float(v) for v in sheen.split(",")]     # board plane, 1.6x as far), seen only in reflections: the
-    _d = cam.location - tgt.location               # milky sheen of a room light on clear caps
+def reflector(name, spec, roles):
+    """A soft white panel where flat horizontal tops (cap tops, chip tops) mirror it to the
+    camera (the camera mirrored in the board plane, 1.6x as far), seen only in reflections
+    and only by the parts whose material role is in `roles` (light linking): it adds a
+    highlight on them and lights nothing else. spec: "W[,size m]"."""
+    _sv = [float(v) for v in spec.split(",")]
+    _d = cam.location - tgt.location
     _p = tgt.location + mathutils.Vector((-_d.x, -_d.y, _d.z)) * 1.6
-    _ld = bpy.data.lights.new("cap sheen", "AREA")
+    _ld = bpy.data.lights.new(name, "AREA")
     _ld.shape, _ld.size, _ld.size_y = "RECTANGLE", _sv[1] if len(_sv) > 1 else 0.5, _sv[1] if len(_sv) > 1 else 0.5
     _ld.energy = _sv[0]
-    _lo = bpy.data.objects.new("cap sheen", _ld)
+    _lo = bpy.data.objects.new(name, _ld)
     sc.collection.objects.link(_lo)
     _lo.location = _p
     _lo.rotation_euler = (tgt.location - _p).to_track_quat("-Z", "Y").to_euler()
-    _lo.visible_diffuse = False                    # reflections only: it does not light the scene
+    _lo.visible_diffuse = False
     _lo.visible_camera = False
-    _caps = bpy.data.collections.new("sheen caps")  # and only the caps see it (light linking): the plate's
-    for _o in root.children_recursive:              # aluminium mirrored it as a bright smear
-        if _o.type == "MESH" and any(sl.material and sl.material.get("pk_role") in ("keycap glass", "driver chip")
-                                     for sl in _o.material_slots):   # (and the driver chips' flat tops)
-            _caps.objects.link(_o)
-    _lo.light_linking.receiver_collection = _caps
-    print("sheen caps", len(_caps.objects))
+    _coll = bpy.data.collections.new(name + " receivers")
+    for _o in root.children_recursive:
+        if _o.type == "MESH" and any(sl.material and sl.material.get("pk_role") in roles for sl in _o.material_slots):
+            _coll.objects.link(_o)
+    _lo.light_linking.receiver_collection = _coll
+    print(name, "receivers", len(_coll.objects))
+
+
+if os.environ.get("PK_SHEEN"):                     # the milky sheen of a room light on clear caps (and the
+    reflector("cap sheen", os.environ["PK_SHEEN"], ("keycap glass", "driver chip"))   # chips' flat tops)
+if os.environ.get("PK_CHIP_LIGHT"):                # the chips alone: a highlight on them in a dark scene
+    reflector("chip light", os.environ["PK_CHIP_LIGHT"], ("driver chip",))
 cam.data.dof.use_dof = aperture > 0
 if aperture > 0:
     cam.data.dof.focus_object = tgt
@@ -215,11 +245,20 @@ else:
         nt.links.new(line.outputs[0], mix.inputs["Factor"])
         nt.links.new(mix.outputs[2], b.inputs["Base Color"])
         mat_o.data.materials.append(m)
-    studio.flag(sc)
+    # PK_FLAG="w,h": a larger black card in the caps' mirror direction (less studio light on the caps)
+    _flag = studio.flag(sc, **({"size": tuple(float(v) for v in os.environ["PK_FLAG"].split(","))} if os.environ.get("PK_FLAG") else {}))
+    # studio.flag() mirrors the camera about the scene's origin; a close-up of one half
+    # looks at a point far from it, so the card is moved into the cap tops' mirror
+    # direction as seen from the target, and turned to face it
+    _v = cam.location - tgt.location
+    _d = mathutils.Vector((-_v.x, -_v.y, _v.z)).normalized()
+    _flag.location = tgt.location + _d * 1.13
+    _flag.rotation_euler = (tgt.location - _flag.location).to_track_quat("-Y", "Z").to_euler()
     studio.white_look(sc)
 sc.cycles.filter_width = 1.0
 sc.cycles.samples = samples
-sc.render.resolution_x, sc.render.resolution_y = width, int(round(width * 9 / 16))
+# PK_ASPECT=<height/width> frames another aspect than 16:9 (766/1129 for the emoji-layer photo)
+sc.render.resolution_x, sc.render.resolution_y = width, int(round(width * float(os.environ.get("PK_ASPECT", 9 / 16))))
 sc.render.resolution_percentage = 100
 sc.render.filepath = out
 border = os.environ.get("PK_BORDER")
@@ -287,6 +326,34 @@ if passes:                                         # a tuning page (studio light
         # the light group passes are not denoised by Cycles; the legends' pass stays raw, since
         # the denoiser smooths the displays' pixel grid (PK_RASTER) away
         if name.startswith("Combined_") and name != "Combined_legends":
+            dn = nt.nodes.new("CompositorNodeDenoise")
+            nt.links.new(src, dn.inputs["Image"])
+            nt.links.new(rl.outputs["Denoising Normal"], dn.inputs["Normal"])
+            nt.links.new(rl.outputs["Denoising Albedo"], dn.inputs["Albedo"])
+            src = dn.outputs["Image"]
+        nt.links.new(src, fo.inputs[name])
+if TUNE:                                           # every other emitter and the world in "scene"; the image
+    vl = sc.view_layers[0]                         # carries the marks at TUNE_K, which a page can ignore
+    groups = ["scene"] + sorted(set(MARKS.values()))
+    for g_ in groups:
+        if g_ not in vl.lightgroups:
+            vl.lightgroups.add(name=g_)
+    for o in sc.objects:
+        o.lightgroup = MARKS.get(o.name, "scene")
+    if sc.world:
+        sc.world.lightgroup = "scene"
+    vl.cycles.denoising_store_passes = True
+    sc.use_nodes = True
+    nt = sc.node_tree
+    rl = nt.nodes.get("Render Layers") or nt.nodes.new("CompositorNodeRLayers")
+    fo = nt.nodes.new("CompositorNodeOutputFile")
+    fo.base_path = TUNE
+    fo.format.file_format, fo.format.color_depth = "OPEN_EXR", "32"
+    fo.file_slots.clear()
+    for name in ["Image"] + ["Combined_" + g_ for g_ in groups[1:]]:
+        fo.file_slots.new(name)
+        src = rl.outputs[name]
+        if name != "Image":
             dn = nt.nodes.new("CompositorNodeDenoise")
             nt.links.new(src, dn.inputs["Image"])
             nt.links.new(rl.outputs["Denoising Normal"], dn.inputs["Normal"])
