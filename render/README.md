@@ -648,8 +648,9 @@ an artifact page cannot do, so the triangle budget is the size control
 
 O's accent picker on the right half over layer 1, with u-grave and i-grave dark, on a red-purple
 faux-leather backdrop. The atlas (`textures/screens_intl_o_l1_blank`) is committed; rebuild it
-with `PK_BLANK="6,2;6,3" render/emoji_atlas.py screens_intl_o_l1_blank intl o _L1` (host venv,
-`PK_SKIP_LLD_CHECK=1`). The render, then the crop to 6/7 of the width and 5/6 of the height:
+with `QT_QPA_PLATFORM=offscreen PK_SKIP_LLD_CHECK=1 PK_BLANK="6,2;6,3" ../PolyKybdHost/.venv/bin/python
+render/emoji_atlas.py screens_intl_o_l1_blank intl o _L1`. The render, then the crop to 6/7 of
+the width and 5/6 of the height:
 
 ```bash
 PK_NO_SEEN_THROUGH=1 PK_COVE_GRAIN=600,0.35,2 PK_COVE_CLOUDS=25,0.35 PK_COVE_LIGHT=0,-0.5,0.8,0.8,6 \
