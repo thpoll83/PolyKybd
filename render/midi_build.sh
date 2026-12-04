@@ -56,13 +56,30 @@ if [ "$MODE" = anim ]; then
     # the free memory allows at 7 GB each.
     N=$("$BPY" -c "import sys; sys.argv=['x']; sys.path.insert(0, '.'); import midi_video as m; print(int(m.TOTAL * $FPS))")
     CORES=$(nproc)
-    MEM_JOBS=$(( $(awk '/MemAvailable/ {print int($2 / 1024 / 1024)}' /proc/meminfo) / 7 ))
+    # free memory in GB: the host's MemAvailable, or less if a container limit leaves less
+    # (cgroup v2 memory.max - memory.current, or cgroup v1 limit_in_bytes - usage_in_bytes)
+    free_kb=$(awk '/MemAvailable/ {print $2}' /proc/meminfo)
+    for pair in "/sys/fs/cgroup/memory.max /sys/fs/cgroup/memory.current" \
+                "/sys/fs/cgroup/memory/memory.limit_in_bytes /sys/fs/cgroup/memory/memory.usage_in_bytes"; do
+        set -- $pair
+        [ -r "$1" ] && [ -r "$2" ] || continue
+        lim=$(cat "$1"); use=$(cat "$2")
+        [ "$lim" = max ] && break
+        left_kb=$(( (lim - use) / 1024 ))
+        [ "$left_kb" -lt "$free_kb" ] && free_kb=$left_kb
+        break
+    done
+    MEM_JOBS=$(( free_kb / 1024 / 1024 / 7 ))
     JOBS=${PK_JOBS:-$(( CORES / 8 ))}
     [ "$JOBS" -gt "$MEM_JOBS" ] && [ -z "${PK_JOBS:-}" ] && JOBS=$MEM_JOBS
     [ "$JOBS" -lt 1 ] && JOBS=1
     THREADS=$(( CORES / JOBS > 0 ? CORES / JOBS : 1 ))
     say "$N frames in $JOBS jobs x $THREADS threads"
     pids=()
+    # a stopped build stops its workers too, and waits for them, so a retry never runs
+    # beside a worker still writing frames
+    stop_workers() { kill "${pids[@]}" 2>/dev/null; wait "${pids[@]}" 2>/dev/null; exit 130; }
+    trap stop_workers INT TERM
     for j in $(seq 0 $(( JOBS - 1 ))); do
         a=$(( N * j / JOBS )); b=$(( N * (j + 1) / JOBS - 1 ))
         [ "$b" -ge "$a" ] || continue
@@ -72,6 +89,7 @@ if [ "$MODE" = anim ]; then
     done
     fail=0
     for p in "${pids[@]}"; do wait "$p" || fail=1; done
+    trap - INT TERM
     if [ $fail = 1 ] || grep -l Traceback "$OUT"/blender_*.log >/dev/null 2>&1; then
         tail -30 "$OUT"/blender_*.log >&2; exit 1
     fi
