@@ -18,7 +18,8 @@ with the RGB lights off too: PK_EMIT=0 PK_GLOW=0 PK_LED=0). Each frame is built 
 - over the comets each key's legend is drawn as the firmware's eden_idle_erase_legend
   (key_render_helpers.c) draws it: every other row lit (the scanline), at a random spot
   inside the legend's free space, both rolled again every EDEN_LEGEND_DRIFT_MS. The
-  legends come from PK_LEGEND_ATLAS (the atlas lit.png was rendered with).
+  legends come from the atlas lit.png was rendered with: the name in <pass dir>/atlas.txt,
+  else PK_LEGEND_ATLAS, else screens_idle_photo (the Idle page's close-up).
 
 The timeline (seconds, LOOP long): the legends until FADE_AT, a fade of FADE_S, dark
 until EDEN_AT, Eden until WAKE_AT, then the legends again to the end, so the loop's seam
@@ -47,7 +48,6 @@ BLOOM = float(os.environ.get("PK_BLOOM_GAIN", 0.5))
 GAIN = float(os.environ.get("PK_LEGEND_GAIN", 1.3))  # the awake legends' light, against the render
 RGB_FLOOR = float(os.environ.get("PK_RGB_FLOOR", 0.15))  # the RGB lights' share left when idle
 FW = os.path.join(HERE, "..", "..", "qmk_firmware", "keyboards", "polykybd", "features", "anim")
-LEGEND_ATLAS = os.environ.get("PK_LEGEND_ATLAS", "screens_idle_photo")
 DRIFT_MS = 7000            # EDEN_LEGEND_DRIFT_MS in key_render_helpers.c
 DRIFT_PHASE_MS = 3000      # where in the drift period Eden starts, so the legends jump once mid-loop
 KLE = os.path.join(HERE, "..", "..", "PolyKybdHost", "polyhost", "res", "polykybd-split72.json")
@@ -112,8 +112,14 @@ def main():
             keys[n] = (hx, on & (cell == n))
     print(len(keys), "key displays in view")
     # each key's resting legend, 40 x 72, from the atlas the lit pass used
-    la = json.load(open(os.path.join(HERE, "textures", LEGEND_ATLAS + ".json"), encoding="utf-8"))
-    lim = np.asarray(Image.open(os.path.join(HERE, "textures", LEGEND_ATLAS + ".png")).convert("L")) > 127
+    name_file = os.path.join(d, "atlas.txt")
+    if os.path.exists(name_file):
+        atlas = open(name_file, encoding="utf-8").read().strip()
+    else:
+        atlas = os.environ.get("PK_LEGEND_ATLAS", "screens_idle_photo")
+    print("legend atlas", atlas, "(from atlas.txt)" if os.path.exists(name_file) else "")
+    la = json.load(open(os.path.join(HERE, "textures", atlas + ".json"), encoding="utf-8"))
+    lim = np.asarray(Image.open(os.path.join(HERE, "textures", atlas + ".png")).convert("L")) > 127
     glyph = {}
     for n in keys:
         xy = la["keys"].get(labels[n])
