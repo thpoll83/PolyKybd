@@ -3,11 +3,14 @@
     <blender dir>/4.1/python/bin/python3.11 render/idle_gif.py <pass dir> <out.gif|out.mp4> [fps] [width]
 
 <pass dir> holds closeup_view.py's renders of one camera: lit.png (the legends at the
-still's strength), off.png (the same with PK_STRENGTH=0: every legend dark) and the
-screen maps uv.exr / id.exr (PK_MAP, twice the size). Each frame is built in 2D:
+still's strength), off.png (the same with PK_STRENGTH=0: every legend dark), the
+screen maps uv.exr / id.exr (PK_MAP, twice the size) and, optional, dark.png (off.png
+with the RGB lights off too: PK_EMIT=0 PK_GLOW=0). Each frame is built in 2D:
 
 - the legends' light is lit - off; the firmware fades it out (idle_fade_tick) and a key
   press brings it back at once, so the frame is off + level * (lit - off);
+- with dark.png, the RGB lights (off - dark) fade with the legends down to PK_RGB_FLOOR
+  of their light and come back on wake;
 - the Eden screensaver (sa_render_idle_frame) is PolyKybdHost's tools/fw_anim_sim.py with
   idle set, drawn into every display through the uv and id maps with the OLED pixel grid
   (PK_FILL of each pixel's pitch lit), averaged down 2x2, in the legends' own colour (read
@@ -34,9 +37,10 @@ import keymatch  # noqa: E402
 from fw_anim_sim import FwSim, mp_to_half_idx  # noqa: E402
 
 LOOP, FADE_AT, FADE_S, EDEN_AT, WAKE_AT = 10.0, 2.5, 2.0, 4.6, 9.3
-EDEN = float(os.environ.get("PK_EDEN_LEVEL", 0.45))   # the idle glow, a share of the legends' level
+EDEN = float(os.environ.get("PK_EDEN_LEVEL", 1.6))   # the idle glow, a share of the legends' level
 FILL = float(os.environ.get("PK_FILL", 0.70))         # the OLED pixel grid, as PK_RASTER in the still
-BLOOM = float(os.environ.get("PK_BLOOM_GAIN", 0.25))
+BLOOM = float(os.environ.get("PK_BLOOM_GAIN", 0.5))
+RGB_FLOOR = float(os.environ.get("PK_RGB_FLOOR", 0.15))  # the RGB lights' share left when idle
 FW = os.path.join(HERE, "..", "..", "qmk_firmware", "keyboards", "polykybd", "features", "anim")
 KLE = os.path.join(HERE, "..", "..", "PolyKybdHost", "polyhost", "res", "polykybd-split72.json")
 
@@ -71,6 +75,8 @@ def main():
     fps = int(sys.argv[3]) if len(sys.argv) > 3 else 15
     width = int(sys.argv[4]) if len(sys.argv) > 4 else 0
     lit, off = png(os.path.join(d, "lit.png")), png(os.path.join(d, "off.png"))
+    dark_path = os.path.join(d, "dark.png")
+    dark = png(dark_path) if os.path.exists(dark_path) else off
     uv, idm = exr(os.path.join(d, "uv.exr")), exr(os.path.join(d, "id.exr"))
     H, W = lit.shape[:2]
     assert uv.shape[:2] == (2 * H, 2 * W), (uv.shape, lit.shape)
@@ -111,10 +117,10 @@ def main():
         return e.reshape(H, 2, W, 2).mean((1, 3))
 
     with tempfile.TemporaryDirectory() as tmp:     # the frames go when the export ends, either way
-        encode(tmp, out, fps, render_frames(tmp, fps, width, off, legend, colour, eden, H, W))
+        encode(tmp, out, fps, render_frames(tmp, fps, width, off, dark, legend, colour, eden, H, W))
 
 
-def render_frames(tmp, fps, width, off, legend, colour, eden, H, W):
+def render_frames(tmp, fps, width, off, dark, legend, colour, eden, H, W):
     """Write the loop's frames as PNGs into tmp; return how many. A resized frame keeps
     both sides even: libx264 with yuv420p refuses an odd width or height."""
     n_frames = int(round(LOOP * fps))
@@ -124,7 +130,7 @@ def render_frames(tmp, fps, width, off, legend, colour, eden, H, W):
             level = 1.0
         else:
             level = 1.0 - smooth((t - FADE_AT) / FADE_S)
-        img = off + level * legend
+        img = dark + (RGB_FLOOR + (1 - RGB_FLOOR) * level) * (off - dark) + level * legend
         if EDEN_AT <= t < WAKE_AT:
             ramp = smooth((t - EDEN_AT) / 0.4)
             e = eden(int((t - EDEN_AT) * 1000)) * EDEN * ramp
