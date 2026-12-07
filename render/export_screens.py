@@ -114,6 +114,21 @@ for i, ((r, c), code) in enumerate(keys):
     cells[f"{r},{c}"] = [x, y]
 p.end()
 out = os.path.join(HERE, "textures")
+# PK_STATUS_LANGS="en-US,el-GR,...": only the status panels of this layer, once per
+# language (status_{left,right}_l<N>_<lang>.png in textures/promo/, for promo_prep.py)
+if os.environ.get("PK_STATUS_LANGS"):
+    from PIL import Image as _PI
+    from polyhost.services import status_screen as ss
+    _sr = kb.StatusScreenRenderer(d._preview.status_faces())
+    os.makedirs(os.path.join(out, "promo"), exist_ok=True)
+    for _lang in os.environ["PK_STATUS_LANGS"].split(","):
+        for _side in ("left", "right"):
+            _im = _PI.new("L", (128, 64), 0)
+            for _x, _y in ss.render(_side, _sr._faces, layer=LAYER, layout=d._layer_name(LAYER), lang=_lang):
+                if 0 <= _x < 128 and 0 <= _y < 64:
+                    _im.putpixel((_x, _y), 255)
+            _im.save(os.path.join(out, "promo", f"status_{_side}_l{LAYER}_{_lang}.png"))
+    sys.exit(0)
 name = f"screens_layer{LAYER}" + (f"_{LANG}" if LANG else "")
 atlas.save(os.path.join(out, name + ".png"))
 with open(os.path.join(out, name + ".json"), "w", encoding="utf-8") as f:

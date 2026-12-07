@@ -472,6 +472,13 @@ docker run --rm --user "$(id -u):$(id -g)" -v "$PWD":/work polykybd-render promo
   on every flip, and in the emoji scene each typed key's switch sound, panned by its half
   and pitched by its row.
 - The idle segment is `idle_gif.py` on the idle close-up's passes, built in step 3.
+- The status panels and the MIDI layer come from `textures/promo/`, exported from the
+  host's editor preview (it needs PyQt5, which the container does not have). Re-export
+  after a status or MIDI layer change, with board files from `board_layer.py _L1` and
+  `_ML`: `PK_STATUS_LANGS=en-US,el-GR,fr-FR,ja-JP,de-DE ... export_screens.py <host>
+  board_L1.json 1`, and `export_screens.py <host> board_L8.json 8` (then copy
+  `screens_layer8.*` and `status_*_l8.png` into `textures/promo/`). The emoji search's
+  status screen is drawn in `promo_prep.py` from `status_oled.c`'s layout.
 - The glyph scripts are polykybd-docs' `glyph-scripts.gif` (`PK_GLYPH_GIF`).
 - At 480 px and 4 samples the whole build is a smoke test of a few minutes; 1280 px and
   96 samples is a fair preview (about 30 minutes on 4 CPUs).

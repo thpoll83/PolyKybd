@@ -72,7 +72,8 @@ w, c1, s1 = up(exr("w")), up(exr("c1")), up(exr("s1"))
 cos_l, sin_l = 2 * c1 - w, 2 * s1 - w
 cells = sorted(json.load(open(os.path.join(RENDER, "textures", "screens_layer0.json"), encoding="utf-8"))["keys"])
 seen = idm[..., 2] > 0.05
-cell = np.clip(np.floor(idm[..., 0] / np.maximum(idm[..., 2], 1e-6) * 128), 0, len(cells) - 1).astype(int)
+raw_cell = np.floor(idm[..., 0] / np.maximum(idm[..., 2], 1e-6) * 128).astype(int)
+cell = np.clip(raw_cell, 0, len(cells) - 1)
 px = np.clip(np.floor(uv[..., 0] / np.maximum(uv[..., 2], 1e-6) * 72), 0, 71).astype(int)
 py = np.clip(np.floor(uv[..., 1] / np.maximum(uv[..., 2], 1e-6) * 40), 0, 39).astype(int)
 trans = np.where(seen, uv[..., 2], 0.0).astype(np.float32)
@@ -81,7 +82,25 @@ for ci, lab in enumerate(cells):
     m = seen & (cell == ci)
     if m.any() and lab in LABELS:
         MASKS[lab] = (m, LABELS.index(lab))
-print(f"layers {LW}x{LH}, {len(MASKS)} screens in view")
+# the status panels: id cells 126 (left) and 127 (right), uv over their 128x64 pixels
+# with the top row at v = 0 (eden_view.py)
+SMASK = {}
+for k, side in ((126, 0), (127, 1)):
+    m = seen & (raw_cell == k)
+    if m.any():
+        SMASK[side] = m
+spx = np.clip(np.floor(uv[..., 0] / np.maximum(uv[..., 2], 1e-6) * 128), 0, 127).astype(int)
+spy = np.clip(np.floor(uv[..., 1] / np.maximum(uv[..., 2], 1e-6) * 64), 0, 63).astype(int)
+print(f"layers {LW}x{LH}, {len(MASKS)} screens and {len(SMASK)} status panels in view")
+
+
+def status_of(name):
+    key = "status:" + str(name)
+    if key not in STATES.files:
+        return None
+    if key not in CACHE:
+        CACHE[key] = np.unpackbits(STATES[key], axis=-1)[..., :128].astype(np.float32)
+    return CACHE[key]
 
 # the rainbow, as eden_video.py
 HUE_SPAN, HUE_PER_MS, INTRO_MS = 224 / 256, (40 // 4 + 1) / 256 / 256, 5000
@@ -130,11 +149,14 @@ CPU = cfg.getProcessor(grp).getDefaultCPUProcessor()
 RING_GLOW = {}
 
 
-def lit_board(scr_stack, k, ring=None):
+def lit_board(scr_stack, k, ring=None, status=None):
     lin = base + w * k[0] + cos_l * k[1] + sin_l * k[2]
     lit = np.zeros(seen.shape, np.float32)
     for lab, (m, li) in MASKS.items():
         lit[m] = scr_stack[li][py[m], px[m]]
+    if status is not None:
+        for side, m in SMASK.items():
+            lit[m] = status[side][spy[m], spx[m]]
     scr = (lit * trans).reshape(LH, 2, LW, 2).mean((1, 3))
     lin = lin + (scr + BLOOM * blur(scr, max(1, LW // 320)))[..., None] * LIT_TINT * SCREEN
     for lab, col in (ring or {}).items():      # an agent key's light: a soft glow at that key
@@ -249,12 +271,13 @@ for n, fr in enumerate(FRAMES):
         continue
     kind = fr["kind"]
     if kind == "eden":
-        img = fit(lit_board(screens(fr["state"]), coeff(fr["ms"]) * rainbow_level(fr["ms"])))
+        img = fit(lit_board(screens(fr["state"]), coeff(fr["ms"]) * rainbow_level(fr["ms"]), status=status_of(fr["state"])))
     elif kind in ("board", "atlas"):
         key = json.dumps(fr, sort_keys=True)
         if key not in memo:
             st = screens(fr["state"]) if kind == "board" else atlas_stack(fr["atlas"])
-            memo[key] = caption(fit(lit_board(st, K_STATIC * fr["rgb"], fr.get("ring")), fr.get("zoom")),
+            stat = status_of(fr["state"] if kind == "board" else fr.get("status"))
+            memo[key] = caption(fit(lit_board(st, K_STATIC * fr["rgb"], fr.get("ring"), stat), fr.get("zoom")),
                                 fr.get("caption"))
         img = memo[key]
     elif kind == "card":

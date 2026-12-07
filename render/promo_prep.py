@@ -40,6 +40,31 @@ KLE = {lab: (cx, cy) for lab, cx, cy in keymatch.kle_keys(
     os.path.join(ROOT, "PolyKybdHost", "polyhost", "res", "polykybd-split72.json"))}
 
 STATES = {}
+STATUS = {}     # state -> (left, right) 64x128 status panels; a state without one is dark
+
+
+def search_status(query, total):
+    """The search screen of status_oled.c: "Emoji search" (_Small_ 15 px) at y 13, the
+    query and a cursor in the keycap fonts at y 44, "<n> results" at y 62; both halves."""
+    from gfx_font import load_ui_font, GfxGlyphRenderer
+    from polyhost.services import status_screen as ss
+    small = load_ui_font(os.path.join(PK, "fonts"), "NotoSans_Medium_Base_8pt.h", "NotoSans_Regular_Small_15px7b")
+    gr = GfxGlyphRenderer(os.path.join(PK, "fonts"))
+    img = np.zeros((64, 128), bool)
+
+    def setpix(x, y):
+        if 0 <= x < 128 and 0 <= y < 64:
+            img[y, x] = True
+    ss.draw(setpix, small, 0, 13, [ord(c) for c in "Emoji search"])
+    x = 0
+    for c in query + "_":
+        f = gr._font_for(ord(c))
+        ss.draw(setpix, f, x, 44, [ord(c)])
+        g = f.glyphs[ord(c) - f.first]
+        x += g["xAdvance"]
+    if query:
+        ss.draw(setpix, small, 0, 62, [ord(c) for c in f"{total} result" + ("" if total == 1 else "s")])
+    return img, img
 
 
 def state(name, keys):
@@ -48,45 +73,107 @@ def state(name, keys):
 
 
 L1 = state("L1", S.layer("_L1").keys)
+# every overlay, hint and the Intl picker sits on layer 1, the layer a board boots on
 for a in ("gimp", "blender_object", "blender_edit_mesh", "gmail", "figma_web", "zeroad"):
-    state(a, S.app(a).keys)
-state("zeroad_ctrl", S.app("zeroad", "ctrl").keys)
+    state(a, S.app(a, base="_L1").keys)
+state("zeroad_ctrl", S.app("zeroad", "ctrl", base="_L1").keys)
 for code in ("el-GR", "fr-FR", "ja-JP", "de-DE"):
     state(code, ts.Screens(code).layer("_L1").keys)
-state("intl_e", S.intl("e", picker=True).keys)
+state("intl_e", S.intl("e", picker=True, base_layer="_L1").keys)
 
 # emoji search: the reference search the firmware mirrors, English dictionary
 DICT = edict.Dict(edict.build("en"))
-EMJ = S.emoji_menu(0).keys
+# Each key gets the legend string emj_display_text() (features/emoji/emoji_layer.c)
+# builds in search mode, drawn by the host's copy of the firmware's legend renderer:
+# results on the tab keys, the base layer's letters on the slots, the page keys'
+# "page/pages" (blank on one page), the mode key's 🥳 with its toggle knob up,
+# Clear, Space and Backspace, and the recents row (the Preset key's emoji).
+EMJ_TOKS = dict(zip(ts.MATRICES, ts.ld.parse_base_layer_keycodes(ts.KEYMAP, "_EMJ")))
+L1_TOKS = dict(zip(ts.MATRICES, ts.ld.parse_base_layer_keycodes(ts.KEYMAP, "_L1")))
+_src = open(os.path.join(PK, "features", "emoji", "emoji_layer.c"), encoding="utf-8").read()
+import re as _re0
+PRESET = [int(v, 16) for v in _re0.findall(r"0x([0-9A-Fa-f]+)",
+                                          _src[_src.index("emj_preset_cps[MRU_CAP] = {"):].split("};")[0])]
+EMJ_BASE = S.layer("_EMJ", base="_L1").keys
+
+
+def _cstr(cps):
+    """A C string literal as the legend tables write one: ASCII as is, the rest as \\x
+    escapes (only ever last here, so no hex digit can follow and extend one)."""
+    return "U\"" + "".join(chr(c) if 0x20 <= c < 0x7F and chr(c) not in '"\\' else "\\x%X" % c
+                            for c in cps) + "\""
+
+
+def _toggle(a):
+    """draw_mode_toggle(): a 15x34 pill (2 px ring, radius 6) at x 56, y 3, knob up."""
+    from PIL import Image as _Im, ImageDraw as _Dr
+    img = _Im.fromarray((np.asarray(a) > 0.5).astype(np.uint8) * 255)
+    d = _Dr.Draw(img)
+    d.rounded_rectangle((56, 3, 56 + 14, 3 + 33), 6, outline=255, width=2)
+    d.rounded_rectangle((59, 7, 59 + 8, 7 + 8), 3, fill=255)
+    return np.asarray(img) > 127
 
 
 def search_state(query):
-    keys = dict(EMJ)
     cps = DICT.search(query)[0] if query else []
-    for mp, (role, n) in S.emj_roles.items():
-        if role == "tab":
-            cp = cps[n] if n < len(cps) else None
-            a = S.kle._oled_buffer(ts.KeyContent(glyph=chr(cp) if cp else None, blank=cp is None))
-            keys[mp] = ts._arr(a) if a is not None else np.zeros((40, 72), np.float32)
-        elif role == "slot":
-            keys[mp] = S.letter_key(mp)
-    return state("search_" + query, keys), cps
+    pages = (len(cps) + 11) // 12
+    exprs = {}
+    for mp, tok in EMJ_TOKS.items():
+        m = _re0.match(r"KC_EMJ_CAT\((\d+)\)", tok)
+        if m:
+            n = int(m.group(1))
+            exprs[mp] = _cstr([0x20, 0x20, cps[n]]) if n < len(cps) else 'U""'
+            continue
+        m = _re0.match(r"ESLOT\((\d+)\)", tok)
+        if m:
+            b = L1_TOKS.get(mp, "")
+            letter = b[3].lower() if len(b) == 4 and b.startswith("KC_") and b[3].isalpha() else None
+            exprs[mp] = _cstr([0x20, 0x20, ord(letter)]) if letter else 'U""'
+            continue
+        m = _re0.match(r"EMRU\((\d+)\)", tok)
+        if m:
+            exprs[mp] = _cstr([0x20, 0x20, PRESET[int(m.group(1))]])
+            continue
+        if tok in ("KC_EMJ_PAGE_PREV", "KC_EMJ_PAGE_NEXT"):
+            arrow = "ICON_LEFT" if tok.endswith("PREV") else "ICON_RIGHT"
+            exprs[mp] = ('U"\\x06" %s U"\\x16\\x06\\x06\\x06" U"1/%d"' % (arrow, pages)) if pages > 1 else 'U""'
+        elif tok == "KC_EMJ_MODE":
+            exprs[mp] = _cstr([0x20, 0x1F973])
+        elif tok == "KC_EMJ_S_CLEAR":
+            exprs[mp] = 'U"Clear"'
+        elif tok == "KC_EMJ_S_SPACE":
+            exprs[mp] = "ICON_SPACE"
+        elif tok == "KC_EMJ_S_BKSP":
+            exprs[mp] = "TECHNICAL_ERASELEFT"
+    static = dict(S.static)
+    toks = {}
+    for mp, e in exprs.items():
+        static["PROMO_" + mp] = e
+        toks[mp] = "PROMO_" + mp
+    fr = ts.ld.build_frame(S.L, S.R, toks, S.lang, static, 0)
+    keys = {mp: a for mp, a in EMJ_BASE.items() if mp not in exprs}   # KC_BASE, KC_EMJ_CLEAR
+    for mp, c in fr.items():
+        o = getattr(c, "_oled", None)
+        keys[mp] = ts._arr(o) if o is not None else np.zeros((40, 72), np.float32)
+    mode = next(mp for mp, t in EMJ_TOKS.items() if t == "KC_EMJ_MODE")
+    keys[mode] = _toggle(keys[mode])
+    name = state("search_" + query, keys)
+    STATUS[name] = search_status(query, len(cps))
+    return name, cps
 
 
-# the reminder, all on the left half: PICK on Q W E R, UP on S D, KIDS! on Z X C V B
-from PIL import Image as _I, ImageDraw as _D, ImageFont as _F
-_BIG = _F.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 36)
+# the reminder, all on the left half: PICK on Q W E R, UP on S D, KIDS! on Z X C V B.
+# Each letter is what the MCP server's draw_key draws (services/key_drawing.py) for
+# {"text": <letter>, "size": 36, centred} with legend false (the drawing replaces it).
+from PIL import Image as _I  # noqa: E402
+sys.path.insert(0, os.path.join(ROOT, "PolyKybdHost"))
+from polyhost.services import key_drawing  # noqa: E402
 
 
 def big_letters(text, mps):
-    keys = {}
-    for mp, ch in zip(mps, text):
-        img = _I.new("L", (72, 40), 0)
-        d = _D.Draw(img)
-        tb = d.textbbox((0, 0), ch, font=_BIG)
-        d.text(((72 - (tb[2] - tb[0])) / 2 - tb[0], (40 - (tb[3] - tb[1])) / 2 - tb[1]), ch, font=_BIG, fill=255)
-        keys[mp] = np.asarray(img) > 110
-    return keys
+    return {mp: key_drawing.render([{"text": ch, "at": [36, 20], "size": 36,
+                                     "align": "center", "valign": "middle"}])[0]
+            for mp, ch in zip(mps, text)}
 
 
 ROW1_L = [POSOF[t] for t in ("KC_Q", "KC_W", "KC_E", "KC_R")]
@@ -133,8 +220,7 @@ for m in _re.finditer(r"case (KC_\w+)|(ICON_HINT_\w+)", _seg):
     _cur = []
 STATES["win_hints"] = hints
 
-q_mark = S.spelled(["?"], ["0,0"])
-STATES["question"] = {"0,0": q_mark["0,0"] > 0.5}
+STATES["question"] = big_letters("?", ["0,0"])
 STATES["dark"] = {}
 
 SIM = FwSim(os.path.join(PK, "features", "anim", "startup_anim.c"),
@@ -224,7 +310,7 @@ shot(2, card("The rocket lands in a chat", ["Any chat window."]), "key")
 # glyph scripts, MIDI, idle
 shot(6, {"kind": "gif"}, "hit")
 shot(2, card("A piano roll", ["Notes appear as the keys play."]))
-shot(2, {"kind": "atlas", "atlas": "screens_layer8", "rgb": 0.5, "caption": "MIDI layer"}, "hit")
+shot(2, {"kind": "atlas", "atlas": "promo/screens_layer8", "status": "@screens_layer8", "rgb": 0.5, "caption": "MIDI layer"}, "hit")
 shot(8, lambda t: {"kind": "idle", "t": t})
 # MCP
 shot(4, card("Claude Code in a terminal", ["> Remind me to pick up the kids in an hour"]), "key")
@@ -241,6 +327,23 @@ shot(2, board("dark", rgb=0.0))
 shot(2, board("question", rgb=0.0, zoom={"keys": ["0,0"], "pad": 10.0}), "key", "0,0")
 shot(6, {"kind": "text", "lines": ["PolyKybd", "polykybd.org"]})
 
+# ---- the status panels ------------------------------------------------------------
+# exported from the host's editor preview on current host + firmware (textures/promo/,
+# README "The promo video"): layer 1 in each language, and the MIDI layer
+def _status_png(name):
+    from PIL import Image as _Im
+    return np.asarray(_Im.open(os.path.join(HERE, "textures", "promo", name)).convert("L")) > 127
+
+
+ST_L1 = (_status_png("status_left_l1_en-US.png"), _status_png("status_right_l1_en-US.png"))
+for name in STATES:
+    if name in STATUS or name.startswith("eden_") or name in ("dark", "question"):
+        continue
+    STATUS[name] = ST_L1
+for code in ("el-GR", "fr-FR", "ja-JP", "de-DE"):
+    STATUS[code] = (_status_png(f"status_left_l1_{code}.png"), _status_png(f"status_right_l1_{code}.png"))
+STATUS["@screens_layer8"] = (_status_png("status_left_l8.png"), _status_png("status_right_l8.png"))
+
 # ---- write ----------------------------------------------------------------------
 labels = sorted({mp for st in STATES.values() for mp in st})
 arr = {}
@@ -250,6 +353,8 @@ for name, keys in STATES.items():
         if mp in labels and b.shape == (40, 72):
             a[labels.index(mp)] = b
     arr[name] = np.packbits(a, axis=-1)
+for name, (left, right) in STATUS.items():
+    arr["status:" + name] = np.packbits(np.stack([left, right]), axis=-1)
 np.savez_compressed(os.path.join(OUT, "states.npz"), **arr)
 json.dump({"labels": labels, "fps": FPS, "frames": PLAN,
            "kle": {k: v for k, v in KLE.items()}}, open(os.path.join(OUT, "plan.json"), "w"))
