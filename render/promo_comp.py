@@ -1,0 +1,339 @@
+"""The promo video, step 2 (Blender 4.1's Python): light promo_prep.py's screens.
+
+    <blender>/4.1/python/bin/python3.11 render/promo_comp.py <prep dir> <layer dir> <out.mp4>
+
+PK_MAPS: a folder with sharper uv / id maps (the lighting layers are scaled up to them).
+PK_CLIPS (default render/promo_clips): <clip>.mp4 files that replace the desktop cards,
+named by the clip ids in promo_prep.py (README, "The promo video"). PK_GLYPH_GIF and
+PK_IDLE: the glyph-script animation and the idle loop (defaults: polykybd-docs' GIF and
+the docs' idle loop, when that checkout sits beside this one).
+
+The keyboard shots are eden_view.py's night top view: base + ambient + the backlight
+(w, c1, s1: QMK's rainbow, as eden_video.py) + every keycap screen looked up through
+the uv / id maps. Desktop shots stay cards until the clips are recorded. Sound: a
+quiet beat, a low hit on every flip, a click for a desktop action, and in the emoji
+scene each typed key's switch sound placed and pitched by where the key sits.
+"""
+import json
+import math
+import os
+import subprocess
+import sys
+import tempfile
+import wave
+
+import numpy as np
+import OpenImageIO as oiio
+import PyOpenColorIO as ocio
+from PIL import Image, ImageDraw, ImageFont, ImageSequence
+
+PREP, LAYERS, OUT = sys.argv[1], sys.argv[2], os.path.abspath(sys.argv[3])
+RENDER = os.path.dirname(os.path.abspath(__file__))
+DOCS_IMG = os.path.join(RENDER, "..", "..", "polykybd-docs", "public", "img")
+W, H = 1920, 1080
+FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+FONTB = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+SCREEN, BLOOM = 7.0, 0.25
+LIT_TINT = np.array([0.70, 0.84, 1.0], np.float32)
+AMBIENT = float(os.environ.get("PK_AMBIENT", 0.07))
+
+plan = json.load(open(os.path.join(PREP, "plan.json")))
+FPS, LABELS, FRAMES, KLE = plan["fps"], plan["labels"], plan["frames"], plan["kle"]
+STATES = np.load(os.path.join(PREP, "states.npz"))
+SOUNDS = json.load(open(os.path.join(PREP, "sounds.json")))
+CACHE = {}
+
+
+def screens(name):
+    if name not in CACHE:
+        CACHE[name] = np.unpackbits(STATES[name], axis=-1)[..., :72].astype(np.float32)
+    return CACHE[name]
+
+
+def exr(p):
+    return np.asarray(oiio.ImageBuf(os.path.join(LAYERS, p + ".exr")).get_pixels(oiio.FLOAT))[..., :3]
+
+
+MAPS = os.environ.get("PK_MAPS", LAYERS)          # sharper screen maps, rendered separately
+uv = np.asarray(oiio.ImageBuf(os.path.join(MAPS, "uv.exr")).get_pixels(oiio.FLOAT))[..., :3]
+idm = np.asarray(oiio.ImageBuf(os.path.join(MAPS, "id.exr")).get_pixels(oiio.FLOAT))[..., :3]
+LH, LW = uv.shape[0] // 2, uv.shape[1] // 2
+
+
+def up(a):
+    """A lighting layer, smooth, scaled up to the maps' size."""
+    if a.shape[:2] == (LH, LW):
+        return a
+    return np.stack([np.asarray(Image.fromarray(a[..., c]).resize((LW, LH), Image.BILINEAR)) for c in range(3)], -1)
+
+
+base = up(exr("base") + exr("ambient") * AMBIENT)
+w, c1, s1 = up(exr("w")), up(exr("c1")), up(exr("s1"))
+cos_l, sin_l = 2 * c1 - w, 2 * s1 - w
+cells = sorted(json.load(open(os.path.join(RENDER, "textures", "screens_layer0.json"), encoding="utf-8"))["keys"])
+seen = idm[..., 2] > 0.05
+cell = np.clip(np.floor(idm[..., 0] / np.maximum(idm[..., 2], 1e-6) * 128), 0, len(cells) - 1).astype(int)
+px = np.clip(np.floor(uv[..., 0] / np.maximum(uv[..., 2], 1e-6) * 72), 0, 71).astype(int)
+py = np.clip(np.floor(uv[..., 1] / np.maximum(uv[..., 2], 1e-6) * 40), 0, 39).astype(int)
+trans = np.where(seen, uv[..., 2], 0.0).astype(np.float32)
+MASKS = {}
+for ci, lab in enumerate(cells):
+    m = seen & (cell == ci)
+    if m.any() and lab in LABELS:
+        MASKS[lab] = (m, LABELS.index(lab))
+print(f"layers {LW}x{LH}, {len(MASKS)} screens in view")
+
+# the rainbow, as eden_video.py
+HUE_SPAN, HUE_PER_MS, INTRO_MS = 224 / 256, (40 // 4 + 1) / 256 / 256, 5000
+THETA = np.linspace(0, 2 * math.pi * HUE_SPAN, 400)
+BASIS = np.stack([np.ones_like(THETA), np.cos(THETA), np.sin(THETA)], 1)
+
+
+def hsv(h):
+    h6 = (h % 1.0) * 6
+    i = np.floor(h6).astype(int) % 6
+    f = h6 - np.floor(h6)
+    one, zero = np.ones_like(f), np.zeros_like(f)
+    tab = [(one, f, zero), (1 - f, one, zero), (zero, one, f), (zero, 1 - f, one), (f, zero, one), (one, zero, 1 - f)]
+    out = np.zeros((len(h), 3))
+    for k, (r, g, b) in enumerate(tab):
+        out[i == k] = np.stack([r[i == k], g[i == k], b[i == k]], 1)
+    return out
+
+
+def coeff(el):
+    return np.linalg.lstsq(BASIS, hsv(THETA / (2 * math.pi) - HUE_PER_MS * el), rcond=None)[0]
+
+
+def rainbow_level(el):
+    a, b = INTRO_MS * 180 // 256, INTRO_MS * 240 // 256
+    return 1.0 if el <= a else 0.0 if el >= b else 1.0 - (el - a) / (b - a)
+
+
+def blur(a, r):
+    for axis in (0, 1):
+        for _ in range(3):
+            pad = [(0, 0)] * a.ndim
+            pad[axis] = (r + 1, r)
+            c = np.cumsum(np.pad(a, pad, mode="edge"), axis=axis)
+            a = (np.take(c, np.arange(2 * r + 1, c.shape[axis]), axis=axis)
+                 - np.take(c, np.arange(0, c.shape[axis] - 2 * r - 1), axis=axis)) / (2 * r + 1)
+    return a
+
+
+cfg = ocio.Config.CreateFromFile(os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(
+    os.path.realpath(sys.executable)))), "datafiles", "colormanagement", "config.ocio"))
+grp = ocio.GroupTransform()
+grp.appendTransform(ocio.LookTransform(src="Linear Rec.709", dst="Linear Rec.709", looks="AgX - High Contrast"))
+grp.appendTransform(ocio.DisplayViewTransform(src="Linear Rec.709", display="sRGB", view="AgX"))
+CPU = cfg.getProcessor(grp).getDefaultCPUProcessor()
+RING_GLOW = {}
+
+
+def lit_board(scr_stack, k, ring=None):
+    lin = base + w * k[0] + cos_l * k[1] + sin_l * k[2]
+    lit = np.zeros(seen.shape, np.float32)
+    for lab, (m, li) in MASKS.items():
+        lit[m] = scr_stack[li][py[m], px[m]]
+    scr = (lit * trans).reshape(LH, 2, LW, 2).mean((1, 3))
+    lin = lin + (scr + BLOOM * blur(scr, max(1, LW // 320)))[..., None] * LIT_TINT * SCREEN
+    for lab, col in (ring or {}).items():      # an agent key's light: a soft glow at that key
+        if lab not in RING_GLOW and lab in MASKS:
+            m = MASKS[lab][0].reshape(LH, 2, LW, 2).mean((1, 3))
+            RING_GLOW[lab] = blur(m, max(2, LW // 90)) * 6
+        if lab in RING_GLOW:
+            lin = lin + RING_GLOW[lab][..., None] * np.array(col, np.float32)
+    img = np.ascontiguousarray(np.clip(lin, 0, None).astype(np.float32))
+    CPU.applyRGB(img)
+    return Image.fromarray((np.clip(img, 0, 1) * 255 + 0.5).astype(np.uint8))
+
+
+def key_zoom(keys, pad=1.5):
+    """A zoom that frames these keys' screens, from where the render put them."""
+    ys, xs = [], []
+    for lab in keys:
+        if lab in MASKS:
+            yy, xx = np.nonzero(MASKS[lab][0])
+            ys += [yy.min() / 2, yy.max() / 2]
+            xs += [xx.min() / 2, xx.max() / 2]
+    x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys)
+    z = min(LW / ((x1 - x0) * pad), LH / ((y1 - y0) * pad))
+    return ((x0 + x1) / 2 / LW, (y0 + y1) / 2 / LH, max(1.0, z))
+
+
+def fit(im, zoom=None):
+    if isinstance(zoom, dict):
+        zoom = key_zoom(zoom["keys"], zoom.get("pad", 1.5))
+    if zoom:
+        cx, cy, z = zoom
+        cw, ch = im.width / z, im.width / z * H / W
+        x0 = min(max(cx * im.width - cw / 2, 0), im.width - cw)
+        y0 = min(max(cy * im.height - ch / 2, 0), im.height - ch)
+        return im.crop((int(x0), int(y0), int(x0 + cw), int(y0 + ch))).resize((W, H), Image.LANCZOS)
+    s = W / im.width
+    im = im.resize((W, int(im.height * s)), Image.LANCZOS)
+    f = Image.new("RGB", (W, H))
+    f.paste(im, (0, (H - im.height) // 2) if im.height <= H else (0, -(im.height - H) // 2))
+    return f
+
+
+def caption(f, text):
+    if not text:
+        return f
+    d = ImageDraw.Draw(f)
+    cjk = any(ord(ch) >= 0x2E80 for ch in text)
+    fnt = ImageFont.truetype("/usr/share/fonts/opentype/ipafont-gothic/ipag.ttf" if cjk else FONTB, 40)
+    tw = d.textlength(text, font=fnt)
+    d.rounded_rectangle(((W - tw) / 2 - 24, H - 120, (W + tw) / 2 + 24, H - 52), 12, fill=(0, 0, 0))
+    d.text(((W - tw) / 2, H - 114), text, font=fnt, fill=(235, 240, 255))
+    return f
+
+
+def card(title, lines):
+    f = Image.new("RGB", (W, H), (26, 30, 40))
+    d = ImageDraw.Draw(f)
+    d.rectangle((60, 60, W - 60, H - 60), outline=(90, 110, 150), width=3)
+    d.text((100, 90), "DESKTOP CLIP (to record)", font=ImageFont.truetype(FONTB, 34), fill=(120, 170, 255))
+    d.text((100, 170), title, font=ImageFont.truetype(FONTB, 64), fill=(255, 255, 255))
+    for i, ln in enumerate(lines):
+        d.text((100, 290 + 62 * i), ln, font=ImageFont.truetype(FONT, 40), fill=(210, 215, 225))
+    return f
+
+
+def text(lines):
+    f = Image.new("RGB", (W, H))
+    d = ImageDraw.Draw(f)
+    fnt = ImageFont.truetype(FONTB, 104)
+    for i, ln in enumerate(lines):
+        tw = d.textlength(ln, font=fnt)
+        d.text(((W - tw) / 2, (H - len(lines) * 135) / 2 + i * 135), ln, font=fnt, fill=(255, 255, 255))
+    return f
+
+
+GIF_PATH = os.environ.get("PK_GLYPH_GIF", os.path.join(DOCS_IMG, "glyph-scripts.gif"))
+GIF = [g.convert("RGB") for g in ImageSequence.Iterator(Image.open(GIF_PATH))] if os.path.exists(GIF_PATH) else []
+IDLE_SRC = os.environ.get("PK_IDLE", os.path.join(DOCS_IMG, "idle-loop.gif"))
+CLIPS = os.environ.get("PK_CLIPS", os.path.join(RENDER, "promo_clips"))
+tmp = tempfile.mkdtemp()
+
+
+def frames_of(src, prefix):
+    """A video or GIF as PNG frames at FPS, W wide; [] when it is not there."""
+    if not os.path.exists(src):
+        return []
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-i", src, "-vf", f"fps={FPS},scale={W}:-2",
+                    os.path.join(tmp, prefix + "_%05d.png")], check=True)
+    return sorted(os.path.join(tmp, p) for p in os.listdir(tmp) if p.startswith(prefix + "_"))
+
+
+IDLE = frames_of(IDLE_SRC, "idle")
+CLIP_FRAMES = {}
+
+
+def atlas_stack(name):
+    a = np.asarray(Image.open(os.path.join(RENDER, "textures", name + ".png")).convert("L"), np.float32) / 255
+    cl = json.load(open(os.path.join(RENDER, "textures", name + ".json"), encoding="utf-8"))["keys"]
+    st = np.zeros((len(LABELS), 40, 72), np.float32)
+    for lab, (x, y) in cl.items():
+        if lab in LABELS:
+            st[LABELS.index(lab)] = a[y:y + 40, x:x + 72] > 0.5
+    return st
+
+
+K_STATIC = coeff(0)
+gif_start = None
+memo = {}
+ONLY = {int(v) for v in os.environ.get("PK_ONLY", "").split(",") if v}
+for n, fr in enumerate(FRAMES):
+    if ONLY and n not in ONLY:
+        continue
+    kind = fr["kind"]
+    if kind == "eden":
+        img = fit(lit_board(screens(fr["state"]), coeff(fr["ms"]) * rainbow_level(fr["ms"])))
+    elif kind in ("board", "atlas"):
+        key = json.dumps(fr, sort_keys=True)
+        if key not in memo:
+            st = screens(fr["state"]) if kind == "board" else atlas_stack(fr["atlas"])
+            memo[key] = caption(fit(lit_board(st, K_STATIC * fr["rgb"], fr.get("ring")), fr.get("zoom")),
+                                fr.get("caption"))
+        img = memo[key]
+    elif kind == "card":
+        clip = fr.get("clip")
+        if clip not in CLIP_FRAMES:
+            CLIP_FRAMES[clip] = frames_of(os.path.join(CLIPS, f"{clip}.mp4"), "clip_" + str(clip))
+        if CLIP_FRAMES[clip]:                     # the recorded clip, from its start
+            k = n - next(i for i in range(n, -1, -1) if i == 0 or FRAMES[i - 1].get("clip") != clip)
+            img = fit(Image.open(CLIP_FRAMES[clip][min(k, len(CLIP_FRAMES[clip]) - 1)]).convert("RGB"))
+        else:
+            img = card(fr["title"], fr["lines"])
+    elif kind == "text":
+        img = text(fr["lines"])
+    elif kind == "gif":
+        gif_start = n if gif_start is None or FRAMES[n - 1]["kind"] != "gif" else gif_start
+        img = fit(GIF[min(int((n - gif_start) / (6 * 0.5 * FPS) * len(GIF)), len(GIF) - 1)]) if GIF \
+            else card("Glyph scripts", ["PK_GLYPH_GIF: the glyph-script animation is missing."])
+    elif kind == "idle":
+        img = fit(Image.open(IDLE[min(int(fr["t"] * FPS), len(IDLE) - 1)]).convert("RGB")) if IDLE \
+            else card("Idle", ["PK_IDLE: the idle loop is missing."])
+    img.save(os.path.join(tmp, f"{n:05d}.png"))
+    if n % 150 == 0:
+        print(f"frame {n}/{len(FRAMES)}", flush=True)
+if ONLY:
+    for n in sorted(ONLY):
+        os.replace(os.path.join(tmp, f"{n:05d}.png"), OUT[:-4] + f"_{n}.png")
+    sys.exit(0)
+total = len(FRAMES) / FPS
+
+# ---- sound ------------------------------------------------------------------------
+SR = 48000
+L = np.zeros(int(total * SR) + SR, np.float32)
+R = np.zeros_like(L)
+
+
+def wav(path):
+    with wave.open(path) as f:
+        a = np.frombuffer(f.readframes(f.getnframes()), np.int16).astype(np.float32) / 32768
+        if f.getnchannels() == 2:
+            a = a.reshape(-1, 2).mean(1)
+        return a, f.getframerate()
+
+
+def add(sig, t, pan=0.0, gain=1.0):
+    s0 = int(t * SR)
+    n = min(len(sig), len(L) - s0)
+    L[s0:s0 + n] += sig[:n] * gain * math.cos((pan + 1) * math.pi / 4)
+    R[s0:s0 + n] += sig[:n] * gain * math.sin((pan + 1) * math.pi / 4)
+
+
+switch, ssr = wav(os.path.join(RENDER, "audio", "keys", "xemptful_1.wav"))
+mouse, _ = wav(os.path.join(RENDER, "audio", "keys", "tactile_1.wav"))
+tick = np.sin(2 * np.pi * 1000 * np.arange(int(0.02 * SR)) / SR) * np.exp(-np.arange(int(0.02 * SR)) / 200) * 0.12
+boom = np.sin(2 * np.pi * 55 * np.arange(int(0.3 * SR)) / SR) * np.exp(-np.arange(int(0.3 * SR)) / 3500) * 0.7
+for b in np.arange(0, total, 0.5):
+    add(tick, b)
+xs = [v[0] for v in KLE.values()]
+ys = [v[1] for v in KLE.values()]
+xmid, xhalf = (min(xs) + max(xs)) / 2, (max(xs) - min(xs)) / 2
+for s in SOUNDS:
+    if s["sound"] == "hit":
+        add(boom, s["t"])
+    elif s["sound"] == "key":
+        add(mouse, s["t"], gain=0.8)
+    elif s["sound"] == "type":
+        # where the key sits: left/right half pans the sound, the row sets the pitch
+        # (a higher row sounds a little brighter), the edge keys a little quieter
+        x, y = KLE.get(s["key"], (xmid, 2.0))
+        pan = float(np.clip((x - xmid) / xhalf, -1, 1)) * 0.85
+        pitch = 1.0 + 0.07 * (2.0 - (y - min(ys)))
+        idx = np.arange(0, len(switch) - 1, pitch * ssr / SR)
+        sig = np.interp(idx, np.arange(len(switch)), switch)
+        add(sig, s["t"], pan=pan, gain=1.0 - 0.25 * abs(pan))
+peak = max(np.abs(L).max(), np.abs(R).max(), 1e-6)
+st = (np.stack([L, R], 1) / max(peak, 1.0) * 32767).astype(np.int16)
+with wave.open(os.path.join(tmp, "a.wav"), "w") as f:
+    f.setnchannels(2); f.setsampwidth(2); f.setframerate(SR)
+    f.writeframes(st.tobytes())
+subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-framerate", str(FPS), "-i", os.path.join(tmp, "%05d.png"),
+                "-i", os.path.join(tmp, "a.wav"), "-c:v", "libx264", "-crf", "20", "-pix_fmt", "yuv420p",
+                "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", OUT], check=True)
+print("wrote", OUT, len(FRAMES), "frames")

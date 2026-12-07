@@ -5,6 +5,7 @@
 #   midi-anim  [width] [samples] [fps] [step]   the MIDI video, moving camera
 #   midi-fixed [width] [samples]                 the MIDI video, fixed camera
 #   assembly [width] [samples] [out dir]   the assembly video (render/assembly_build.sh)
+#   promo [width] [samples] [out dir]      the promo video (render/promo_build.sh)
 #   [width] [samples] [out dir]   the tutorial video (render/tutorial_build.sh)
 set -euo pipefail
 # ⚠️ with docker run --user, HOME is / and not writable. kicad-cli then has no config
@@ -26,5 +27,6 @@ case "${1:-}" in
     midi-anim)  shift; exec render/midi_build.sh anim "$@" ;;
     midi-fixed) shift; exec render/midi_build.sh fixed "$@" ;;
     assembly)   shift; exec render/assembly_build.sh "$@" ;;
+    promo)      shift; exec render/promo_build.sh "$@" ;;
 esac
 exec render/tutorial_build.sh "$@"

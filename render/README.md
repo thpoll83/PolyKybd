@@ -449,6 +449,57 @@ PK_AMBIENT=0.07 PK_ASPECT=2.35 PK_CROP_CY=0.55 "$BPY" render/eden_video.py layer
 About 1 hour 50 minutes on 4 CPUs at 2560 wide; the 356 frames take another
 20 minutes.
 
+### The promo video
+
+"Every key is a screen": about 55 s of short cuts on a 120 BPM grid. The desktop changes
+and the keycaps follow on the next cut. The keyboard shots are the Eden video's night top
+view: `eden_view.py` renders its lighting layers and screen maps once, and every keycap
+state is lit through the maps, so a new state needs no render.
+
+```bash
+render/promo_build.sh [light width] [samples] [out dir]   # default 2560 256 render/out/promo_2560
+docker run --rm --user "$(id -u):$(id -g)" -v "$PWD":/work polykybd-render promo 2560 256
+```
+
+- `promo_prep.py` (the host's Python) computes every frame's keycap screens from the
+  models the docs renders use: layers, app overlays (GIMP, Blender object and edit mode,
+  Gmail, Figma, 0 A.D. with its Ctrl layer), four languages, the Intl picker, the emoji
+  search (the firmware's reference search, so "rokcet" finds 🚀), the Win-key hints
+  (os_hints.c with the shipped hint font), Eden (fw_anim_sim) and the "PICK UP KIDS!"
+  message an assistant draws with the MCP server's `draw_key`.
+- `promo_comp.py` (Blender's Python) lights them, zooms where the content matters
+  (framed from where the render put the keys), and writes the sound: a beat, a low hit
+  on every flip, and in the emoji scene each typed key's switch sound, panned by its half
+  and pitched by its row.
+- The idle segment is `idle_gif.py` on the idle close-up's passes, built in step 3.
+- The glyph scripts are polykybd-docs' `glyph-scripts.gif` (`PK_GLYPH_GIF`).
+- At 480 px and 4 samples the whole build is a smoke test of a few minutes; 1280 px and
+  96 samples is a fair preview (about 30 minutes on 4 CPUs).
+
+The desktop shots are clips you record; until one exists, its slot shows a card that names
+it. Put them in `render/promo_clips/` as `<id>.mp4` (1920x1080 or larger, 60 fps; the
+clip plays from its first frame, so start it about 0.2 s before the change):
+
+| id | length | what to record |
+|---|---|---|
+| `gimp_switch` | 1 s | Alt+Tab brings GIMP to the front |
+| `blender_click` | 0.5 s | a click into Blender (object mode) |
+| `blender_tab` | 0.5 s | Tab: object mode to edit mode |
+| `gmail_tab` | 0.5 s | a click on the Gmail tab (a demo account, no real mail) |
+| `figma_tab` | 0.5 s | a click on the Figma tab |
+| `zeroad_open` | 0.5 s | 0 A.D. opens on a battle map |
+| `zeroad_group` | 0.5 s | units selected, 1 pressed |
+| `zeroad_battle` | 2 s | a fight, the camera moving |
+| `win_v` | 1 s | Win+V opens the clipboard history |
+| `intl_e` | 1 s | é appears in a text editor |
+| `chat_rocket` | 1 s | 🚀 lands in a chat |
+| `piano_roll` | 1 s | a piano roll fills with notes as the keys play |
+| `claude_prompt` | 2 s | Claude Code: "Remind me to pick up the kids in an hour", then the reply |
+| `clock_jump` | 1.5 s | the clock from 14:00 to 15:00 (made in the edit) |
+
+0 A.D. is by Wildfire Games, its art CC BY-SA 3.0: the description and the end card
+credit it. The Gmail and Figma clips must not show real mail or files.
+
 ## The bare PCB shot (pcb2blender)
 
 One split72 half as the fab delivers it, socket side up, for the docs' PCB
