@@ -16,7 +16,7 @@ container*.
 |------|--------------|
 | `kicad_sch_trace.py <board.kicad_sch>…` | Traces top-level connectivity and prints the **per-key wiring table** (Row / Col / SCLK / SDIN chain / shift-register CS output per `K_*` sheet). This is the electrical contract the firmware (`MATRIX_*_PINS`, `key_display[]`) must match — diff it between boards or against the firmware instead of eyeballing sheets. |
 | `gen_split42_right_sch.py` | **Generates** `poly_corne_split42_right.kicad_sch` from the left schematic per the split72 L/R convention (nets walk the board in physical x-order, nothing mirrored): the grid is a straight net-copy of the left and only the thumb row is re-attached to the drawn-outer-left columns (`K_C=Col1`, `K_V=Col2`, `K_B=Col3`, CS unchanged), then **verifies** the result against the table derived from the firmware's `keyboard.json` + `split42.c key_display[]`. Non-zero exit on any mismatch. |
-| `kicad_netlist.py <board.kicad_sch> [REF …]` | KiCad's own netlist through `kicad-cli sch export netlist`: the pad nets of every component, sub-sheets included. This is the authoritative answer to "which pad is on which net"; the text tracer above reads the top level only. `gen_split42_right_sch.py` uses it to check the generated schematic (exactly 9 thumb pads differ from the left, plus the 18 pads of the LTR-559 block), and `gen_split42_right_pcb.py` takes every pad's net from it. |
+| `kicad_netlist.py <board.kicad_sch> [REF …]` | KiCad's own netlist through `kicad-cli sch export netlist`: the pad nets of every component, sub-sheets included. This is the authoritative answer to "which pad is on which net"; the text tracer above reads the top level only. `gen_split42_right_sch.py` uses it to check the generated schematic (exactly 9 thumb pads differ from the left, plus the 14 pads of the LTR-559 block and the 4 of the status OLED header), and `gen_split42_right_pcb.py` takes every pad's net from it. |
 | `gen_split42_right_pcb.py [--no-verify]` | **Generates** `poly_corne_split42_right.kicad_pcb` from the routed LEFT board and the right schematic: outline and mechanical parts mirrored, the golden key cluster (placement and copper) on every key, the functional blocks moved as rigid groups with their copper, every pad's net from KiCad's netlist, GND zones refilled. It does not route between clusters and blocks. It ends with KiCad's DRC on both boards and exits non-zero when the right board has a finding the left board does not have. Run it with the Python that has `pcbnew` (`/usr/bin/python3.12` on Ubuntu 24.04). See *The generated split42 right board* below. |
 | `extract_key_cluster.py <board.kicad_pcb> [--json out.json]` | Extracts the **per-key PCB cluster template** (switch + display FPC socket + passives, in switch-local coordinates) and reports which keys deviate from the majority placement. The JSON is the "golden cluster" input for automated placement. |
 | `gen_variant_sch.py variants/<v>.yaml [--verify]` | **The universal-generator first cut** (the roadmap's `gen_schematic` stage): generates a top-level `.kicad_sch` per side from a KLE layout (`layouts/*.kle.json`, geometry + matrix position per key) + a variant YAML (`variants/*.yaml`, the complete electrical parameter set). Instantiates the hand-drawn sub-sheets (key cell, ni_buffer2, shift_registers, rp_pico) at KLE-derived positions with deterministic UUIDs and wires them by rule. `--verify` traces the generated file AND the hand-made reference and diffs the canonical contracts (per-key Row/Col/chain/CS/LED-chain + MCU pin map + buffers + SR wiring) — proven to reproduce **both hand-made split72 sides** with zero mismatches. Output in `tools/out/` (gitignored). |
@@ -103,7 +103,7 @@ On the PCB side (`poly_corne_split42_left` v1.0, measured with
 - The cluster's COPPER is a template too, on 7 of the 21 keys (see the next
   section). The other 14 differ in details of the routing.
 
-## The generated split42 right board (2026-11-12)
+## The generated split42 right board (2026-11-12, extended 2026-12-08)
 
 `gen_split42_right_pcb.py` follows the method that the hand-made split72
 pair shows. Measured on the split72 left and right boards:
@@ -111,7 +111,7 @@ pair shows. Measured on the split72 left and right boards:
 | what | how the right board relates to the left |
 |---|---|
 | outline, mounting holes, switches | exact mirror, rotation −a |
-| mechanical parts (USB, buttons, headers) | exact mirror position, rotation −a |
+| mechanical parts (USB, buttons, headers) | exact mirror of the hole pattern, rotation −a |
 | ESD array at the link USB | moves with USB2, rotated 180° |
 | chip blocks (MCU, regulators, crystal) | rigid translation, same rotation, to about the mirrored place |
 | key clusters | the same UNMIRRORED cluster on both halves |
@@ -135,18 +135,51 @@ What the run produces today (the log prints these numbers):
   with a quarter turn. A block keeps only complete connections of its copper
   (pad to pad, or pad to a GND via).
 - **U26** has pads 1–10 and 5–6 tied in copper (redesign note 1).
-- **The LTR-559 block** (`U27 C27 C28 R26 R27 R28`, footprint
+- **The status OLED header `OLED1`** (redesign note 2) is a 1×4 2.54 mm pin
+  header for a 0.91 inch 128×32 SSD1306 I2C module (38 × 12 mm, pins
+  `GND VCC SCL SDA`). Its place is computed, not chosen: the generator reads
+  the display hole from `poly_corne_split42_plate_left.kicad_pcb` (the only
+  rectangle on `Edge.Cuts`, 14.5 × 40 mm), mirrors it, centres the module in
+  it and puts the pin row 1.27 mm from the module's top end. Result: pins at
+  y = 62.27 mm, x = 69.81 to 77.43 mm, `GND VDD SCL SDA` from the left. The
+  module outline is on `F.Fab`, the plate hole on `User.Drawings`.
+  ⚠️ The 1.27 mm is measured from the vendor's photos (1.0 to 1.3 mm); the
+  vendor's sheet has no drawing. Measure a module before ordering boards
+  (`OLED_PIN_ROW_MM`). `Enc0` and `Exp1` are top-side headers under the
+  module's edges, as on the left board: a pin header fitted there collides
+  with the module.
+- **`Exp0`** is placed by its holes: its anchor is pin 1 of two columns, so
+  mirroring the anchor alone left the hole pattern 1.27 mm off.
+- **The LTR-559 block** (`U27 C27 C28 R26`, footprint
   `poly_kb:LTR-559ALS-01` drawn from the land pattern on page 38 of the
   Lite-On datasheet) is a group LEFT OF THE OUTLINE. Its place depends on
-  the housing window, so it is not placed.
+  the housing window, so it is not placed. The sheet has no I2C pull-ups:
+  `R3`/`R4` on the main sheet are the bus's pull-ups. `R26` pulls INT up.
+- **Ground fill**: the left board's fill has a notch drawn around each of
+  its four local GND zones. The local zones move with their blocks, so on
+  the right board the fill is a plain rectangle and the local zones have
+  priority over it. Without this the notches leave bare board where a zone
+  used to be, and the fill covers the zone at its new place.
+- **Silkscreen**: the revision line reads `rev1.1 12/2026`. A label keeps
+  its offset to the pad it names (a pad on the label's own side). The logo
+  texts (`PolyCorne`, `Split42`, `by thpoll`) go to the nearest place where
+  they overlap no more parts than on the left board.
 - **346 connections are open** and are the manual part: rows, columns, the
-  SCLK/SDIN chains, CS, RESET and D-C, power.
+  SCLK/SDIN chains, CS, RESET and D-C, power, and the four of the new
+  header.
 
 The check at the end is KiCad's DRC with the schematic parity test, with the
 left board as the baseline. The right board passes with 0 shorts, 0 courtyard
 overlaps, no clearance below the left board's own 0.150 mm, and the same 12
 parity items as the left (footprint names that the v3.3 sheet changed, and
-`U9.9`).
+`U9.9`). `U9` keeps the DFN footprint on both boards on purpose (stock of
+the old part); the schematic already names the BY25Q64ES footprint.
+
+The check ignores the DRC's `lib_footprint_issues` and
+`lib_footprint_mismatch` warnings. They compare each footprint with the
+libraries installed on the machine, through that machine's library tables
+(the project's table holds an absolute path), and their counts change when
+KiCad writes its global table for the first time.
 
 ### pcbnew traps this found
 
@@ -167,6 +200,13 @@ parity items as the left (footprint names that the v3.3 sheet changed, and
 - **`pcbnew.KIID.SeedGenerator(n)`** makes the UUIDs, and with them the
   whole file, reproducible. Anything that iterates over a `set` of pcbnew
   objects must be sorted first, or two runs differ.
+- ⚠️ **A zone outline can carry the neighbourhood of the place it was drawn
+  for.** The left board's ground fill is a 36-point polygon with notches
+  around the local zones, not a rectangle. Moving the local zones and
+  mirroring the fill left bare patches that no DRC rule reports. Print the
+  outline points before reusing a zone.
+- ⚠️ **"Mirror the position" is not "mirror the part"** when the anchor is
+  off the footprint's centre line. Compare the pad sets, not the anchors.
 - ⚠️ **A placement check that looks at pads only is not enough.** The first
   placer did, and the board had 33 shorts and courtyard overlaps. The model
   needs courtyards, pads and tracks per layer, and holes.

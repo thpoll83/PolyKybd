@@ -18,6 +18,9 @@ What it writes:
 
   1. Outline and drawings mirrored about the board's vertical centre line.
      Logo groups and texts are moved, not mirrored, so they stay readable.
+     A label follows the pad it names. A logo text goes to the nearest place
+     where it overlaps no more parts than it does on the left board. The
+     revision line is replaced (REVISION_TEXT).
   2. Every key cell as the golden cluster: the placement and the copper that
      the majority of the left keys share to 0.01 mm (switch, FPC socket, six
      capacitors, resistor, diode; 70 tracks and vias). A right key with
@@ -26,7 +29,11 @@ What it writes:
      A passive whose golden place collides with a hole, a mechanical part or
      the outline is moved by the smallest step that clears them, and the
      copper that led to it is left out.
-  3. Mechanical parts at their mirrored positions.
+  3. Mechanical parts at their mirrored positions: the hole pattern is the
+     mirror image, also for a part whose anchor is off its centre line.
+     The status OLED header (OLED1, a 1x4 pin header) is new. Its place is
+     computed from the display hole of the plate, so that the 38 x 12 mm
+     module sits centred in the hole.
   4. Functional blocks (found by clustering the remaining parts) as rigid
      groups with their own copper, at the mirrored place, then moved by the
      smallest step that clears the parts already placed. A block may take a
@@ -37,7 +44,8 @@ What it writes:
   6. The LTR-559 block as a group beside the board: where the sensor sits is
      a housing decision.
   7. GND zones mirrored and refilled. A local GND zone moves with the block
-     it covers.
+     it covers. The ground fill loses the notches the left board has around
+     the local zones; the local zones get priority over the fill instead.
   8. The right board's .kicad_pro, with the left board's design rules.
 
 What it does not do: route between clusters and blocks. The ratsnest that
@@ -60,6 +68,7 @@ Usage (from poly_kybd/):
 import argparse
 import json
 import math
+import os
 import re
 import subprocess
 import sys
@@ -78,6 +87,32 @@ SRC = BASE / 'poly_corne_split42_left.kicad_pcb'
 DST = BASE / 'poly_corne_split42_right.kicad_pcb'
 SCH = BASE / 'poly_corne_split42_right.kicad_sch'
 PRETTY = TOOLS.parent / 'poly_kb.pretty'
+PLATE = BASE / 'poly_corne_split42_plate_left.kicad_pcb'
+KICAD_FOOTPRINTS = Path(os.environ.get('KICAD9_FOOTPRINT_DIR', '/usr/share/kicad/footprints'))
+
+# Status OLED: a 0.91 inch 128x32 SSD1306 I2C module on a 1x4 pin header.
+# The header's place follows from the plate: the module must sit centred in
+# the plate's display hole. Seen from the display side with the pin end
+# down, the module's pins are SDA SCL VCC GND from left to right (with the
+# pin end up: GND VCC SCL SDA).
+# The pin row is at the hole's TOP end: next to the MCU's I2C pins and away
+# from the switching regulator at the bottom end. Pin 4 is then 1.32 mm from
+# Exp0's nearest pad. No display was ever wired on the left board, so there
+# is no existing orientation to keep; the firmware has one switch for it
+# (POLY42_STATUS_ROT_CW in split42/status_oled.c).
+OLED_REF = 'OLED1'
+OLED_PINS_AT = 'top'             # 'top' or 'bottom' end of the hole
+OLED_MODULE_MM = (12.0, 38.0)    # module width and length (vendor: 38 x 12 mm)
+# Pin row centre to the module's short edge. The vendor's sheet has no
+# drawing; 1.27 mm is measured from its photos (1.0 to 1.3 mm). Measure a
+# module before ordering boards: an error here moves the module by the same
+# amount inside a hole that leaves 1.0 mm at each end.
+OLED_PIN_ROW_MM = 1.27
+OLED_LABELS = ('GND', 'VDD', 'SCL', 'SDA')   # pin 1..4, the module's own order
+REVISION_TEXT = 'rev1.1\n12/2026'          # replaces the left board's revision line
+# Logo texts: they label no part. They go to the mirrored place and then to
+# the nearest place that is free on their side of the board.
+LOGO_TEXT = re.compile(r'PolyCorne|Split42|by thpoll')
 
 # Parts whose place is fixed by the case: exact mirror, rotation -a.
 MECH = ('USB1', 'USB2', 'Enc0', 'Exp0', 'Exp1', 'DBG1', 'DBG3', 'SW2', 'SW3')
@@ -220,6 +255,19 @@ class Left:
         return gold, donor, {sig: copper[donor][sig] for sig in common}
 
 
+def plate_display_hole():
+    """The display hole of the LEFT plate, in board units (x0, y0, x1, y1).
+    The plate has the board's coordinates. Its key cut-outs are drawn with
+    lines and curves; the display hole is the only rectangle on Edge.Cuts."""
+    text = PLATE.read_text()
+    rects = re.findall(r'\(gr_rect\s*\(start ([-\d.]+) ([-\d.]+)\)\s*\(end ([-\d.]+) ([-\d.]+)\)'
+                       r'(?:(?!\(gr_)[\s\S])*?\(layer "Edge\.Cuts"\)', text)
+    if len(rects) != 1:
+        sys.exit(f'{PLATE.name}: expected one rectangle on Edge.Cuts (the display hole), found {len(rects)}')
+    x0, y0, x1, y1 = (IU(float(v)) for v in rects[0])
+    return min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1)
+
+
 def right_matrix(comps, pad_nets):
     """cell -> (row, col) on the right board, from KiCad's netlist."""
     rc = {}
@@ -310,6 +358,19 @@ class Occupied:
                             and r[0] < q[2] and q[0] < r[2] and r[1] < q[3] and q[1] < r[3]:
                         return True
         return False
+
+    def count(self, kind, rects, dx=0, dy=0):
+        """How many stored rectangles the given ones overlap."""
+        g = self.grid[kind]
+        found = set()
+        for x0, y0, x1, y1, lay in rects:
+            r = (x0 + dx, y0 + dy, x1 + dx, y1 + dy)
+            for c in self._cells(r):
+                for q in g.get(c, ()):
+                    if (lay == q[4] or '*' in (lay, q[4])) \
+                            and r[0] < q[2] and q[0] < r[2] and r[1] < q[3] and q[1] < r[3]:
+                        found.add(q)
+        return len(found)
 
 
 def bbox_of(rects):
@@ -550,20 +611,21 @@ def build():
                pcbnew.VECTOR2I(fp.GetPosition()) for fp in buffers.values()}
 
     # zones: the largest is the board's ground fill and is mirrored. A small
-    # zone was drawn around one block and moves with the block it covers most.
+    # zone was drawn around one block and moves with it. The block is the one
+    # with the largest share of its pads inside the zone's outline (a count
+    # of pads would give the crystal's zone to the MCU beside it).
     zones = sorted(board.Zones(), key=lambda z: -z.GetBoundingBox().GetWidth() * z.GetBoundingBox().GetHeight())
     main_zone = zones[0]
     for z in zones[1:]:
         zb = z.GetBoundingBox()
+        zo = z.Outline()
 
         def cover(u):
-            n = 0
-            for x0, y0, x1, y1, _ in u.rects():
-                n += zb.GetLeft() <= (x0 + x1) // 2 <= zb.GetRight() \
-                    and zb.GetTop() <= (y0 + y1) // 2 <= zb.GetBottom()
-            return n
+            rects = u.rects()
+            n = sum(zo.Contains(pcbnew.VECTOR2I((x0 + x1) // 2, (y0 + y1) // 2)) for x0, y0, x1, y1, _ in rects)
+            return (n / len(rects), n)
         best = max(units, key=cover)
-        if cover(best):
+        if cover(best)[1]:
             best.zones.append(z)
             log.append(f'local GND zone ({mm(zb.GetWidth()):.0f} x {mm(zb.GetHeight()):.0f} mm) moves with the {best.name}')
         else:
@@ -571,14 +633,43 @@ def build():
     local_zones = {z.m_Uuid.AsString() for u in units for z in u.zones}
 
     # texts: remember the pad each one sits next to
-    texts = []
+    def text_rect(d, grow=0):
+        bb = d.GetBoundingBox()
+        return (bb.GetLeft() - grow, bb.GetTop() - grow, bb.GetRight() + grow, bb.GetBottom() + grow,
+                'F' if board.IsFrontLayer(d.GetLayer()) else 'B')
+
+    def silk_model():
+        """Parts and pads as a logo text sees them: per side of the board."""
+        occ = Occupied()
+        for fp in board.GetFootprints():
+            side = 'F' if fp.GetLayer() == pcbnew.F_Cu else 'B'
+            body = body_rect(fp)
+            if body is None and fp.GetReference().startswith('kibuzzard'):
+                bb = fp.GetBoundingBox(False)
+                body = (bb.GetLeft(), bb.GetTop(), bb.GetRight(), bb.GetBottom(), side)
+            occ.add('body', ([body] if body else []) + pad_rects(fp))
+        return occ
+    # how many parts and pads each logo text overlaps on the left board (its
+    # bounding box does, the letters mostly do not)
+    silk_left = silk_model()
+    logo_base = {}
+
+    # A label belongs to a pad on its own side of the board (a through-hole
+    # pad is on both).
+    texts = []      # (the status OLED notes are added later and are not in this list)
     all_pads = [(fp, i, p) for fp in board.GetFootprints() for i, p in enumerate(fp.Pads())]
     for d in board.GetDrawings():
         if isinstance(d, pcbnew.PCB_TEXT) and d.GetParentGroup() is None:
+            if LOGO_TEXT.fullmatch(d.GetText()):
+                logo_base[d.m_Uuid.AsString()] = silk_left.count('body', [text_rect(d)])
+                texts.append((d, None, True))
+                continue
             c = d.GetBoundingBox().Centre()
-            fp, i, p = min(all_pads, key=lambda q: (q[2].GetPosition() - c).EuclideanNorm())
+            cu = pcbnew.F_Cu if board.IsFrontLayer(d.GetLayer()) else pcbnew.B_Cu
+            fp, i, p = min((q for q in all_pads if q[2].IsOnLayer(cu)),
+                           key=lambda q: (q[2].GetPosition() - c).EuclideanNorm())
             off = c - p.GetPosition()
-            texts.append((d, (fp, i, off) if off.EuclideanNorm() < IU(6) else None))
+            texts.append((d, (fp, i, off) if off.EuclideanNorm() < IU(6) else None, False))
 
     # ---- remove all copper; the template and block copper are duplicates
     n_tracks = len(board.GetTracks())
@@ -651,12 +742,95 @@ def build():
             continue
         fp = left.others[ref]
         p, a = fp.GetPosition(), fp.GetOrientationDegrees()
+        want = bbox_of(pad_rects(fp))
         fp.SetPosition(pcbnew.VECTOR2I(mx(p.x), p.y))
         fp.SetOrientationDegrees(-a)
+        # The case needs the HOLES mirrored. A footprint whose anchor is not
+        # on its own centre line (Exp0: two columns, anchor on pin 1) is off
+        # by the column pitch after the two lines above.
+        got = bbox_of(pad_rects(fp))
+        dx = (mx(want[2]) + mx(want[0]) - got[0] - got[2]) // 2
+        if dx:
+            fp.Move(pcbnew.VECTOR2I(dx, 0))
+            log.append(f'{ref}: moved {mm(dx):+.2f} mm so that its holes, not its anchor, are the mirror image')
     for u in units:
         if u.rot180:
             u.rotate(u.anchor, 180)
         u.move(mx(u.anchor.x) - u.anchor.x, 0)
+
+    # ---- status OLED header (redesign note 2): the plate's display hole,
+    # mirrored, with the module centred in it
+    hx0, hy0, hx1, hy1 = plate_display_hole()
+    hx0, hx1 = mx(hx1), mx(hx0)
+    mod_w, mod_l = IU(OLED_MODULE_MM[0]), IU(OLED_MODULE_MM[1])
+    if hx1 - hx0 < mod_w or hy1 - hy0 < mod_l:
+        sys.exit('the plate hole is smaller than the display module')
+    mod_x0, mod_y0 = (hx0 + hx1 - mod_w) // 2, (hy0 + hy1 - mod_l) // 2
+    c = comps[OLED_REF]
+    lib, name = c['footprint'].split(':')
+    oled = pcbnew.FootprintLoad(str(KICAD_FOOTPRINTS / f'{lib}.pretty'), name)
+    if oled is None:
+        sys.exit(f'footprint {c["footprint"]} not found under {KICAD_FOOTPRINTS}')
+    oled.SetFPID(pcbnew.LIB_ID(lib, name))
+    oled.SetReference(OLED_REF)
+    oled.SetValue(c['value'])
+    oled.SetPath(pcbnew.KIID_PATH(c['path']))
+    oled.SetSheetname(c['sheet'])
+    oled.SetSheetfile('../../status_oled.kicad_sch')
+    for fname, text in sorted(c['fields'].items()):
+        if fname in ('Footprint', 'Datasheet', 'Description') or not text:
+            continue
+        oled.SetField(fname, text)
+        oled.GetFieldByName(fname).SetVisible(False)
+    pitch = IU(2.54)
+    top = OLED_PINS_AT == 'top'
+    out = -1 if top else 1                  # direction from the pin row to the module's end
+    oled.SetOrientationDegrees(90 if top else 270)   # pin 1 (GND) left at the top end, right at the bottom end
+    oled.SetPosition(pcbnew.VECTOR2I(mod_x0 + mod_w // 2 + out * 3 * pitch // 2,
+                                     mod_y0 + IU(OLED_PIN_ROW_MM) if top else mod_y0 + mod_l - IU(OLED_PIN_ROW_MM)))
+    board.Add(oled)
+    opads = {p.GetNumber(): p.GetPosition() for p in oled.Pads()}
+    xs = [opads[n].x for n in '1234']
+    if xs != sorted(xs, reverse=not top) or len({opads[n].y for n in '1234'}) != 1 \
+            or abs(xs[0] + xs[3] - (2 * mod_x0 + mod_w)) > 2:
+        sys.exit('the OLED header is not a centred row in the module\'s pin order')
+    oled.Reference().SetPosition(pcbnew.VECTOR2I(mod_x0 + mod_w // 2, opads['1'].y + out * IU(2.4)))
+    oled.Reference().SetTextAngle(deg(0))
+    oled_notes = []
+
+    def note_rect(x0, y0, x1, y1, layer, width=0.1):
+        s = pcbnew.PCB_SHAPE(board)
+        s.SetShape(pcbnew.SHAPE_T_RECT)
+        s.SetStart(pcbnew.VECTOR2I(x0, y0))
+        s.SetEnd(pcbnew.VECTOR2I(x1, y1))
+        s.SetLayer(layer)
+        s.SetWidth(IU(width))
+        board.Add(s)
+        oled_notes.append(s)
+
+    def note_text(text, x, y, layer, size, angle=0):
+        d = pcbnew.PCB_TEXT(board)
+        d.SetText(text)
+        d.SetLayer(layer)
+        d.SetTextSize(pcbnew.VECTOR2I(IU(size), IU(size)))
+        d.SetTextThickness(IU(size * 0.15))
+        d.SetTextAngle(deg(angle))
+        d.SetPosition(pcbnew.VECTOR2I(x, y))
+        board.Add(d)
+        oled_notes.append(d)
+    note_rect(mod_x0, mod_y0, mod_x0 + mod_w, mod_y0 + mod_l, pcbnew.F_Fab)
+    note_rect(hx0, hy0, hx1, hy1, pcbnew.Dwgs_User)
+    note_text(f'status OLED module {OLED_MODULE_MM[1]:g} x {OLED_MODULE_MM[0]:g} mm', mod_x0 + mod_w // 2,
+              mod_y0 + mod_l // 2, pcbnew.F_Fab, 1.0, 90)
+    note_text('plate hole', hx0 + IU(0.8), (hy0 + hy1) // 2, pcbnew.Dwgs_User, 0.8, 90)
+    for num, label in zip('1234', OLED_LABELS):
+        note_text(label, opads[num].x, opads[num].y - out * IU(2.5), pcbnew.F_SilkS, 0.8, 90)
+    by_x = sorted('1234', key=lambda n: opads[n].x)
+    log.append(f'{OLED_REF}: 1x4 header for the status OLED at the {OLED_PINS_AT} end of the hole, pin row at '
+               f'y = {mm(opads["1"].y):.2f} mm, x = {mm(opads[by_x[0]].x):.2f} to {mm(opads[by_x[3]].x):.2f} mm '
+               f'({" ".join(OLED_LABELS[int(n) - 1] for n in by_x)} from the left); '
+               f'the module ({OLED_MODULE_MM[1]:g} x {OLED_MODULE_MM[0]:g} mm) is centred in the mirrored plate hole '
+               f'({mm(hx1 - hx0):g} x {mm(hy1 - hy0):g} mm at x {mm(hx0):.2f}..{mm(hx1):.2f}, y {mm(hy0):g}..{mm(hy1):g})')
 
     # ---- cluster members that collide with a hole, a mechanical part or the
     # outline. The left board moved such parts by hand too (its corner key
@@ -667,11 +841,14 @@ def build():
     board.GetBoardPolygonOutlines(outline)
     clear = IU(0.2)
     holes = [fp for fp in board.GetFootprints() if fp.GetReference().startswith('REF')]
-    hard_fps = holes + [left.others[r] for r in MECH if r not in ANCHORED] \
+    hard_fps = holes + [left.others[r] for r in MECH if r not in ANCHORED] + [oled] \
         + [fp for u in units if u.fixed for fp in u.fps]
+    # the header is soldered from the bottom: keep both sides free around its pins
+    oled_keepout = [r[:4] + ('*',) for r in pad_rects(oled, IU(0.5))]
     hard = Occupied()
     hard.add('body', [b for b in (body_rect(fp) for fp in hard_fps) if b])
     hard.add('body', [r[:4] + ('*',) for fp in holes for r in pad_rects(fp)])
+    hard.add('body', oled_keepout)
     hard.add('cu', [r for fp in hard_fps for r in pad_rects(fp)])
     hard.add('cu', [r for u in units if u.fixed for t in u.tracks for r in track_rects(t)])
 
@@ -745,10 +922,11 @@ def build():
 
     # ---- move blocks and singles off anything already placed
     occ = Occupied()
-    fixed_fps = key_fps + [left.others[r] for r in MECH if r not in ANCHORED] \
+    fixed_fps = key_fps + [left.others[r] for r in MECH if r not in ANCHORED] + [oled] \
         + [fp for fp in board.GetFootprints() if fp.GetReference().startswith('REF')] \
         + [fp for u in units if u.fixed for fp in u.fps]
     occ.add('body', [b for b in (body_rect(fp) for fp in fixed_fps) if b])
+    occ.add('body', oled_keepout)
     occ.add('cu', [r for fp in fixed_fps for r in pad_rects(fp)])
     occ.add('cu', [r for t, _, _ in cell_copper for r in track_rects(t)])
     occ.add('cu', [r for u in units if u.fixed for t in u.tracks for r in track_rects(t)])
@@ -800,8 +978,7 @@ def build():
 
     # ---- LTR-559 block, parked beside the board
     park = pcbnew.VECTOR2I(edge.GetLeft() + IU(PARK_LTR_MM[0]), edge.GetTop() + IU(PARK_LTR_MM[1]))
-    layout = {'U27': (0, 0, 0), 'C27': (-3.0, -1.0, 90), 'C28': (-3.0, 1.2, 90),
-              'R26': (3.0, -1.6, 0), 'R27': (3.0, 0, 0), 'R28': (3.0, 1.6, 0)}
+    layout = {'U27': (0, 0, 0), 'C27': (-3.0, -1.0, 90), 'C28': (-3.0, 1.2, 90), 'R26': (3.0, 0, 0)}
     ltr = []
     for ref, (lx, ly, ang) in layout.items():
         c = comps[ref]
@@ -826,7 +1003,7 @@ def build():
         fp.SetPosition(park + pcbnew.VECTOR2I(IU(lx), IU(ly)))
         board.Add(fp)
         ltr.append(fp)
-    log.append('LTR-559 block (U27 C27 C28 R26 R27 R28) parked left of the outline: '
+    log.append(f'LTR-559 block ({" ".join(layout)}) parked left of the outline: '
                'its place is a housing decision')
 
     # ---- nets: every pad from the right schematic's netlist
@@ -875,7 +1052,7 @@ def build():
     log.append('U26: pads 1-10 and 5-6 tied in copper (redesign note 1)')
 
     # ---- texts
-    for d, attach in texts:
+    for d, attach, logo in texts:
         c = d.GetBoundingBox().Centre()
         if attach:
             fp, i, off = attach
@@ -886,6 +1063,32 @@ def build():
         d.Move(target - c)
         if 'Left Side' in d.GetText():
             d.SetText(d.GetText().replace('Left Side', 'Right Side'))
+        if re.fullmatch(r'rev[\d.]+\n\d+/\d+', d.GetText()):
+            log.append(f'silkscreen: {d.GetText()!r} is now {REVISION_TEXT!r}')
+            d.SetText(REVISION_TEXT)
+    # logo texts: the nearest place where the text overlaps no more parts and
+    # pads than it does on the left board, no other text, and is inside the
+    # outline
+    silk = silk_model()
+    labels = Occupied()
+    labels.add('body', [text_rect(d) for d, _, logo in texts if not logo]
+               + [text_rect(d) for d in oled_notes if isinstance(d, pcbnew.PCB_TEXT)])
+    for d, _, logo in sorted((x for x in texts if x[2]), key=lambda x: -x[0].GetBoundingBox().GetWidth()):
+        r = text_rect(d)
+        base = logo_base[d.m_Uuid.AsString()]
+        corners = [(r[0], r[1]), (r[2], r[1]), (r[0], r[3]), (r[2], r[3])]
+        for dx, dy in offsets:
+            if silk.count('body', [r], dx, dy) <= base and not labels.hit('body', [r], dx, dy) \
+                    and inside(corners, dx, dy):
+                d.Move(pcbnew.VECTOR2I(dx, dy))
+                if (dx, dy) != (0, 0):
+                    log.append(f'silkscreen: {d.GetText()!r} ({board.GetLayerName(d.GetLayer())}) moved '
+                               f'({mm(dx):+.1f}, {mm(dy):+.1f}) mm from the mirrored place to a free one')
+                break
+        else:
+            log.append(f'silkscreen: no free place within 30 mm for {d.GetText()!r} '
+                       f'({board.GetLayerName(d.GetLayer())}): left at the mirrored place')
+        labels.add('body', [text_rect(d)])
     tb = board.GetTitleBlock()
     tb.SetTitle(tb.GetTitle().replace('Split L', 'Split R').replace('Left', 'Right'))
 
@@ -893,6 +1096,25 @@ def build():
     for z in board.Zones():
         if z.m_Uuid.AsString() not in local_zones:
             z.Mirror(centre, pcbnew.FLIP_DIRECTION_LEFT_RIGHT)
+    # The left board's ground fill has a notch drawn around each local zone,
+    # at the place the zone has there. The local zones moved with their
+    # blocks, so the notches would leave bare board. The fill becomes a
+    # plain rectangle, and the local zones take a higher priority instead:
+    # KiCad then cuts the fill wherever a local zone is.
+    mb = main_zone.GetBoundingBox()
+    mo = main_zone.Outline()
+    mo.RemoveAllContours()
+    mo.NewOutline()
+    for x, y in ((mb.GetLeft(), mb.GetTop()), (mb.GetRight(), mb.GetTop()),
+                 (mb.GetRight(), mb.GetBottom()), (mb.GetLeft(), mb.GetBottom())):
+        mo.Append(x, y)
+    main_zone.SetAssignedPriority(0)
+    main_zone.HatchBorder()
+    for i, z in enumerate(sorted((z for z in board.Zones() if z.m_Uuid.AsString() in local_zones),
+                                 key=lambda z: z.GetAssignedPriority())):
+        z.SetAssignedPriority(i + 1)
+    log.append('ground fill: outline is a plain rectangle (the notches for the local zones are gone); '
+               f'the {len(local_zones)} local zones have priority over it')
     # Fill on a freshly loaded board. Filling in this process leaves the
     # moved zones lying over foreign copper (KiCad caches each zone's
     # bounding box on the board, from before the zone moved); DRC then
@@ -965,8 +1187,11 @@ def verify():
     # not carried over); any other kind must not grow
     lw = Counter(v['type'] for v in left['violations'] if v['severity'] == 'warning')
     rw = Counter(v['type'] for v in right['violations'] if v['severity'] == 'warning')
+    # lib_footprint_*: compare each footprint with the library on this
+    # machine, through this machine's library tables (the project table has
+    # an absolute path). They say nothing about the board.
     for typ in sorted(rw):
-        if typ != 'track_dangling' and rw[typ] > lw[typ]:
+        if typ not in ('track_dangling', 'lib_footprint_issues', 'lib_footprint_mismatch') and rw[typ] > lw[typ]:
             fails += rw[typ] - lw[typ]
             print(f'  FAIL warning {typ}: {rw[typ]} on the right, {lw[typ]} on the left')
     # clearance: the left board's own findings are all between 0.150 and

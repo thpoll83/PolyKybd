@@ -7,7 +7,7 @@ written, `poly_corne_split42_right.kicad_pcb` was a **byte-identical copy of
 not been designed, and that design work is item 0 below). Items 1 and 3 are confirmed
 defects of v1.0-left; 2 and 4 are feature additions.
 
-> **Status 2026-11-12: the right board is no longer the split72 stub.**
+> **Status 2026-12-08: the right board is no longer the split72 stub.**
 > `poly_kybd/tools/gen_split42_right_pcb.py` generates it from the routed left
 > board and the right schematic (details and numbers: `poly_kybd/tools/README.md`
 > → *The generated split42 right board*). It is placed and partly routed, not
@@ -17,9 +17,13 @@ defects of v1.0-left; 2 and 4 are feature additions.
 > |---|---|
 > | 0 | placement and the per-key copper generated; routing between clusters and blocks open |
 > | 1 | done: `U26` pads 1–10 and 5–6 are tied in copper. The left board is unchanged, and KiCad's DRC on it reports both pads as unconnected |
-> | 2 | open: the header is not in the schematic yet |
+> | 2 | done on the right: `OLED1`, a 1×4 pin header (`poly_kybd/status_oled.kicad_sch`: GND, VDD, SCL, SDA), placed so that the 38 × 12 mm module sits centred in the plate's display hole, pins at the top end. The pin row's distance from the module's end (1.27 mm) is measured from photos: measure a module before ordering |
 > | 3 | done on the right: `J18` is placed with its cluster copper. The left board is unchanged |
-> | 4 | schematic block (`poly_kybd/ltr559.kicad_sch`) and footprint (`poly_kb:LTR-559ALS-01`) exist; the six parts are a group beside the outline until the housing window is fixed |
+> | 4 | schematic block (`poly_kybd/ltr559.kicad_sch`) and footprint (`poly_kb:LTR-559ALS-01`) exist; the four parts (sensor, two capacitors, INT pull-up) are a group beside the outline until the housing window is fixed. The sensor does not replace the expansion port. The bus pull-ups stay `R3`/`R4` |
+>
+> Decided 2026-12-08: `U9` keeps the old DFN footprint while stock of the old flash
+> lasts; the change to the BY25Q64ES footprint comes later. The right board's
+> silkscreen reads `rev1.1 12/2026`.
 >
 > The sections below describe v1.0-left and are kept as written.
 
