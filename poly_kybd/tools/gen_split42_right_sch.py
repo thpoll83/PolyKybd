@@ -43,21 +43,25 @@ byte-identical to the left sheet. Project name, title, date are updated.
 
 RIGHT-ONLY addition: the LTR-559 light/proximity sensor block
 (ltr559.kicad_sch — the Lite-On LTR-559ALS-01 application circuit from
-DS86-2013-0003 p.4-5: sensor + 2x 1uF X7R + 10k pull-ups on SDA/SCL/INT,
+DS86-2013-0003 p.4-5: sensor + 2x 1uF X7R + a 10k pull-up on INT,
 LED_K tied to LDR for the internal emitter driver, LED_A/VLED = VDD;
-I2C addr 0x23). Instantiated in the area the moved thumb blocks vacated
+I2C addr 0x23; the SDA/SCL pull-ups are R3/R4 on the main sheet). Instantiated in the area the moved thumb blocks vacated
 and wired to the existing top-level nets: VDD, GND, I2C_SDA, I2C_SCL
 (the GP0/GP1 status-OLED bus); INT lands on a local LTR_INT net, unrouted
 — the firmware polls (base/ltr559.c, side-agnostic). This implements
-SPLIT42_REDESIGN_NOTES.md item 4 schematic-side; the PCB still needs the
-8-pin ChipLED footprint (outline: datasheet p.3, 2.36x3.94x1.35 mm) and a
-sensor window in the housing.
+SPLIT42_REDESIGN_NOTES.md item 4 schematic-side; the housing still needs
+a sensor window.
+
+RIGHT-ONLY addition: the status OLED header (status_oled.kicad_sch, a 1x4
+2.54 mm pin header, pins GND VDD SCL SDA in the order of the 0.91 inch
+128x32 SSD1306 I2C module). It is wired to VDD, GND, I2C_SCL and I2C_SDA.
+This implements SPLIT42_REDESIGN_NOTES.md item 2.
 
 After writing, the result is verified: the per-key wiring table is traced
 from the generated file and asserted against the table derived from
 qmk_firmware split42 keyboard.json + split42.c key_display[]; a bus-aware
 check asserts each thumb's bus cluster attaches to the target column's
-bus and not the old one; the LTR559 sheet's pin nets are asserted.
+bus and not the old one; the pin nets of both added sheets are asserted.
 Non-zero exit on any mismatch.
 
 Usage (from poly_kybd/):
@@ -96,6 +100,25 @@ LTR_SHEET_POS = (224.79, 190.5)
 LTR_PINS = (('VDD', 'VDD', True), ('GND', 'GND', True),
             ('SDA', 'I2C_SDA', True), ('SCL', 'I2C_SCL', True),
             ('INT', 'LTR_INT', False))   # INT: local net, unrouted (fw polls)
+
+# RIGHT-ONLY addition: the 4-pin header for the status OLED
+# (poly_kybd/status_oled.kicad_sch; SPLIT42_REDESIGN_NOTES.md item 2). A
+# 0.91 inch 128x32 SSD1306 I2C module, pins GND VCC SCL SDA, on I2C0 with
+# the LTR-559. The module has its own regulator, so VCC takes VDD as the
+# split72 trackpad header does.
+OLED_SHEET_UUID = '00004b00-0000-4000-8000-000055d13060'
+OLED_SHEET_POS = (275.59, 190.5)
+OLED_PINS = (('GND', 'GND', True), ('VDD', 'VDD', True),
+             ('SCL', 'I2C_SCL', True), ('SDA', 'I2C_SDA', True))
+
+# (sheet name, file, sheet uuid, position, pins, page, uuid pattern)
+EXTRA_SHEETS = (
+    ('LTR559', '../../ltr559.kicad_sch', LTR_SHEET_UUID, LTR_SHEET_POS,
+     LTR_PINS, 30, '00004a{a:02x}-0000-4000-8000-0000a17559{i:02d}'),
+    ('StatusOLED', '../../status_oled.kicad_sch', OLED_SHEET_UUID,
+     OLED_SHEET_POS, OLED_PINS, 31,
+     '00004b{a:02x}-0000-4000-8000-000055d130{i:02d}'),
+)
 
 # Expected right-half table: firmware keyboard.json (LAYOUT_lr_stacked42 rows
 # 4-7, matrix col c at x = 8 + c, thumbs [7,0..2] at x = 7.5/8.5/9.5) x
@@ -334,44 +357,45 @@ def generate():
         edits.append((anchor, anchor, label_block(
             'Row4', round(px + DX, 3), py, 180, 'r', n, sheet)))
 
-    # 8. LTR-559 sensor block (right-only; redesign note 4). Sheet instance
-    #    + pin stubs wired to the existing top-level nets.
-    lx, ly = LTR_SHEET_POS
-    w, h = 22.86, (len(LTR_PINS) + 1) * 2.54
-    p = [f'\t(sheet\n\t\t(at {lx:g} {ly:g})\n\t\t(size {w:g} {h:g})\n'
-         '\t\t(stroke\n\t\t\t(width 0)\n\t\t\t(type solid)\n\t\t)\n'
-         '\t\t(fill\n\t\t\t(color 0 0 0 0.0000)\n\t\t)\n'
-         f'\t\t(uuid "{LTR_SHEET_UUID}")\n'
-         f'\t\t(property "Sheetname" "LTR559"\n\t\t\t(at {lx:g} {ly - 0.7:g} 0)\n'
-         '\t\t\t(effects\n\t\t\t\t(font\n\t\t\t\t\t(size 1.27 1.27)\n\t\t\t\t)\n'
-         '\t\t\t\t(justify left bottom)\n\t\t\t)\n\t\t)\n'
-         f'\t\t(property "Sheetfile" "../../ltr559.kicad_sch"\n\t\t\t(at {lx:g} {ly + h + 0.7:g} 0)\n'
-         '\t\t\t(effects\n\t\t\t\t(font\n\t\t\t\t\t(size 1.27 1.27)\n\t\t\t\t)\n'
-         '\t\t\t\t(justify left top)\n\t\t\t\t(hide yes)\n\t\t\t)\n\t\t)']
-    for i, (pname, _, _) in enumerate(LTR_PINS):
-        py = round(ly + 2.54 * (i + 1), 3)
-        p.append(f'\t\t(pin "{pname}" input\n\t\t\t(at {lx + w:g} {py:g} 0)\n'
-                 '\t\t\t(effects\n\t\t\t\t(font\n\t\t\t\t\t(size 1.27 1.27)\n\t\t\t\t)\n'
-                 '\t\t\t\t(justify right)\n\t\t\t)\n'
-                 f'\t\t\t(uuid "00004a{i:02d}-0000-4000-8000-0000a17559{i:02d}")\n\t\t)')
-    p.append('\t\t(instances\n\t\t\t(project "poly_corne_split42_right"\n'
-             f'\t\t\t\t(path "/{ROOT_UUID}"\n\t\t\t\t\t(page "30")\n'
-             '\t\t\t\t)\n\t\t\t)\n\t\t)\n\t)\n')
-    edits.append((anchor, anchor, '\n'.join(p)))
-    for i, (pname, net, glob) in enumerate(LTR_PINS):
-        py = round(ly + 2.54 * (i + 1), 3)
-        sx = round(lx + w + 3.81, 3)
-        edits.append((anchor, anchor,
-                      f'\t(wire\n\t\t(pts\n\t\t\t(xy {lx + w:g} {py:g}) (xy {sx:g} {py:g})\n'
-                      '\t\t)\n\t\t(stroke\n\t\t\t(width 0)\n\t\t\t(type default)\n\t\t)\n'
-                      f'\t\t(uuid "00004a{i + 20:02x}-0000-4000-8000-0000a17559{i:02d}")\n\t)\n'))
-        kind = 'global_label' if glob else 'label'
-        shape = '\n\t\t(shape input)' if glob else ''
-        edits.append((anchor, anchor,
-                      f'\t({kind} "{net}"{shape}\n\t\t(at {sx:g} {py:g} 0)\n'
-                      '\t\t(effects\n\t\t\t(font\n\t\t\t\t(size 1.27 1.27)\n\t\t\t)\n'
-                      '\t\t\t(justify left)\n\t\t)\n'
-                      f'\t\t(uuid "00004a{i + 40:02x}-0000-4000-8000-0000a17559{i:02d}")\n\t)\n'))
+    # 8. Right-only sub-sheets: the LTR-559 sensor block (redesign note 4)
+    #    and the status OLED header (note 2). Sheet instance + pin stubs
+    #    wired to the existing top-level nets.
+    for sname, sfile, suuid, (lx, ly), spins, page, upat in EXTRA_SHEETS:
+        w, h = 22.86, (len(spins) + 1) * 2.54
+        p = [f'\t(sheet\n\t\t(at {lx:g} {ly:g})\n\t\t(size {w:g} {h:g})\n'
+             '\t\t(stroke\n\t\t\t(width 0)\n\t\t\t(type solid)\n\t\t)\n'
+             '\t\t(fill\n\t\t\t(color 0 0 0 0.0000)\n\t\t)\n'
+             f'\t\t(uuid "{suuid}")\n'
+             f'\t\t(property "Sheetname" "{sname}"\n\t\t\t(at {lx:g} {ly - 0.7:g} 0)\n'
+             '\t\t\t(effects\n\t\t\t\t(font\n\t\t\t\t\t(size 1.27 1.27)\n\t\t\t\t)\n'
+             '\t\t\t\t(justify left bottom)\n\t\t\t)\n\t\t)\n'
+             f'\t\t(property "Sheetfile" "{sfile}"\n\t\t\t(at {lx:g} {ly + h + 0.7:g} 0)\n'
+             '\t\t\t(effects\n\t\t\t\t(font\n\t\t\t\t\t(size 1.27 1.27)\n\t\t\t\t)\n'
+             '\t\t\t\t(justify left top)\n\t\t\t\t(hide yes)\n\t\t\t)\n\t\t)']
+        for i, (pname, _, _) in enumerate(spins):
+            py = round(ly + 2.54 * (i + 1), 3)
+            p.append(f'\t\t(pin "{pname}" input\n\t\t\t(at {lx + w:g} {py:g} 0)\n'
+                     '\t\t\t(effects\n\t\t\t\t(font\n\t\t\t\t\t(size 1.27 1.27)\n\t\t\t\t)\n'
+                     '\t\t\t\t(justify right)\n\t\t\t)\n'
+                     f'\t\t\t(uuid "{upat.format(a=i, i=i)}")\n\t\t)')
+        p.append('\t\t(instances\n\t\t\t(project "poly_corne_split42_right"\n'
+                 f'\t\t\t\t(path "/{ROOT_UUID}"\n\t\t\t\t\t(page "{page}")\n'
+                 '\t\t\t\t)\n\t\t\t)\n\t\t)\n\t)\n')
+        edits.append((anchor, anchor, '\n'.join(p)))
+        for i, (pname, net, glob) in enumerate(spins):
+            py = round(ly + 2.54 * (i + 1), 3)
+            sx = round(lx + w + 3.81, 3)
+            edits.append((anchor, anchor,
+                          f'\t(wire\n\t\t(pts\n\t\t\t(xy {lx + w:g} {py:g}) (xy {sx:g} {py:g})\n'
+                          '\t\t)\n\t\t(stroke\n\t\t\t(width 0)\n\t\t\t(type default)\n\t\t)\n'
+                          f'\t\t(uuid "{upat.format(a=i + 20, i=i)}")\n\t)\n'))
+            kind = 'global_label' if glob else 'label'
+            shape = '\n\t\t(shape input)' if glob else ''
+            edits.append((anchor, anchor,
+                          f'\t({kind} "{net}"{shape}\n\t\t(at {sx:g} {py:g} 0)\n'
+                          '\t\t(effects\n\t\t\t(font\n\t\t\t\t(size 1.27 1.27)\n\t\t\t)\n'
+                          '\t\t\t(justify left)\n\t\t)\n'
+                          f'\t\t(uuid "{upat.format(a=i + 40, i=i)}")\n\t)\n'))
 
     for m in re.finditer(r'\(project "(poly_corne_split42_left)"', t):
         if not any(sheet_block(t, sh)[0] < m.start() < sheet_block(t, sh)[1]
@@ -431,19 +455,20 @@ def verify():
         if on_net != keys:
             fails += 1
             print(f'  FAIL {col} net keys: {sorted(on_net)} != {sorted(keys)}')
-    ltr = r.get('LTR559')
-    if ltr is None:
-        fails += 1
-        print('  FAIL LTR559 sheet missing')
-    else:
-        for pname, net, _ in LTR_PINS:
-            if ltr.get(pname) != net:
+    for sname, _, _, _, spins, _, _ in EXTRA_SHEETS:
+        sh = r.get(sname)
+        if sh is None:
+            fails += 1
+            print(f'  FAIL {sname} sheet missing')
+            continue
+        for pname, net, _ in spins:
+            if sh.get(pname) != net:
                 fails += 1
-                print(f'  FAIL LTR559 {pname}: {ltr.get(pname)} != {net}')
+                print(f'  FAIL {sname} {pname}: {sh.get(pname)} != {net}')
     fails += verify_buses()
     fails += verify_kicad_netlist()
     print(f'verify: {len(EXPECTED)} keys + MCU pins + column membership + bus '
-          f'attachment + LTR559 checked, {fails} failures')
+          f'attachment + LTR559 + StatusOLED checked, {fails} failures')
     return fails
 
 
@@ -463,10 +488,14 @@ LTR_PAD_NETS = {
     ('U27', '8'): 'VDD',
     ('C27', '1'): 'VDD', ('C27', '2'): 'GND',
     ('C28', '1'): 'VDD', ('C28', '2'): 'GND',
-    ('R26', '1'): 'VDD', ('R26', '2'): 'I2C_SDA',
-    ('R27', '1'): 'VDD', ('R27', '2'): 'I2C_SCL',
-    ('R28', '1'): 'VDD', ('R28', '2'): '/LTR_INT',
+    ('R26', '1'): 'VDD', ('R26', '2'): '/LTR_INT',
 }
+# The I2C pull-ups are R3/R4 on the main sheet; the sensor sheet has none.
+OLED_PAD_NETS = {
+    ('OLED1', '1'): 'GND', ('OLED1', '2'): 'VDD',
+    ('OLED1', '3'): 'I2C_SCL', ('OLED1', '4'): 'I2C_SDA',
+}
+ADDED_PAD_NETS = {**LTR_PAD_NETS, **OLED_PAD_NETS}
 
 
 def verify_kicad_netlist():
@@ -494,12 +523,12 @@ def verify_kicad_netlist():
         fails += 1
         print(f'  FAIL pads missing on the right: {gone[:8]}')
     added = {k: v for k, v in right.items() if k not in left}
-    if added != LTR_PAD_NETS:
+    if added != ADDED_PAD_NETS:
         fails += 1
-        for k in sorted(set(added) | set(LTR_PAD_NETS)):
-            if added.get(k) != LTR_PAD_NETS.get(k):
-                print(f'  FAIL LTR-559 pad {k}: got {added.get(k)} '
-                      f'expected {LTR_PAD_NETS.get(k)}')
+        for k in sorted(set(added) | set(ADDED_PAD_NETS)):
+            if added.get(k) != ADDED_PAD_NETS.get(k):
+                print(f'  FAIL added pad {k}: got {added.get(k)} '
+                      f'expected {ADDED_PAD_NETS.get(k)}')
     print(f'  KiCad netlist: {len(right)} pads, {len(delta)} changed from the '
           f'left, {len(added)} added')
     return fails

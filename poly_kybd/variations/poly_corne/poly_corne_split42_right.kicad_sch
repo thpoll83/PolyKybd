@@ -26541,6 +26541,168 @@
 			)
 		)
 	)
+	(global_label "I2C_SDA"
+		(shape input)
+		(at 302.26 200.66 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "00004b2b-0000-4000-8000-000055d13003")
+	)
+	(wire
+		(pts
+			(xy 298.45 200.66) (xy 302.26 200.66)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "00004b17-0000-4000-8000-000055d13003")
+	)
+	(global_label "I2C_SCL"
+		(shape input)
+		(at 302.26 198.12 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "00004b2a-0000-4000-8000-000055d13002")
+	)
+	(wire
+		(pts
+			(xy 298.45 198.12) (xy 302.26 198.12)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "00004b16-0000-4000-8000-000055d13002")
+	)
+	(global_label "VDD"
+		(shape input)
+		(at 302.26 195.58 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "00004b29-0000-4000-8000-000055d13001")
+	)
+	(wire
+		(pts
+			(xy 298.45 195.58) (xy 302.26 195.58)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "00004b15-0000-4000-8000-000055d13001")
+	)
+	(global_label "GND"
+		(shape input)
+		(at 302.26 193.04 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "00004b28-0000-4000-8000-000055d13000")
+	)
+	(wire
+		(pts
+			(xy 298.45 193.04) (xy 302.26 193.04)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "00004b14-0000-4000-8000-000055d13000")
+	)
+	(sheet
+		(at 275.59 190.5)
+		(size 22.86 12.7)
+		(stroke
+			(width 0)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0.0000)
+		)
+		(uuid "00004b00-0000-4000-8000-000055d13060")
+		(property "Sheetname" "StatusOLED"
+			(at 275.59 189.8 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "../../status_oled.kicad_sch"
+			(at 275.59 203.9 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+				(hide yes)
+			)
+		)
+		(pin "GND" input
+			(at 298.45 193.04 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+			(uuid "00004b00-0000-4000-8000-000055d13000")
+		)
+		(pin "VDD" input
+			(at 298.45 195.58 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+			(uuid "00004b01-0000-4000-8000-000055d13001")
+		)
+		(pin "SCL" input
+			(at 298.45 198.12 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+			(uuid "00004b02-0000-4000-8000-000055d13002")
+		)
+		(pin "SDA" input
+			(at 298.45 200.66 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+			(uuid "00004b03-0000-4000-8000-000055d13003")
+		)
+		(instances
+			(project "poly_corne_split42_right"
+				(path "/e63e39d7-6ac0-4ffd-8aa3-1841a4541b55"
+					(page "31")
+				)
+			)
+		)
+	)
 	(label "LTR_INT"
 		(at 251.46 203.2 0)
 		(effects

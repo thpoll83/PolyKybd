@@ -650,43 +650,33 @@
 	)
 	(wire
 		(pts
-			(xy 138.43 83.82) (xy 140.97 83.82)
+			(xy 138.43 83.82) (xy 147.32 83.82)
 		)
 		(stroke
 			(width 0)
 			(type default)
 		)
-		(uuid "d6e3fe0c-11e8-5bc1-b6cf-d1d6071de317")
+		(uuid "9fdc48a2-6742-5ffb-8be9-b6bac543133f")
 	)
 	(wire
 		(pts
-			(xy 140.97 83.82) (xy 147.32 83.82)
+			(xy 138.43 86.36) (xy 147.32 86.36)
 		)
 		(stroke
 			(width 0)
 			(type default)
 		)
-		(uuid "a2c5ead3-d7ab-561d-947e-c6d8d7f142f6")
+		(uuid "19d46c26-50c0-5996-98ef-d09f59aaabdc")
 	)
 	(wire
 		(pts
-			(xy 138.43 86.36) (xy 143.51 86.36)
+			(xy 140.97 78.74) (xy 148.59 78.74)
 		)
 		(stroke
 			(width 0)
 			(type default)
 		)
-		(uuid "955dc60d-a745-5821-b69e-74059f9fc06c")
-	)
-	(wire
-		(pts
-			(xy 143.51 86.36) (xy 147.32 86.36)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "d0973594-931b-54df-bd6e-7f8d7c3642d8")
+		(uuid "23988b8f-6c97-59ae-9937-d5d62955ea4a")
 	)
 	(wire
 		(pts
@@ -707,36 +697,6 @@
 			(type default)
 		)
 		(uuid "34731a4d-417a-540f-aa09-557638d0b839")
-	)
-	(wire
-		(pts
-			(xy 140.97 78.74) (xy 143.51 78.74)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "aeca856a-760b-5ccc-ae28-fe479355fccb")
-	)
-	(wire
-		(pts
-			(xy 143.51 78.74) (xy 148.59 78.74)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "505522c5-6e55-55c4-ac48-4372456ae0bd")
-	)
-	(wire
-		(pts
-			(xy 143.51 78.74) (xy 143.51 81.28)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "58649f6e-9615-5b58-a10e-4a3bc202b89b")
 	)
 	(wire
 		(pts
@@ -779,28 +739,10 @@
 		(uuid "ae71951c-1d43-56e3-b172-ac21e15a102f")
 	)
 	(junction
-		(at 140.97 83.82)
-		(diameter 0)
-		(color 0 0 0 0)
-		(uuid "ef5fd76e-a155-5a20-9a00-5838d0edbf8e")
-	)
-	(junction
-		(at 143.51 86.36)
-		(diameter 0)
-		(color 0 0 0 0)
-		(uuid "b63df91c-e3dc-50f0-81b2-41c4e44a25ac")
-	)
-	(junction
 		(at 148.59 88.9)
 		(diameter 0)
 		(color 0 0 0 0)
 		(uuid "ef79d542-5a03-56f9-b5b6-5f43eb5d3ac6")
-	)
-	(junction
-		(at 143.51 78.74)
-		(diameter 0)
-		(color 0 0 0 0)
-		(uuid "8460f9fe-e762-55b5-9e8c-94c9f77dae1a")
 	)
 	(hierarchical_label "VDD"
 		(shape input)
@@ -868,7 +810,7 @@
 		)
 		(uuid "81d8e559-aa63-5015-bf0e-cfcbcfa3de23")
 	)
-	(text "LTR-559ALS-01 application circuit per Lite-On DS86-2013-0003 p.4-5.\nI2C address 0x23. LED_A to VDD (VLED = VDD), LED_K to LDR = internal\nLED driver. C1/C2 1uF X7R, pull-ups 1k-10k per the recommended\ncomponent table; INT is optional (PolyKybd firmware polls)."
+	(text "LTR-559ALS-01 application circuit per Lite-On DS86-2013-0003 p.4-5.\nI2C address 0x23. LED_A to VDD (VLED = VDD), LED_K to LDR = internal\nLED driver. C1/C2 1uF X7R. The I2C pull-ups are on the main sheet (R3/R4), so this\nsheet has none. R26 pulls INT up; INT is optional (PolyKybd firmware polls)."
 		(exclude_from_sim no)
 		(at 102.87 71.12 0)
 		(effects
@@ -1178,216 +1120,6 @@
 	)
 	(symbol
 		(lib_id "Device:R_Small")
-		(at 140.97 81.28 0)
-		(unit 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(dnp no)
-		(uuid "2fecee87-5527-5c4d-9364-341e5ff90155")
-		(property "Reference" "R26"
-			(at 143.002 80.01 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left)
-			)
-		)
-		(property "Value" "10k 0402"
-			(at 143.002 82.55 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left)
-			)
-		)
-		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
-			(at 140.97 81.28 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2304140030_YAGEO-RC0402FR-0710KL_C60490.pdf"
-			(at 140.97 81.28 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "MPN" "C60490"
-			(at 140.97 81.28 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "JLC" "C60490"
-			(at 140.97 81.28 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "LCSC" "C60490"
-			(at 140.97 81.28 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "Manufacturer" "Yageo"
-			(at 140.97 81.28 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "RoHS" "x"
-			(at 140.97 81.28 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(pin "1"
-			(uuid "f920e471-0140-5472-b7e6-bf99b77efba0")
-		)
-		(pin "2"
-			(uuid "8ab9e058-e093-51de-853a-4515c65bc478")
-		)
-		(instances
-			(project "poly_corne_split42_right"
-				(path "/e63e39d7-6ac0-4ffd-8aa3-1841a4541b55/00004a00-0000-4000-8000-0000a1755900"
-					(reference "R26")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_id "Device:R_Small")
-		(at 143.51 83.82 0)
-		(unit 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(dnp no)
-		(uuid "c24554cb-67bb-578c-9da0-8d9a7d3ca075")
-		(property "Reference" "R27"
-			(at 145.542 82.55 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left)
-			)
-		)
-		(property "Value" "10k 0402"
-			(at 145.542 85.09 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left)
-			)
-		)
-		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
-			(at 143.51 83.82 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2304140030_YAGEO-RC0402FR-0710KL_C60490.pdf"
-			(at 143.51 83.82 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "MPN" "C60490"
-			(at 143.51 83.82 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "JLC" "C60490"
-			(at 143.51 83.82 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "LCSC" "C60490"
-			(at 143.51 83.82 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "Manufacturer" "Yageo"
-			(at 143.51 83.82 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "RoHS" "x"
-			(at 143.51 83.82 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(pin "1"
-			(uuid "22e4b99a-387c-5bf8-b8da-5511a0f0f22f")
-		)
-		(pin "2"
-			(uuid "f617160d-ff09-525b-b8f0-d76b17a05adb")
-		)
-		(instances
-			(project "poly_corne_split42_right"
-				(path "/e63e39d7-6ac0-4ffd-8aa3-1841a4541b55/00004a00-0000-4000-8000-0000a1755900"
-					(reference "R27")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_id "Device:R_Small")
 		(at 148.59 86.36 0)
 		(unit 1)
 		(exclude_from_sim no)
@@ -1395,7 +1127,7 @@
 		(on_board yes)
 		(dnp no)
 		(uuid "97748f72-07d6-598e-a25c-2adf053acac9")
-		(property "Reference" "R28"
+		(property "Reference" "R26"
 			(at 150.622 85.09 0)
 			(effects
 				(font
@@ -1485,7 +1217,7 @@
 		(instances
 			(project "poly_corne_split42_right"
 				(path "/e63e39d7-6ac0-4ffd-8aa3-1841a4541b55/00004a00-0000-4000-8000-0000a1755900"
-					(reference "R28")
+					(reference "R26")
 					(unit 1)
 				)
 			)
