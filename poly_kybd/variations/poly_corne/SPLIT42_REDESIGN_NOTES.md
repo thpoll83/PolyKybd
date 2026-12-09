@@ -16,8 +16,8 @@ defects of v1.0-left; 2 and 4 are feature additions.
 > | item | state on the generated right board |
 > |---|---|
 > | 0 | placement and the per-key copper generated; routing between clusters and blocks open |
-> | 1 | done: `U26` pads 1–10 and 5–6 are tied in copper. The left board is unchanged, and KiCad's DRC on it reports both pads as unconnected |
-> | 2 | done on the right: `OLED1`, a 1×4 pin header (`poly_kybd/status_oled.kicad_sch`: GND, VDD, SCL, SDA), placed so that the 38 × 12 mm module sits centred in the plate's display hole, pins at the top end. The pin row's distance from the module's end (1.27 mm) is measured from photos: measure a module before ordering |
+> | 1 | done on both boards (left: 2026-12-09, three B.Cu tracks added to the layout file): `U26` pads 1–10 and 5–6 are tied in copper, and so are its two GND pads 3–8, of which pad 3 had no copper at all. KiCad's DRC reports no open connection at U26 on either board. Boards already made still need the bodge below |
+> | 2 | done on the right: `OLED1`, a 1×4 pin header (`poly_kybd/status_oled.kicad_sch`: GND, VDD, SCL, SDA), placed so that the 38 × 12 mm module sits centred in the plate's display hole, pins at the BOTTOM end (rule: the display's pins are always at the bottom). The pin row's distance from the module's end (1.27 mm) is measured from photos: measure a module before ordering |
 > | 3 | done on the right: `J18` is placed with its cluster copper. The left board is unchanged |
 > | 4 | schematic block (`poly_kybd/ltr559.kicad_sch`) and footprint (`poly_kb:LTR-559ALS-01`) exist; the four parts (sensor, two capacitors, INT pull-up) are a group beside the outline until the housing window is fixed. The sensor does not replace the expansion port. The bus pull-ups stay `R3`/`R4` |
 >

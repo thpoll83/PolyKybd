@@ -134,14 +134,17 @@ What the run produces today (the log prints these numbers):
   step that clears the parts already there. The regulator block fits only
   with a quarter turn. A block keeps only complete connections of its copper
   (pad to pad, or pad to a GND via).
-- **U26** has pads 1–10 and 5–6 tied in copper (redesign note 1).
+- **U26** has pads 1–10, 5–6 and the two GND pads 3–8 tied in copper
+  (redesign note 1). Since 2026-12-09 the left board has these three tracks
+  itself, and the right board takes them over with the USB2 group.
 - **The status OLED header `OLED1`** (redesign note 2) is a 1×4 2.54 mm pin
   header for a 0.91 inch 128×32 SSD1306 I2C module (38 × 12 mm, pins
   `GND VCC SCL SDA`). Its place is computed, not chosen: the generator reads
   the display hole from `poly_corne_split42_plate_left.kicad_pcb` (the only
   rectangle on `Edge.Cuts`, 14.5 × 40 mm), mirrors it, centres the module in
-  it and puts the pin row 1.27 mm from the module's top end. Result: pins at
-  y = 62.27 mm, x = 69.81 to 77.43 mm, `GND VDD SCL SDA` from the left. The
+  it and puts the pin row 1.27 mm from the module's BOTTOM end (the board
+  author's rule: the display's pins are always at the bottom). Result: pins
+  at y = 97.73 mm, x = 69.81 to 77.43 mm, `SDA SCL VDD GND` from the left. The
   module outline is on `F.Fab`, the plate hole on `User.Drawings`.
   ⚠️ The 1.27 mm is measured from the vendor's photos (1.0 to 1.3 mm); the
   vendor's sheet has no drawing. Measure a module before ordering boards

@@ -95,13 +95,11 @@ KICAD_FOOTPRINTS = Path(os.environ.get('KICAD9_FOOTPRINT_DIR', '/usr/share/kicad
 # the plate's display hole. Seen from the display side with the pin end
 # down, the module's pins are SDA SCL VCC GND from left to right (with the
 # pin end up: GND VCC SCL SDA).
-# The pin row is at the hole's TOP end: next to the MCU's I2C pins and away
-# from the switching regulator at the bottom end. Pin 4 is then 1.32 mm from
-# Exp0's nearest pad. No display was ever wired on the left board, so there
-# is no existing orientation to keep; the firmware has one switch for it
-# (POLY42_STATUS_ROT_CW in split42/status_oled.c).
+# The pin row is at the hole's BOTTOM end, on every board (the board
+# author's rule, 2026-12-09). The firmware has one switch for the picture's
+# orientation (POLY42_STATUS_ROT_CW in split42/status_oled.c).
 OLED_REF = 'OLED1'
-OLED_PINS_AT = 'top'             # 'top' or 'bottom' end of the hole
+OLED_PINS_AT = 'bottom'          # 'top' or 'bottom' end of the hole
 OLED_MODULE_MM = (12.0, 38.0)    # module width and length (vendor: 38 x 12 mm)
 # Pin row centre to the module's short edge. The vendor's sheet has no
 # drawing; 1.27 mm is measured from its photos (1.0 to 1.3 mm). Measure a
@@ -1041,6 +1039,13 @@ def build():
     for a, b in (('1', '10'), ('5', '6')):
         if pads[a].GetNetCode() != pads[b].GetNetCode():
             sys.exit(f'U26 pads {a} and {b} are not on one net')
+        # the left board has these ties since 2026-12-09; they come over with the USB2 group
+        if any(isinstance(x, pcbnew.PCB_TRACK) and not isinstance(x, pcbnew.PCB_VIA)
+               and x.GetLayer() == u26.GetLayer()
+               and ((pads[a].HitTest(x.GetStart()) and pads[b].HitTest(x.GetEnd()))
+                    or (pads[b].HitTest(x.GetStart()) and pads[a].HitTest(x.GetEnd())))
+               for x in board.GetTracks()):
+            continue
         t = pcbnew.PCB_TRACK(board)
         t.SetStart(pads[a].GetPosition())
         t.SetEnd(pads[b].GetPosition())
@@ -1049,7 +1054,8 @@ def build():
         t.SetNet(pads[a].GetNet())
         board.Add(t)
         added['U26 pad ties'] += 1
-    log.append('U26: pads 1-10 and 5-6 tied in copper (redesign note 1)')
+    log.append('U26: pads 1-10 and 5-6 tied in copper (redesign note 1): '
+               + (f"{added['U26 pad ties']} ties added" if added['U26 pad ties'] else 'the ties come from the left board'))
 
     # ---- texts
     for d, attach, logo in texts:
