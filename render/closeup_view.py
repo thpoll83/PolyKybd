@@ -276,7 +276,18 @@ else:
         so.visible_glossy = False                  # no sun disc mirrored in the cap tops
         frame = bpy.data.objects.new("window frame", None)
         frame.location = tgt.location + d_ * dist
-        frame.rotation_euler = d_.to_track_quat("Z", "Y").to_euler()
+        if os.environ.get("PK_WINDOW_WALL", "1") == "1":
+            # upright in a wall facing the sun's azimuth: a low sun throws the panes as long,
+            # skewed parallelograms, not a square grid laid over the board
+            n_ = mathutils.Vector((d_.x, d_.y, 0)).normalized()
+            x_ = mathutils.Vector((0, 0, 1)).cross(n_).normalized()
+            frame.matrix_world = mathutils.Matrix((
+                (x_.x, 0, n_.x, frame.location.x),
+                (x_.y, 0, n_.y, frame.location.y),
+                (x_.z, 1, n_.z, frame.location.z),
+                (0, 0, 0, 1)))
+        else:
+            frame.rotation_euler = d_.to_track_quat("Z", "Y").to_euler()
         sc.collection.objects.link(frame)
         # a window of nx x ny panes (PK_WINDOW_PANES="nx,ny,pane_m,bar_m"), outer frame and mullions
         _p = [float(v) for v in os.environ.get("PK_WINDOW_PANES", "3,2,0.14,0.018").split(",")]
