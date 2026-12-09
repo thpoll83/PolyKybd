@@ -256,6 +256,125 @@ else:
         for _l in sc.objects:                      # refracted, they light the caps nearest the camera grey
             if _l.type == "LIGHT" and _l.name != "cove light":
                 _l.visible_transmission = False
+    wl = os.environ.get("PK_DAY_WORLD")            # "v": a light grey room around the set, so the metal plate
+    if wl:                                         # (a mirror) shows white even with PK_NO_GLOSS_LIGHTS
+        _w = sc.world.node_tree.nodes["Background"]
+        _w.inputs[0].default_value = (float(wl), float(wl), float(wl), 1)
+    # PK_WINDOW="azimuth,elevation,energy[,softness_deg,distance]": a sun through a window frame
+    # nobody sees; its bars cast soft shadows. Several windows: separate them with ";", and give
+    # PK_WINDOW_PANES ("nx,ny,pane_m,bar_m") the same number of ";" parts (or one for all).
+    wins = [w for w in os.environ.get("PK_WINDOW", "").split(";") if w.strip()]
+    panes_ = os.environ.get("PK_WINDOW_PANES", "3,2,0.14,0.018").split(";")
+    fsuns = []                                     # (direction to sun, its floor-only blocker collection)
+    for k_, win in enumerate(wins):
+        _v = [float(v) for v in win.split(",")]
+        az, el, en = math.radians(_v[0]), math.radians(_v[1]), _v[2]
+        soft = _v[3] if len(_v) > 3 else 3.0
+        dist = _v[4] if len(_v) > 4 else 0.45
+        d_ = mathutils.Vector((math.cos(el) * math.sin(az), -math.cos(el) * math.cos(az), math.sin(el)))
+        sun = bpy.data.lights.new(f"window sun {k_}", "SUN")
+        sun.energy, sun.angle = en, math.radians(soft)
+        sun.color = (1.0, 0.97, 0.92)
+        so = bpy.data.objects.new(f"window sun {k_}", sun)
+        so.rotation_euler = (-d_).to_track_quat("-Z", "Y").to_euler()
+        sc.collection.objects.link(so)
+        so.visible_glossy = False                  # no sun disc mirrored in the cap tops
+        frame = bpy.data.objects.new(f"window frame {k_}", None)
+        frame.location = tgt.location + d_ * dist
+        if os.environ.get("PK_WINDOW_WALL", "1") == "1":
+            # upright in a wall facing the sun's azimuth: a low sun throws the panes as long,
+            # skewed parallelograms, not a square grid laid over the board
+            n_ = mathutils.Vector((d_.x, d_.y, 0)).normalized()
+            x_ = mathutils.Vector((0, 0, 1)).cross(n_).normalized()
+            frame.matrix_world = mathutils.Matrix((
+                (x_.x, 0, n_.x, frame.location.x),
+                (x_.y, 0, n_.y, frame.location.y),
+                (x_.z, 1, n_.z, frame.location.z),
+                (0, 0, 0, 1)))
+        else:
+            frame.rotation_euler = d_.to_track_quat("Z", "Y").to_euler()
+        sc.collection.objects.link(frame)
+        _p = [float(v) for v in panes_[min(k_, len(panes_) - 1)].split(",")]
+        nx, ny, pane, bar = int(_p[0]), int(_p[1]), _p[2], _p[3]
+        W_, H_ = nx * pane, ny * pane
+        bars = [(-W_ / 2 + i * pane, 0, bar, H_ + bar) for i in range(nx + 1)]
+        bars += [(0, -H_ / 2 + j * pane, W_ + bar, bar) for j in range(ny + 1)]
+        blk = None
+        if os.environ.get("PK_WINDOW_BOARD_SHADOW", "1") == "0":
+            # two suns from one window: this one lights everything but the floor, with normal
+            # shadows (the keys still shade the plate); a twin lights only the floor and only
+            # the bars block it, so the board throws no hard sun silhouette on the floor
+            floor = bpy.data.objects["cove"]
+            rx = bpy.data.collections.new(f"window {k_} not floor")
+            rx.objects.link(floor)
+            rx.collection_objects[0].light_linking.link_state = "EXCLUDE"
+            so.light_linking.receiver_collection = rx
+            sun2 = sun.copy()                      # PK_WINDOW_FLOOR_GAIN: the floor's sun brighter than
+            sun2.energy *= float(os.environ.get("PK_WINDOW_FLOOR_GAIN", 1.0))   # the board's, for darker floor shadows
+            so2 = bpy.data.objects.new(f"window sun {k_} floor", sun2)
+            so2.rotation_euler = so.rotation_euler
+            sc.collection.objects.link(so2)
+            so2.visible_glossy = False
+            rf = bpy.data.collections.new(f"window {k_} floor")
+            rf.objects.link(floor)
+            so2.light_linking.receiver_collection = rf
+            blk = bpy.data.collections.new(f"window {k_} blockers")
+            so2.light_linking.blocker_collection = blk
+            fsuns.append((d_, blk))
+        for i, (bx, by, bw, bh) in enumerate(bars):
+            me = bpy.data.meshes.new(f"window {k_} bar {i}")
+            hw, hh = bw / 2, bh / 2
+            me.from_pydata([(bx - hw, by - hh, 0), (bx + hw, by - hh, 0), (bx + hw, by + hh, 0), (bx - hw, by + hh, 0)],
+                           [], [(0, 1, 2, 3)])
+            ob = bpy.data.objects.new(f"window {k_} bar {i}", me)
+            ob.parent = frame
+            sc.collection.objects.link(ob)
+            if blk:
+                blk.objects.link(ob)
+            if not os.environ.get("PK_WINDOW_SHOW"):   # PK_WINDOW_SHOW=1: see the frame, to place it
+                ob.visible_camera = ob.visible_glossy = ob.visible_transmission = False
+                ob.visible_diffuse = False         # it only blocks the sun: no bounce, no shape in a mirror
+    # PK_PROPS="window,u,v,height,size,turn_deg,shape;...": an open shape ("ring", "tri" or
+    # "square" frame, `size` m across) held `height` m above the floor on the line to that
+    # window's sun, so its shadow lands at image point (u,v) (0..1, from the bottom left).
+    # Close to the floor the shadow is small and sharper than the window bars'. Needs
+    # PK_WINDOW_BOARD_SHADOW=0: props block only the floor sun, so they never shade the board.
+    for j_, pr in enumerate(p for p in os.environ.get("PK_PROPS", "").split(";") if p.strip()):
+        _f = pr.split(",")
+        _q = [float(v) for v in _f[:6]]
+        shape = _f[6].strip() if len(_f) > 6 else "ring"
+        kw, size, turn = int(_q[0]), _q[4], math.radians(_q[5] if len(_q) > 5 else 0)
+        d_, blk = fsuns[kw]
+        fl = bpy.data.objects["cove"]
+        fz = min((fl.matrix_world @ mathutils.Vector(c)).z for c in fl.bound_box)   # the cove curves up behind: its floor is its lowest point
+        cam = sc.camera
+        bpy.context.view_layer.update()
+        fr = [cam.matrix_world @ c for c in cam.data.view_frame(scene=sc)]   # tr, br, bl, tl
+        u_, v_ = _q[1], _q[2]
+        pt = fr[2].lerp(fr[1], u_).lerp(fr[3].lerp(fr[0], u_), v_)
+        eye = cam.matrix_world.translation
+        ray = pt - eye
+        base = eye + ray * ((fz - eye.z) / ray.z)
+        pos = base + d_ / d_.z * _q[3]
+        # a flat frame in a plane facing the sun: outer and inner outline joined by quads
+        n_side = {"ring": 48, "tri": 3, "square": 4}[shape]
+        r_out = size / 2
+        r_in = r_out * (0.72 if shape == "ring" else 0.6)
+        verts = []
+        for i in range(n_side):
+            a = turn + 2 * math.pi * i / n_side
+            verts.append((r_out * math.cos(a), r_out * math.sin(a), 0))
+            verts.append((r_in * math.cos(a), r_in * math.sin(a), 0))
+        faces = [(2 * i, 2 * ((i + 1) % n_side), 2 * ((i + 1) % n_side) + 1, 2 * i + 1) for i in range(n_side)]
+        me = bpy.data.meshes.new(f"prop {j_}")
+        me.from_pydata(verts, [], faces)
+        ob = bpy.data.objects.new(f"prop {j_}", me)
+        ob.location = pos
+        ob.rotation_euler = d_.to_track_quat("Z", "Y").to_euler()
+        sc.collection.objects.link(ob)
+        blk.objects.link(ob)
+        if not os.environ.get("PK_WINDOW_SHOW"):
+            ob.visible_camera = ob.visible_glossy = ob.visible_transmission = ob.visible_diffuse = False
     cl = os.environ.get("PK_COVE_LIGHT")           # "dx,dy,dz,size[,energy]": the floor's own light moved to
     if cl:                                         # the target + (dx,dy,dz) m and aimed at it, smaller, so the
         _c = [float(v) for v in cl.split(",")]     # board casts a light shadow on the floor behind it
@@ -489,6 +608,27 @@ if MAP:
             rf.inputs["IOR"].default_value = 1.49
             rf.inputs["Color"].default_value = (1, 1, 1, 1)
             nt_.links.new(rf.outputs[0], o_.inputs["Surface"])
+        elif m.name.startswith("lit status "):
+            # the 128x64 status panel, as eden_view.py maps it: uv = the quad's own uv with
+            # the top row at G = 0; id = cell 126 (left) or 127 (right), past every key cell
+            em = nt_.nodes.new("ShaderNodeEmission")
+            em.inputs["Strength"].default_value = 1.0
+            if MAP == "uv":
+                sep = nt_.nodes.new("ShaderNodeSeparateXYZ")
+                nt_.links.new(nt_.nodes.new("ShaderNodeTexCoord").outputs["UV"], sep.inputs[0])
+                inv = nt_.nodes.new("ShaderNodeMath")
+                inv.operation = "SUBTRACT"
+                inv.inputs[0].default_value = 1.0
+                nt_.links.new(sep.outputs["Y"], inv.inputs[1])
+                col = nt_.nodes.new("ShaderNodeCombineColor")
+                nt_.links.new(sep.outputs["X"], col.inputs[0])
+                nt_.links.new(inv.outputs[0], col.inputs[1])
+                col.inputs[2].default_value = 1.0
+                nt_.links.new(col.outputs[0], em.inputs["Color"])
+            else:
+                n_ = 126 + m.name.endswith("right")
+                em.inputs["Color"].default_value = ((n_ + 0.5) / 128, 0, 1, 1)
+            nt_.links.new(em.outputs[0], o_.inputs["Surface"])
         elif m.name == f"lit legends {atlas}":
             tx = next(n for n in nt_.nodes if n.type == "TEX_IMAGE")
             tx.image = bpy.data.images[atlas]
