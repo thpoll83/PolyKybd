@@ -36,6 +36,7 @@ FONTB = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 SCREEN, BLOOM = 7.0, 0.25
 LIT_TINT = np.array([0.70, 0.84, 1.0], np.float32)
 AMBIENT = float(os.environ.get("PK_AMBIENT", 0.07))
+HUD = os.environ.get("PK_HUD", "1") == "1"   # the section headline and a seconds counter on every frame
 
 plan = json.load(open(os.path.join(PREP, "plan.json")))
 FPS, LABELS, FRAMES, KLE = plan["fps"], plan["labels"], plan["frames"], plan["kle"]
@@ -298,6 +299,16 @@ for n, fr in enumerate(FRAMES):
     elif kind == "idle":
         img = fit(Image.open(IDLE[min(int(fr["t"] * FPS), len(IDLE) - 1)]).convert("RGB")) if IDLE \
             else card("Idle", ["PK_IDLE: the idle loop is missing."])
+    if kind == "idle" and fr.get("caption"):
+        img = caption(img.copy(), fr["caption"])
+    if HUD:                                       # working aid: the section and the time
+        img = img.copy()
+        d = ImageDraw.Draw(img)
+        f = ImageFont.truetype(FONTB, 30)
+        d.rectangle((0, 0, W, 52), fill=(0, 0, 0))
+        d.text((24, 9), fr.get("head", ""), font=f, fill=(255, 210, 90))
+        t = f"{n / FPS:5.2f} s"
+        d.text((W - 24 - d.textlength(t, font=f), 9), t, font=f, fill=(255, 210, 90))
     img.save(os.path.join(tmp, f"{n:05d}.png"))
     if n % 150 == 0:
         print(f"frame {n}/{len(FRAMES)}", flush=True)

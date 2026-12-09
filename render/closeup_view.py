@@ -256,6 +256,45 @@ else:
         for _l in sc.objects:                      # refracted, they light the caps nearest the camera grey
             if _l.type == "LIGHT" and _l.name != "cove light":
                 _l.visible_transmission = False
+    wl = os.environ.get("PK_DAY_WORLD")            # "v": a light grey room around the set, so the metal plate
+    if wl:                                         # (a mirror) shows white even with PK_NO_GLOSS_LIGHTS
+        _w = sc.world.node_tree.nodes["Background"]
+        _w.inputs[0].default_value = (float(wl), float(wl), float(wl), 1)
+    win = os.environ.get("PK_WINDOW")              # "azimuth,elevation,energy[,softness_deg,distance]": sun through
+    if win:                                        # a window frame nobody sees; its bars cast soft shadows
+        _v = [float(v) for v in win.split(",")]
+        az, el, en = math.radians(_v[0]), math.radians(_v[1]), _v[2]
+        soft = _v[3] if len(_v) > 3 else 3.0
+        dist = _v[4] if len(_v) > 4 else 0.45
+        d_ = mathutils.Vector((math.cos(el) * math.sin(az), -math.cos(el) * math.cos(az), math.sin(el)))
+        sun = bpy.data.lights.new("window sun", "SUN")
+        sun.energy, sun.angle = en, math.radians(soft)
+        sun.color = (1.0, 0.97, 0.92)
+        so = bpy.data.objects.new("window sun", sun)
+        so.rotation_euler = (-d_).to_track_quat("-Z", "Y").to_euler()
+        sc.collection.objects.link(so)
+        so.visible_glossy = False                  # no sun disc mirrored in the cap tops
+        frame = bpy.data.objects.new("window frame", None)
+        frame.location = tgt.location + d_ * dist
+        frame.rotation_euler = d_.to_track_quat("Z", "Y").to_euler()
+        sc.collection.objects.link(frame)
+        # a window of nx x ny panes (PK_WINDOW_PANES="nx,ny,pane_m,bar_m"), outer frame and mullions
+        _p = [float(v) for v in os.environ.get("PK_WINDOW_PANES", "3,2,0.14,0.018").split(",")]
+        nx, ny, pane, bar = int(_p[0]), int(_p[1]), _p[2], _p[3]
+        W_, H_ = nx * pane, ny * pane
+        bars = [(-W_ / 2 + i * pane, 0, bar, H_ + bar) for i in range(nx + 1)]
+        bars += [(0, -H_ / 2 + j * pane, W_ + bar, bar) for j in range(ny + 1)]
+        for i, (bx, by, bw, bh) in enumerate(bars):
+            me = bpy.data.meshes.new(f"window bar {i}")
+            hw, hh = bw / 2, bh / 2
+            me.from_pydata([(bx - hw, by - hh, 0), (bx + hw, by - hh, 0), (bx + hw, by + hh, 0), (bx - hw, by + hh, 0)],
+                           [], [(0, 1, 2, 3)])
+            ob = bpy.data.objects.new(f"window bar {i}", me)
+            ob.parent = frame
+            sc.collection.objects.link(ob)
+            if not os.environ.get("PK_WINDOW_SHOW"):   # PK_WINDOW_SHOW=1: see the frame, to place it
+                ob.visible_camera = ob.visible_glossy = ob.visible_transmission = False
+                ob.visible_diffuse = False         # it only blocks the sun: no bounce, no shape in a mirror
     cl = os.environ.get("PK_COVE_LIGHT")           # "dx,dy,dz,size[,energy]": the floor's own light moved to
     if cl:                                         # the target + (dx,dy,dz) m and aimed at it, smaller, so the
         _c = [float(v) for v in cl.split(",")]     # board casts a light shadow on the floor behind it
@@ -489,6 +528,27 @@ if MAP:
             rf.inputs["IOR"].default_value = 1.49
             rf.inputs["Color"].default_value = (1, 1, 1, 1)
             nt_.links.new(rf.outputs[0], o_.inputs["Surface"])
+        elif m.name.startswith("lit status "):
+            # the 128x64 status panel, as eden_view.py maps it: uv = the quad's own uv with
+            # the top row at G = 0; id = cell 126 (left) or 127 (right), past every key cell
+            em = nt_.nodes.new("ShaderNodeEmission")
+            em.inputs["Strength"].default_value = 1.0
+            if MAP == "uv":
+                sep = nt_.nodes.new("ShaderNodeSeparateXYZ")
+                nt_.links.new(nt_.nodes.new("ShaderNodeTexCoord").outputs["UV"], sep.inputs[0])
+                inv = nt_.nodes.new("ShaderNodeMath")
+                inv.operation = "SUBTRACT"
+                inv.inputs[0].default_value = 1.0
+                nt_.links.new(sep.outputs["Y"], inv.inputs[1])
+                col = nt_.nodes.new("ShaderNodeCombineColor")
+                nt_.links.new(sep.outputs["X"], col.inputs[0])
+                nt_.links.new(inv.outputs[0], col.inputs[1])
+                col.inputs[2].default_value = 1.0
+                nt_.links.new(col.outputs[0], em.inputs["Color"])
+            else:
+                n_ = 126 + m.name.endswith("right")
+                em.inputs["Color"].default_value = ((n_ + 0.5) / 128, 0, 1, 1)
+            nt_.links.new(em.outputs[0], o_.inputs["Surface"])
         elif m.name == f"lit legends {atlas}":
             tx = next(n for n in nt_.nodes if n.type == "TEX_IMAGE")
             tx.image = bpy.data.images[atlas]
