@@ -260,21 +260,25 @@ else:
     if wl:                                         # (a mirror) shows white even with PK_NO_GLOSS_LIGHTS
         _w = sc.world.node_tree.nodes["Background"]
         _w.inputs[0].default_value = (float(wl), float(wl), float(wl), 1)
-    win = os.environ.get("PK_WINDOW")              # "azimuth,elevation,energy[,softness_deg,distance]": sun through
-    if win:                                        # a window frame nobody sees; its bars cast soft shadows
+    # PK_WINDOW="azimuth,elevation,energy[,softness_deg,distance]": a sun through a window frame
+    # nobody sees; its bars cast soft shadows. Several windows: separate them with ";", and give
+    # PK_WINDOW_PANES ("nx,ny,pane_m,bar_m") the same number of ";" parts (or one for all).
+    wins = [w for w in os.environ.get("PK_WINDOW", "").split(";") if w.strip()]
+    panes_ = os.environ.get("PK_WINDOW_PANES", "3,2,0.14,0.018").split(";")
+    for k_, win in enumerate(wins):
         _v = [float(v) for v in win.split(",")]
         az, el, en = math.radians(_v[0]), math.radians(_v[1]), _v[2]
         soft = _v[3] if len(_v) > 3 else 3.0
         dist = _v[4] if len(_v) > 4 else 0.45
         d_ = mathutils.Vector((math.cos(el) * math.sin(az), -math.cos(el) * math.cos(az), math.sin(el)))
-        sun = bpy.data.lights.new("window sun", "SUN")
+        sun = bpy.data.lights.new(f"window sun {k_}", "SUN")
         sun.energy, sun.angle = en, math.radians(soft)
         sun.color = (1.0, 0.97, 0.92)
-        so = bpy.data.objects.new("window sun", sun)
+        so = bpy.data.objects.new(f"window sun {k_}", sun)
         so.rotation_euler = (-d_).to_track_quat("-Z", "Y").to_euler()
         sc.collection.objects.link(so)
         so.visible_glossy = False                  # no sun disc mirrored in the cap tops
-        frame = bpy.data.objects.new("window frame", None)
+        frame = bpy.data.objects.new(f"window frame {k_}", None)
         frame.location = tgt.location + d_ * dist
         if os.environ.get("PK_WINDOW_WALL", "1") == "1":
             # upright in a wall facing the sun's azimuth: a low sun throws the panes as long,
@@ -289,18 +293,17 @@ else:
         else:
             frame.rotation_euler = d_.to_track_quat("Z", "Y").to_euler()
         sc.collection.objects.link(frame)
-        # a window of nx x ny panes (PK_WINDOW_PANES="nx,ny,pane_m,bar_m"), outer frame and mullions
-        _p = [float(v) for v in os.environ.get("PK_WINDOW_PANES", "3,2,0.14,0.018").split(",")]
+        _p = [float(v) for v in panes_[min(k_, len(panes_) - 1)].split(",")]
         nx, ny, pane, bar = int(_p[0]), int(_p[1]), _p[2], _p[3]
         W_, H_ = nx * pane, ny * pane
         bars = [(-W_ / 2 + i * pane, 0, bar, H_ + bar) for i in range(nx + 1)]
         bars += [(0, -H_ / 2 + j * pane, W_ + bar, bar) for j in range(ny + 1)]
         for i, (bx, by, bw, bh) in enumerate(bars):
-            me = bpy.data.meshes.new(f"window bar {i}")
+            me = bpy.data.meshes.new(f"window {k_} bar {i}")
             hw, hh = bw / 2, bh / 2
             me.from_pydata([(bx - hw, by - hh, 0), (bx + hw, by - hh, 0), (bx + hw, by + hh, 0), (bx - hw, by + hh, 0)],
                            [], [(0, 1, 2, 3)])
-            ob = bpy.data.objects.new(f"window bar {i}", me)
+            ob = bpy.data.objects.new(f"window {k_} bar {i}", me)
             ob.parent = frame
             sc.collection.objects.link(ob)
             if not os.environ.get("PK_WINDOW_SHOW"):   # PK_WINDOW_SHOW=1: see the frame, to place it
