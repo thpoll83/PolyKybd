@@ -265,6 +265,7 @@ else:
     # PK_WINDOW_PANES ("nx,ny,pane_m,bar_m") the same number of ";" parts (or one for all).
     wins = [w for w in os.environ.get("PK_WINDOW", "").split(";") if w.strip()]
     panes_ = os.environ.get("PK_WINDOW_PANES", "3,2,0.14,0.018").split(";")
+    fsuns = []                                     # (direction to sun, its floor-only blocker collection)
     for k_, win in enumerate(wins):
         _v = [float(v) for v in win.split(",")]
         az, el, en = math.radians(_v[0]), math.radians(_v[1]), _v[2]
@@ -308,7 +309,9 @@ else:
             rx.objects.link(floor)
             rx.collection_objects[0].light_linking.link_state = "EXCLUDE"
             so.light_linking.receiver_collection = rx
-            so2 = bpy.data.objects.new(f"window sun {k_} floor", sun)
+            sun2 = sun.copy()                      # PK_WINDOW_FLOOR_GAIN: the floor's sun brighter than
+            sun2.energy *= float(os.environ.get("PK_WINDOW_FLOOR_GAIN", 1.0))   # the board's, for darker floor shadows
+            so2 = bpy.data.objects.new(f"window sun {k_} floor", sun2)
             so2.rotation_euler = so.rotation_euler
             sc.collection.objects.link(so2)
             so2.visible_glossy = False
@@ -317,6 +320,7 @@ else:
             so2.light_linking.receiver_collection = rf
             blk = bpy.data.collections.new(f"window {k_} blockers")
             so2.light_linking.blocker_collection = blk
+            fsuns.append((d_, blk))
         for i, (bx, by, bw, bh) in enumerate(bars):
             me = bpy.data.meshes.new(f"window {k_} bar {i}")
             hw, hh = bw / 2, bh / 2
@@ -330,6 +334,55 @@ else:
             if not os.environ.get("PK_WINDOW_SHOW"):   # PK_WINDOW_SHOW=1: see the frame, to place it
                 ob.visible_camera = ob.visible_glossy = ob.visible_transmission = False
                 ob.visible_diffuse = False         # it only blocks the sun: no bounce, no shape in a mirror
+    # PK_PROPS="window,u,v,height,size,turn_deg;...": leaves held `height` m above the floor
+    # on the line to that window's sun, so their shadow lands at image point (u,v) (0..1, from
+    # the bottom left). Close to the floor their shadow is
+    # small and sharper than the window bars'. Needs PK_WINDOW_BOARD_SHADOW=0: they block only
+    # the floor sun, so they never shade the board.
+    for j_, pr in enumerate(p for p in os.environ.get("PK_PROPS", "").split(";") if p.strip()):
+        _q = [float(v) for v in pr.split(",")]
+        kw, size, turn = int(_q[0]), _q[4], math.radians(_q[5] if len(_q) > 5 else 0)
+        d_, blk = fsuns[kw]
+        fl = bpy.data.objects["cove"]
+        fz = min((fl.matrix_world @ mathutils.Vector(c)).z for c in fl.bound_box)   # the cove curves up behind: its floor is its lowest point
+        cam = sc.camera
+        bpy.context.view_layer.update()
+        fr = [cam.matrix_world @ c for c in cam.data.view_frame(scene=sc)]   # tr, br, bl, tl
+        u_, v_ = _q[1], _q[2]
+        pt = fr[2].lerp(fr[1], u_).lerp(fr[3].lerp(fr[0], u_), v_)
+        eye = cam.matrix_world.translation
+        ray = pt - eye
+        base = eye + ray * ((fz - eye.z) / ray.z)
+        pos = base + d_ / d_.z * _q[3]
+        # a twig of three pointed leaves, in a plane facing the sun
+        verts, faces = [], []
+        for a_, l_, w_ in ((0.0, 1.0, 0.36), (0.75, 0.7, 0.3), (-0.8, 0.75, 0.3)):
+            ca, sa = math.cos(a_ + turn), math.sin(a_ + turn)
+            n0 = len(verts)
+            pts = [(0.0, 0.0)]
+            for t in range(1, 12):
+                u = t / 12
+                pts.append((u * l_, math.sin(math.pi * u) ** 0.8 * w_ * l_ / 2))
+            pts.append((l_, 0.0))
+            pts += [(x, -y) for x, y in reversed(pts[1:-1])]
+            verts += [((x * ca - y * sa) * size, (x * sa + y * ca) * size, 0) for x, y in pts]
+            faces.append(tuple(range(n0, len(verts))))
+        stem = len(verts)                          # the stem the twig hangs from
+        ca, sa = math.cos(math.pi + turn), math.sin(math.pi + turn)
+        sw = 0.025 * size
+        verts += [((-sa * sw), (ca * sw), 0), ((sa * sw), (-ca * sw), 0),
+                  ((ca * 1.4 * size + sa * sw), (sa * 1.4 * size - ca * sw), 0),
+                  ((ca * 1.4 * size - sa * sw), (sa * 1.4 * size + ca * sw), 0)]
+        faces.append((stem, stem + 1, stem + 2, stem + 3))
+        me = bpy.data.meshes.new(f"prop {j_}")
+        me.from_pydata(verts, [], faces)
+        ob = bpy.data.objects.new(f"prop {j_}", me)
+        ob.location = pos
+        ob.rotation_euler = d_.to_track_quat("Z", "Y").to_euler()
+        sc.collection.objects.link(ob)
+        blk.objects.link(ob)
+        if not os.environ.get("PK_WINDOW_SHOW"):
+            ob.visible_camera = ob.visible_glossy = ob.visible_transmission = ob.visible_diffuse = False
     cl = os.environ.get("PK_COVE_LIGHT")           # "dx,dy,dz,size[,energy]": the floor's own light moved to
     if cl:                                         # the target + (dx,dy,dz) m and aimed at it, smaller, so the
         _c = [float(v) for v in cl.split(",")]     # board casts a light shadow on the floor behind it
