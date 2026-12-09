@@ -334,13 +334,15 @@ else:
             if not os.environ.get("PK_WINDOW_SHOW"):   # PK_WINDOW_SHOW=1: see the frame, to place it
                 ob.visible_camera = ob.visible_glossy = ob.visible_transmission = False
                 ob.visible_diffuse = False         # it only blocks the sun: no bounce, no shape in a mirror
-    # PK_PROPS="window,u,v,height,size,turn_deg;...": leaves held `height` m above the floor
-    # on the line to that window's sun, so their shadow lands at image point (u,v) (0..1, from
-    # the bottom left). Close to the floor their shadow is
-    # small and sharper than the window bars'. Needs PK_WINDOW_BOARD_SHADOW=0: they block only
-    # the floor sun, so they never shade the board.
+    # PK_PROPS="window,u,v,height,size,turn_deg,shape;...": an open shape ("ring", "tri" or
+    # "square" frame, `size` m across) held `height` m above the floor on the line to that
+    # window's sun, so its shadow lands at image point (u,v) (0..1, from the bottom left).
+    # Close to the floor the shadow is small and sharper than the window bars'. Needs
+    # PK_WINDOW_BOARD_SHADOW=0: props block only the floor sun, so they never shade the board.
     for j_, pr in enumerate(p for p in os.environ.get("PK_PROPS", "").split(";") if p.strip()):
-        _q = [float(v) for v in pr.split(",")]
+        _f = pr.split(",")
+        _q = [float(v) for v in _f[:6]]
+        shape = _f[6].strip() if len(_f) > 6 else "ring"
         kw, size, turn = int(_q[0]), _q[4], math.radians(_q[5] if len(_q) > 5 else 0)
         d_, blk = fsuns[kw]
         fl = bpy.data.objects["cove"]
@@ -354,26 +356,16 @@ else:
         ray = pt - eye
         base = eye + ray * ((fz - eye.z) / ray.z)
         pos = base + d_ / d_.z * _q[3]
-        # a twig of three pointed leaves, in a plane facing the sun
-        verts, faces = [], []
-        for a_, l_, w_ in ((0.0, 1.0, 0.36), (0.75, 0.7, 0.3), (-0.8, 0.75, 0.3)):
-            ca, sa = math.cos(a_ + turn), math.sin(a_ + turn)
-            n0 = len(verts)
-            pts = [(0.0, 0.0)]
-            for t in range(1, 12):
-                u = t / 12
-                pts.append((u * l_, math.sin(math.pi * u) ** 0.8 * w_ * l_ / 2))
-            pts.append((l_, 0.0))
-            pts += [(x, -y) for x, y in reversed(pts[1:-1])]
-            verts += [((x * ca - y * sa) * size, (x * sa + y * ca) * size, 0) for x, y in pts]
-            faces.append(tuple(range(n0, len(verts))))
-        stem = len(verts)                          # the stem the twig hangs from
-        ca, sa = math.cos(math.pi + turn), math.sin(math.pi + turn)
-        sw = 0.025 * size
-        verts += [((-sa * sw), (ca * sw), 0), ((sa * sw), (-ca * sw), 0),
-                  ((ca * 1.4 * size + sa * sw), (sa * 1.4 * size - ca * sw), 0),
-                  ((ca * 1.4 * size - sa * sw), (sa * 1.4 * size + ca * sw), 0)]
-        faces.append((stem, stem + 1, stem + 2, stem + 3))
+        # a flat frame in a plane facing the sun: outer and inner outline joined by quads
+        n_side = {"ring": 48, "tri": 3, "square": 4}[shape]
+        r_out = size / 2
+        r_in = r_out * (0.72 if shape == "ring" else 0.6)
+        verts = []
+        for i in range(n_side):
+            a = turn + 2 * math.pi * i / n_side
+            verts.append((r_out * math.cos(a), r_out * math.sin(a), 0))
+            verts.append((r_in * math.cos(a), r_in * math.sin(a), 0))
+        faces = [(2 * i, 2 * ((i + 1) % n_side), 2 * ((i + 1) % n_side) + 1, 2 * i + 1) for i in range(n_side)]
         me = bpy.data.meshes.new(f"prop {j_}")
         me.from_pydata(verts, [], faces)
         ob = bpy.data.objects.new(f"prop {j_}", me)
