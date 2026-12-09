@@ -298,6 +298,25 @@ else:
         W_, H_ = nx * pane, ny * pane
         bars = [(-W_ / 2 + i * pane, 0, bar, H_ + bar) for i in range(nx + 1)]
         bars += [(0, -H_ / 2 + j * pane, W_ + bar, bar) for j in range(ny + 1)]
+        blk = None
+        if os.environ.get("PK_WINDOW_BOARD_SHADOW", "1") == "0":
+            # two suns from one window: this one lights everything but the floor, with normal
+            # shadows (the keys still shade the plate); a twin lights only the floor and only
+            # the bars block it, so the board throws no hard sun silhouette on the floor
+            floor = bpy.data.objects["cove"]
+            rx = bpy.data.collections.new(f"window {k_} not floor")
+            rx.objects.link(floor)
+            rx.collection_objects[0].light_linking.link_state = "EXCLUDE"
+            so.light_linking.receiver_collection = rx
+            so2 = bpy.data.objects.new(f"window sun {k_} floor", sun)
+            so2.rotation_euler = so.rotation_euler
+            sc.collection.objects.link(so2)
+            so2.visible_glossy = False
+            rf = bpy.data.collections.new(f"window {k_} floor")
+            rf.objects.link(floor)
+            so2.light_linking.receiver_collection = rf
+            blk = bpy.data.collections.new(f"window {k_} blockers")
+            so2.light_linking.blocker_collection = blk
         for i, (bx, by, bw, bh) in enumerate(bars):
             me = bpy.data.meshes.new(f"window {k_} bar {i}")
             hw, hh = bw / 2, bh / 2
@@ -306,6 +325,8 @@ else:
             ob = bpy.data.objects.new(f"window {k_} bar {i}", me)
             ob.parent = frame
             sc.collection.objects.link(ob)
+            if blk:
+                blk.objects.link(ob)
             if not os.environ.get("PK_WINDOW_SHOW"):   # PK_WINDOW_SHOW=1: see the frame, to place it
                 ob.visible_camera = ob.visible_glossy = ob.visible_transmission = False
                 ob.visible_diffuse = False         # it only blocks the sun: no bounce, no shape in a mirror
