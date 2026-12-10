@@ -262,7 +262,7 @@ def board(st, rgb=0.5, zoom=None, ring=None, caption=None):
     return {"kind": "board", "state": st, "rgb": rgb, "zoom": zoom, "ring": ring, "caption": caption}
 
 
-CLIP_IDS = {'Alt+Tab to GIMP': 'gimp_switch', 'Blender': 'blender_click', 'Tab in Blender': 'blender_tab', 'Browser tab: Gmail': 'gmail_tab', 'Browser tab: Figma': 'figma_tab', '0 A.D.': 'zeroad_open', '0 A.D.: select units, press 1': 'zeroad_group', '0 A.D.: a battle': 'zeroad_battle', 'Win+V': 'win_v', 'é lands in the text': 'intl_e', 'The rocket lands in a chat': 'chat_rocket', 'A piano roll': 'piano_roll', 'Claude Code in a terminal': 'claude_prompt', '14:00 → 15:00': 'clock_jump', "GIMP's toolbox": 'gimp_tools'}
+CLIP_IDS = {'Alt+Tab to GIMP': 'gimp_switch', 'Alt+Tab to Blender': 'blender_click', 'Tab in Blender': 'blender_tab', 'Alt+Tab to the browser: Gmail': 'gmail_tab', 'Browser tab: Figma': 'figma_tab', 'Alt+Tab to 0 A.D.': 'zeroad_open', '0 A.D.: select units, Ctrl+1': 'zeroad_group', '0 A.D.: a battle': 'zeroad_battle', 'Win+V': 'win_v', 'é lands in the text': 'intl_e', 'The rocket lands in a chat': 'chat_rocket', 'A piano roll': 'piano_roll', 'Claude Code in a terminal': 'claude_prompt', '14:00 → 15:00': 'clock_jump', "GIMP's toolbox": 'gimp_tools'}
 
 
 def card(title, lines):
@@ -274,9 +274,10 @@ HEAD = [""]                     # the section headline shown on every frame (a w
 LZ, RZ = (0.26, 0.47, 2.1), (0.74, 0.47, 2.1)
 
 
-def flip(state, zoom, caption, plain=1, beats=2, sound="hit", before=None):
-    """The plain keys first, then the new state, at the same framing, so the change reads."""
-    shot(plain, board(before or L1, zoom=zoom, caption="Before"))
+def flip(state, zoom, caption, plain=2, beats=3, sound="hit", before=None, before_cap="Before"):
+    """The keys before (plain, or the previous app's overlay), then the new state, at the
+    same framing, so the change reads."""
+    shot(plain, board(before or L1, zoom=zoom, caption=before_cap))
     shot(beats, board(state, zoom=zoom, caption=caption), sound)
 
 
@@ -291,50 +292,60 @@ shot(3, lambda t: {"kind": "eden", "state": eden_state(2500 + int(t * 1000)), "m
 shot(2, {"kind": "text", "lines": ["Every key is a screen."]}, "hit")
 # it follows your app
 section("App overlays: GIMP")
-shot(2, card("Alt+Tab to GIMP", ["The GIMP window comes to the front."]), "key")
+shot(3, card("Alt+Tab to GIMP", ["The switcher, then GIMP comes to the front."]), "key")
 shot(4, card("GIMP's toolbox", ["Paintbrush P, Pencil N, Airbrush A, Ink K, MyPaint Y."]))
 BRUSH = [POSOF[t] for t in ("KC_Y", "KC_P", "KC_N", "KC_K")]
-flip("gimp", {"keys": BRUSH, "pad": 2.2}, "P N K Y: the brushes on their keys", plain=1, beats=3)
+flip("gimp", {"keys": BRUSH, "pad": 2.2}, "GIMP: the tools on their keys")
+# then each brush of the toolbox's tooltip close up, in its order, so the key's icon
+# reads as the one just seen in GIMP
+for tok, name, beats in (("KC_P", "Paintbrush", 4), ("KC_N", "Pencil", 3), ("KC_A", "Airbrush", 3),
+                         ("KC_K", "Ink", 3), ("KC_Y", "MyPaint Brush", 3)):
+    shot(beats, board("gimp", zoom={"keys": [POSOF[tok]], "pad": 4.5},
+                      caption=f"{tok[3:]}: {name}"), "hit")
 section("App overlays: Blender")
-shot(1, card("Blender", ["Click into Blender."]), "key")
-flip("blender_object", RZ, "Blender")
+shot(3, card("Alt+Tab to Blender", ["From GIMP to Blender."]), "key")
+flip("blender_object", RZ, "Blender", before="gimp", before_cap="GIMP")
 shot(1, card("Tab in Blender", ["Object mode to edit mode."]), "key")
-shot(2, board("blender_edit_mesh", zoom=RZ, caption="Blender: edit mode"), "hit")
+shot(3, board("blender_edit_mesh", zoom=RZ, caption="Blender: edit mode"), "hit")
 section("App overlays: websites")
-shot(1, card("Browser tab: Gmail", ["Click the Gmail tab."]), "key")
-flip("gmail", LZ, "Gmail")
+shot(3, card("Alt+Tab to the browser: Gmail", ["From Blender to Gmail."]), "key")
+flip("gmail", LZ, "Gmail", before="blender_edit_mesh", before_cap="Blender")
 shot(1, card("Browser tab: Figma", ["Click the Figma tab."]), "key")
-shot(2, board("figma_web", zoom=RZ, caption="Figma"), "hit")
+flip("figma_web", RZ, "Figma", before="gmail", before_cap="Gmail")
 section("Games: 0 A.D.")
-shot(1, card("0 A.D.", ["The game opens on a battle map."]), "key")
-flip("zeroad", LZ, "0 A.D.")
-shot(1, card("0 A.D.: select units, press 1", ["Group 1 is selected."]), "key")
+shot(3, card("Alt+Tab to 0 A.D.", ["From the browser to the game."]), "key")
+flip("zeroad", LZ, "0 A.D.", before="figma_web", before_cap="Figma")
+shot(3, card("0 A.D.: select units, Ctrl+1", ["The units become group 1."]), "key")
 flip("zeroad_ctrl", (0.24, 0.40, 2.6), "Ctrl held: save groups", before="zeroad")
 shot(4, card("0 A.D.: a battle", ["Camera moves over the fight."]))
 section("Shortcut hints")
 flip("win_hints", LZ, "Win held: shortcut hints", sound="key")
 shot(2, card("Win+V", ["Clipboard history opens."]), "key")
 section("Languages")
-shot(1, board(L1, zoom=LZ, caption="English (US)"))
+shot(2, board(L1, zoom=LZ, caption="English (US)"))
 for code, cap in (("el-GR", "Ελληνικά"), ("fr-FR", "Français"), ("ja-JP", "日本語"), ("de-DE", "Deutsch")):
-    shot(1, board(code, zoom=LZ, caption=cap), "hit")
+    shot(3, board(code, zoom=LZ, caption=cap), "hit")
 flip("intl_e", (0.26, 0.42, 2.4), "Intl held: é è ê ë")
 shot(2, card("é lands in the text", ["A text editor; the accented letter appears."]), "key")
 section("Emoji search")
 q = "rokcet"
-shot(1, board(L1, zoom=(0.26, 0.42, 2.2), caption="Before"))
+shot(2, board(L1, zoom=(0.26, 0.42, 2.2), caption="Before"))
+# the gaps of a real typed word (audio/keys/README.md, stu556's recording at 137.7 s: a
+# quick burst, a hesitation, the rest), 1.5x slower so each letter can be read
+GAPS = [0.095, 0.095, 0.36, 0.3, 0.165, 0.8]
 for i in range(1, len(q) + 1):
     st, _ = search_state(q[:i])
-    shot(0.5, board(st, zoom=(0.26, 0.42, 2.2), caption="Emoji search: " + q[:i]), "type", POSOF["KC_" + q[i - 1].upper()])
+    shot(GAPS[i - 1] * 1.5 / 0.5, board(st, zoom=(0.26, 0.42, 2.2), caption="Emoji search: " + q[:i]),
+         "type", POSOF["KC_" + q[i - 1].upper()])
 st, cps = search_state(q)
 rocket = next(mp for mp, (r, n) in S.emj_roles.items() if r == "tab" and n == 0)
-shot(1, board(st, zoom={"keys": [rocket], "pad": 8.0}, caption="Found the rocket, typo and all"), "type", rocket)
+shot(3, board(st, zoom={"keys": [rocket], "pad": 8.0}, caption="Found the rocket, typo and all"), "type", rocket)
 shot(2, card("The rocket lands in a chat", ["Any chat window."]), "key")
 section("Glyph scripts")
 shot(6, {"kind": "gif"}, "hit")
 section("MIDI")
 shot(2, card("A piano roll", ["Notes appear as the keys play."]))
-shot(2, {"kind": "atlas", "atlas": "promo/screens_layer8", "status": "@screens_layer8", "rgb": 0.5, "caption": "MIDI layer"}, "hit")
+shot(4, {"kind": "atlas", "atlas": "promo/screens_layer8", "status": "@screens_layer8", "rgb": 0.5, "caption": "MIDI layer"}, "hit")
 section("Idle")
 # the idle loop's own timeline (idle_gif.py): legends to 2.5 s, fade to 4.5 s, Eden from
 # 4.6 s, a key press at 14.3 s; jump-cut over the middle of Eden

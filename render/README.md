@@ -480,29 +480,61 @@ docker run --rm --user "$(id -u):$(id -g)" -v "$PWD":/work polykybd-render promo
   `screens_layer8.*` and `status_*_l8.png` into `textures/promo/`). The emoji search's
   status screen is drawn in `promo_prep.py` from `status_oled.c`'s layout.
 - The glyph scripts are polykybd-docs' `glyph-scripts.gif` (`PK_GLYPH_GIF`).
+- `PK_DAY=<dir>` draws every keyboard shot but the MIDI one on a daylight view instead
+  of the night top view: `off.png` (screens and status panels dark) and its `uv.exr` /
+  `id.exr` maps, rendered by `closeup_view.py` with `PK_SIDE=both` (both halves in one
+  frame), `PK_STRENGTH=0 PK_STATUS_STRENGTH=0` for `off.png` and `PK_MAP=uv|id` for the
+  maps, at one width. The lit screen pixels are added in display space in the colour
+  `PK_DAY_RGB`, fitted from a lit and an off pass at a small size. The shot list's zoom
+  boxes are set on the night framing; on the day view each one is moved through the keys
+  it shows. The look (a white floor, a side window with a cross, furniture shadows):
+  `PK_SPLAY=0 PK_SPLAY_RIGHT=0 PK_TINT=0.2,0.55,1.0 PK_STATUS=_l1 PK_NO_SEEN_THROUGH=1
+  PK_NO_GLOSS_LIGHTS=1 PK_DAY_WORLD=0.4 PK_LIGHT=0.3 PK_RASTER=0.86,1 PK_DENT=0.3,2.5
+  PK_COVE_RGB=0.45,0.45,0.45 PK_COVE_ENERGY=0.1
+  PK_WINDOW="-70,24,9,2.5,0.5,0.4,0.6;12,30,3,2.0,0.5"
+  PK_WINDOW_PANES="2,2,0.09,0.03,1.5;0" PK_WINDOW_FLOOR_GAIN=2.5 PK_WINDOW_BOARD_SHADOW=0
+  PK_PROPS="1,-0.31,0.5,0.2,0.3,0,block;1,1.37,0.5,0.2,0.3,0,block"`, with the camera
+  `0.5 0.5 0.7 65 0 50`.
 - At 480 px and 4 samples the whole build is a smoke test of a few minutes; 1280 px and
   96 samples is a fair preview (about 30 minutes on 4 CPUs).
 
 The desktop shots are clips you record; until one exists, its slot shows a card that names
 it. Put them in `render/promo_clips/` as `<id>.mp4` (1920x1080 or larger, 60 fps; the
-clip plays from its first frame, so start it about 0.2 s before the change):
+clip plays from its first frame, so start it about 0.2 s before the change; for an Alt+Tab,
+about 0.25 s before the switcher shows):
 
 | id | length | what to record |
 |---|---|---|
-| `gimp_switch` | 1 s | Alt+Tab brings GIMP to the front |
-| `blender_click` | 0.5 s | a click into Blender (object mode) |
+| `gimp_switch` | 1.5 s | Alt+Tab from a text editor: the switcher with window previews, then GIMP |
+| `blender_click` | 1.5 s | Alt+Tab from GIMP to Blender (object mode) |
 | `blender_tab` | 0.5 s | Tab: object mode to edit mode |
-| `gmail_tab` | 0.5 s | a click on the Gmail tab (a demo account, no real mail) |
+| `gmail_tab` | 1.5 s | Alt+Tab from Blender to the browser on the Gmail tab (no real mail) |
 | `figma_tab` | 0.5 s | a click on the Figma tab |
-| `zeroad_open` | 0.5 s | 0 A.D. opens on a battle map |
-| `zeroad_group` | 0.5 s | units selected, 1 pressed |
-| `zeroad_battle` | 2 s | a fight, the camera moving |
+| `zeroad_open` | 1.5 s | Alt+Tab from the browser to 0 A.D. on a battle map |
+| `zeroad_group` | 1.5 s | units selected, Ctrl+1 saves them as group 1 |
+| `zeroad_battle` | 2 s | a fight, the camera moving (see the slow-motion note below) |
 | `win_v` | 1 s | Win+V opens the clipboard history |
 | `intl_e` | 1 s | é appears in a text editor |
 | `chat_rocket` | 1 s | 🚀 lands in a chat |
 | `piano_roll` | 1 s | a piano roll fills with notes as the keys play |
 | `claude_prompt` | 2 s | Claude Code: "Remind me to pick up the kids in an hour", then the reply |
 | `clock_jump` | 1.5 s | the clock from 14:00 to 15:00 (made in the edit) |
+
+0 A.D. in software rendering (no GPU, as on the virtual desktop) draws about one frame a
+second. To get smooth clips there, slow the game and speed the recording up:
+
+1. In the console (F9): `Engine.SetSimRate(0.04)` (0.04x game speed).
+2. Record 60 s with ffmpeg x11grab; move the mouse 25x slower than normal (a box drag over
+   about 18 s). Keyboard camera scrolling runs in real time and cannot be slowed this way,
+   so keep the camera still.
+3. Keep only the frames the game drew and play them at 30 fps:
+   `ffmpeg -i raw.mp4 -vf "mpdecimate,setpts=N/30/TB" -r 30 out.mp4`.
+   60 s at 0.04x gives about 70 frames, 2.4 s of game time.
+4. A camera move is added afterwards: `zoompan` slowly pushes in on the fight.
+
+Units and fights come from the cheats: `salad bowl 40` (spearmen from a selected civic
+centre) and `wololo 2` (gives the selected units to player 2). Credit: 0 A.D. by Wildfire
+Games, CC BY-SA 3.0.
 
 0 A.D. is by Wildfire Games, its art CC BY-SA 3.0: the description and the end card
 credit it. The Gmail and Figma clips must not show real mail or files.

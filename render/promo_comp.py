@@ -71,7 +71,14 @@ def up(a):
 base = up(exr("base") + exr("ambient") * AMBIENT)
 w, c1, s1 = up(exr("w")), up(exr("c1")), up(exr("s1"))
 cos_l, sin_l = 2 * c1 - w, 2 * s1 - w
-cells = sorted(json.load(open(os.path.join(RENDER, "textures", "screens_layer0.json"), encoding="utf-8"))["keys"])
+sys.path.insert(0, RENDER)
+import keymatch                                    # noqa: E402  (json, math and numpy only)
+# the cell numbers the map passes drew: the exported atlas plus a cell for each KLE key it
+# left out (6,1 was blank then), sorted, as closeup_view.py and eden_view.py number them
+KLE_PATH = os.environ.get("PK_KLE", os.path.join(RENDER, "..", "..", "PolyKybdHost", "polyhost", "res",
+                                                 "polykybd-split72.json"))
+cells = sorted(keymatch.code_atlas(json.load(open(os.path.join(RENDER, "textures", "screens_layer0.json"),
+                                                  encoding="utf-8")), KLE_PATH))
 seen = idm[..., 2] > 0.05
 raw_cell = np.floor(idm[..., 0] / np.maximum(idm[..., 2], 1e-6) * 128).astype(int)
 cell = np.clip(raw_cell, 0, len(cells) - 1)
@@ -93,6 +100,80 @@ for k, side in ((126, 0), (127, 1)):
 spx = np.clip(np.floor(uv[..., 0] / np.maximum(uv[..., 2], 1e-6) * 128), 0, 127).astype(int)
 spy = np.clip(np.floor(uv[..., 1] / np.maximum(uv[..., 2], 1e-6) * 64), 0, 63).astype(int)
 print(f"layers {LW}x{LH}, {len(MASKS)} screens and {len(SMASK)} status panels in view")
+
+# PK_DAY: a folder with a daylight view of the board (closeup_view.py PK_SIDE=both): off.png
+# (the screens dark, as the camera shows it) and its uv.exr / id.exr maps. Every board frame
+# but the MIDI atlas is then drawn on it: the lit screen pixels added in display space, in
+# the colour PK_DAY_RGB (fitted from a lit pass, render/README.md).
+DAY = os.environ.get("PK_DAY")
+DAY_RGB = np.array([float(v) for v in os.environ.get("PK_DAY_RGB", "0.25,0.62,1.0").split(",")], np.float32)
+
+
+def centroids(masks, lw, lh):
+    out = {}
+    for lab, (m, _) in masks.items():
+        yy, xx = np.nonzero(m)
+        out[lab] = (xx.mean() / 2 / lw, yy.mean() / 2 / lh)
+    return out
+
+
+if DAY:
+    _uv = np.asarray(oiio.ImageBuf(os.path.join(DAY, "uv.exr")).get_pixels(oiio.FLOAT))[..., :3]
+    _id = np.asarray(oiio.ImageBuf(os.path.join(DAY, "id.exr")).get_pixels(oiio.FLOAT))[..., :3]
+    DLH, DLW = _uv.shape[0] // 2, _uv.shape[1] // 2
+    D_OFF = np.asarray(Image.open(os.path.join(DAY, "off.png")).convert("RGB").resize((DLW, DLH), Image.LANCZOS),
+                       np.float32) / 255
+    d_seen = _id[..., 2] > 0.05
+    d_raw = np.floor(_id[..., 0] / np.maximum(_id[..., 2], 1e-6) * 128).astype(int)
+    d_cell = np.clip(d_raw, 0, len(cells) - 1)
+    d_px = np.clip(np.floor(_uv[..., 0] / np.maximum(_uv[..., 2], 1e-6) * 72), 0, 71).astype(int)
+    d_py = np.clip(np.floor(_uv[..., 1] / np.maximum(_uv[..., 2], 1e-6) * 40), 0, 39).astype(int)
+    d_spx = np.clip(np.floor(_uv[..., 0] / np.maximum(_uv[..., 2], 1e-6) * 128), 0, 127).astype(int)
+    d_spy = np.clip(np.floor(_uv[..., 1] / np.maximum(_uv[..., 2], 1e-6) * 64), 0, 63).astype(int)
+    d_trans = np.where(d_seen, _uv[..., 2], 0.0).astype(np.float32)
+    D_MASKS = {}
+    for ci, lab in enumerate(cells):
+        m = d_seen & (d_cell == ci)
+        if m.any() and lab in LABELS:
+            D_MASKS[lab] = (m, LABELS.index(lab))
+    D_SMASK = {side: d_seen & (d_raw == k) for k, side in ((126, 0), (127, 1)) if (d_seen & (d_raw == k)).any()}
+    del _uv, _id
+    N_CEN, D_CEN = centroids(MASKS, LW, LH), centroids(D_MASKS, DLW, DLH)
+    print(f"day view {DLW}x{DLH}, {len(D_MASKS)} screens and {len(D_SMASK)} status panels")
+
+
+def day_board(scr_stack, status=None):
+    lit = np.zeros(d_seen.shape, np.float32)
+    for lab, (m, li) in D_MASKS.items():
+        lit[m] = scr_stack[li][d_py[m], d_px[m]]
+    if status is not None:
+        for side, m in D_SMASK.items():
+            lit[m] = status[side][d_spy[m], d_spx[m]]
+    scr = (lit * d_trans).reshape(DLH, 2, DLW, 2).mean((1, 3))
+    scr = scr + 0.12 * blur(scr, max(1, DLW // 400))
+    out = 1 - (1 - D_OFF) * (1 - np.clip(scr[..., None] * DAY_RGB, 0, 1))   # screen blend: light on dark glass
+    return Image.fromarray((np.clip(out, 0, 1) * 255 + 0.5).astype(np.uint8))
+
+
+def day_zoom(zoom):
+    """A night framing (cx, cy, z) moved onto the day view: through the keys it shows."""
+    if not zoom or isinstance(zoom, dict):
+        return zoom
+    cx, cy, z = zoom
+    hw, hh = 0.5 / z, 0.5 / z * (H / W) * (LW / LH)
+    keys = [l for l, (x, y) in N_CEN.items() if abs(x - cx) < hw and abs(y - cy) < hh and l in D_CEN]
+    if len(keys) < 2:
+        return zoom
+    nx = [N_CEN[l][0] for l in keys]
+    dx = [D_CEN[l][0] for l in keys]
+    dy = [D_CEN[l][1] for l in keys]
+    ny = [N_CEN[l][1] for l in keys]
+    if max(nx) - min(nx) > 0.02:                  # day span per night span, both in frame fractions
+        r = (max(dx) - min(dx)) / (max(nx) - min(nx))
+    else:
+        r = (max(dy) - min(dy)) / max(max(ny) - min(ny), 1e-6)
+    ox, oy = cx - (max(nx) + min(nx)) / 2, cy - (max(ny) + min(ny)) / 2
+    return ((max(dx) + min(dx)) / 2 + ox * r, (max(dy) + min(dy)) / 2 + oy * r, max(1.0, z / r))
 
 
 def status_of(name):
@@ -171,22 +252,23 @@ def lit_board(scr_stack, k, ring=None, status=None):
     return Image.fromarray((np.clip(img, 0, 1) * 255 + 0.5).astype(np.uint8))
 
 
-def key_zoom(keys, pad=1.5):
+def key_zoom(keys, pad=1.5, day=False):
     """A zoom that frames these keys' screens, from where the render put them."""
     ys, xs = [], []
+    masks, lw, lh = (D_MASKS, DLW, DLH) if day else (MASKS, LW, LH)
     for lab in keys:
-        if lab in MASKS:
-            yy, xx = np.nonzero(MASKS[lab][0])
+        if lab in masks:
+            yy, xx = np.nonzero(masks[lab][0])
             ys += [yy.min() / 2, yy.max() / 2]
             xs += [xx.min() / 2, xx.max() / 2]
     x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys)
-    z = min(LW / ((x1 - x0) * pad), LH / ((y1 - y0) * pad))
-    return ((x0 + x1) / 2 / LW, (y0 + y1) / 2 / LH, max(1.0, z))
+    z = min(lw / ((x1 - x0) * pad), lh / ((y1 - y0) * pad))
+    return ((x0 + x1) / 2 / lw, (y0 + y1) / 2 / lh, max(1.0, z))
 
 
-def fit(im, zoom=None):
+def fit(im, zoom=None, day=False):
     if isinstance(zoom, dict):
-        zoom = key_zoom(zoom["keys"], zoom.get("pad", 1.5))
+        zoom = key_zoom(zoom["keys"], zoom.get("pad", 1.5), day)
     if zoom:
         cx, cy, z = zoom
         cw, ch = im.width / z, im.width / z * H / W
@@ -271,15 +353,20 @@ for n, fr in enumerate(FRAMES):
     if ONLY and n not in ONLY:
         continue
     kind = fr["kind"]
-    if kind == "eden":
+    if kind == "eden" and DAY:
+        img = fit(day_board(screens(fr["state"]), status_of(fr["state"])), day=True)
+    elif kind == "eden":
         img = fit(lit_board(screens(fr["state"]), coeff(fr["ms"]) * rainbow_level(fr["ms"]), status=status_of(fr["state"])))
     elif kind in ("board", "atlas"):
         key = json.dumps(fr, sort_keys=True)
         if key not in memo:
             st = screens(fr["state"]) if kind == "board" else atlas_stack(fr["atlas"])
             stat = status_of(fr["state"] if kind == "board" else fr.get("status"))
-            memo[key] = caption(fit(lit_board(st, K_STATIC * fr["rgb"], fr.get("ring"), stat), fr.get("zoom")),
-                                fr.get("caption"))
+            if DAY and kind == "board":           # the MIDI atlas stays a night shot
+                memo[key] = caption(fit(day_board(st, stat), day_zoom(fr.get("zoom")), day=True), fr.get("caption"))
+            else:
+                memo[key] = caption(fit(lit_board(st, K_STATIC * fr["rgb"], fr.get("ring"), stat), fr.get("zoom")),
+                                    fr.get("caption"))
         img = memo[key]
     elif kind == "card":
         clip = fr.get("clip")
@@ -339,7 +426,9 @@ def add(sig, t, pan=0.0, gain=1.0):
     R[s0:s0 + n] += sig[:n] * gain * math.sin((pan + 1) * math.pi / 4)
 
 
-switch, ssr = wav(os.path.join(RENDER, "audio", "keys", "xemptful_1.wav"))
+# the typed word: six strokes of one real typed word, played in order (audio/keys/README.md)
+STROKES = [wav(os.path.join(RENDER, "audio", "keys", f"stu556_{i}.wav")) for i in range(1, 7)]
+n_type = 0
 mouse, _ = wav(os.path.join(RENDER, "audio", "keys", "tactile_1.wav"))
 tick = np.sin(2 * np.pi * 1000 * np.arange(int(0.02 * SR)) / SR) * np.exp(-np.arange(int(0.02 * SR)) / 200) * 0.12
 boom = np.sin(2 * np.pi * 55 * np.arange(int(0.3 * SR)) / SR) * np.exp(-np.arange(int(0.3 * SR)) / 3500) * 0.7
@@ -359,9 +448,11 @@ for s in SOUNDS:
         x, y = KLE.get(s["key"], (xmid, 2.0))
         pan = float(np.clip((x - xmid) / xhalf, -1, 1)) * 0.85
         pitch = 1.0 + 0.07 * (2.0 - (y - min(ys)))
-        idx = np.arange(0, len(switch) - 1, pitch * ssr / SR)
-        sig = np.interp(idx, np.arange(len(switch)), switch)
-        add(sig, s["t"], pan=pan, gain=1.0 - 0.25 * abs(pan))
+        src, src_sr = STROKES[n_type % len(STROKES)]
+        n_type += 1
+        idx = np.arange(0, len(src) - 1, pitch * src_sr / SR)
+        sig = np.interp(idx, np.arange(len(src)), src)
+        add(sig, s["t"] - 0.012, pan=pan, gain=1.0 - 0.25 * abs(pan))
 peak = max(np.abs(L).max(), np.abs(R).max(), 1e-6)
 st = (np.stack([L, R], 1) / max(peak, 1.0) * 32767).astype(np.int16)
 with wave.open(os.path.join(tmp, "a.wav"), "w") as f:
