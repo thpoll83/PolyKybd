@@ -262,7 +262,7 @@ else:
         _w.inputs[0].default_value = (float(wl), float(wl), float(wl), 1)
     # PK_WINDOW="azimuth,elevation,energy[,softness_deg,distance[,u,v]]": a sun through a window frame
     # nobody sees; its bars cast soft shadows. Several windows: separate them with ";", and give
-    # PK_WINDOW_PANES ("nx,ny,pane_m,bar_m") the same number of ";" parts (or one for all).
+    # PK_WINDOW_PANES ("nx,ny,pane_m,bar_m[,wall_m]") the same number of ";" parts (or one for all).
     wins = [w for w in os.environ.get("PK_WINDOW", "").split(";") if w.strip()]
     panes_ = os.environ.get("PK_WINDOW_PANES", "3,2,0.14,0.018").split(";")
     def floor_at(u_, v_):
@@ -313,6 +313,10 @@ else:
             W_, H_ = nx * pane, ny * pane
             bars = [(-W_ / 2 + i * pane, 0, bar, H_ + bar) for i in range(nx + 1)]
             bars += [(0, -H_ / 2 + j * pane, W_ + bar, bar) for j in range(ny + 1)]
+            if len(_p) > 4 and _p[4] > 0:          # 5th value: a wall that wide around the opening, so
+                ww = _p[4]                         # the sun only comes in through the window
+                bars += [(0, H_ / 2 + ww / 2, W_ + 2 * ww, ww), (0, -H_ / 2 - ww / 2, W_ + 2 * ww, ww),
+                         (W_ / 2 + ww / 2, 0, ww, H_), (-W_ / 2 - ww / 2, 0, ww, H_)]
         blk = None
         if os.environ.get("PK_WINDOW_BOARD_SHADOW", "1") == "0":
             # two suns from one window: this one lights everything but the floor, with normal
