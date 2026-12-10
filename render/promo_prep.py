@@ -262,7 +262,7 @@ def board(st, rgb=0.5, zoom=None, ring=None, caption=None):
     return {"kind": "board", "state": st, "rgb": rgb, "zoom": zoom, "ring": ring, "caption": caption}
 
 
-CLIP_IDS = {'Alt+Tab to GIMP': 'gimp_switch', 'Blender': 'blender_click', 'Tab in Blender': 'blender_tab', 'Browser tab: Gmail': 'gmail_tab', 'Browser tab: Figma': 'figma_tab', '0 A.D.': 'zeroad_open', '0 A.D.: select units, press 1': 'zeroad_group', '0 A.D.: a battle': 'zeroad_battle', 'Win+V': 'win_v', 'é lands in the text': 'intl_e', 'The rocket lands in a chat': 'chat_rocket', 'A piano roll': 'piano_roll', 'Claude Code in a terminal': 'claude_prompt', '14:00 → 15:00': 'clock_jump', "GIMP's toolbox": 'gimp_tools'}
+CLIP_IDS = {'Alt+Tab to GIMP': 'gimp_switch', 'Alt+Tab to Blender': 'blender_click', 'Tab in Blender': 'blender_tab', 'Alt+Tab to the browser: Gmail': 'gmail_tab', 'Browser tab: Figma': 'figma_tab', 'Alt+Tab to 0 A.D.': 'zeroad_open', '0 A.D.: select units, press 1': 'zeroad_group', '0 A.D.: a battle': 'zeroad_battle', 'Win+V': 'win_v', 'é lands in the text': 'intl_e', 'The rocket lands in a chat': 'chat_rocket', 'A piano roll': 'piano_roll', 'Claude Code in a terminal': 'claude_prompt', '14:00 → 15:00': 'clock_jump', "GIMP's toolbox": 'gimp_tools'}
 
 
 def card(title, lines):
@@ -274,9 +274,10 @@ HEAD = [""]                     # the section headline shown on every frame (a w
 LZ, RZ = (0.26, 0.47, 2.1), (0.74, 0.47, 2.1)
 
 
-def flip(state, zoom, caption, plain=1, beats=2, sound="hit", before=None):
-    """The plain keys first, then the new state, at the same framing, so the change reads."""
-    shot(plain, board(before or L1, zoom=zoom, caption="Before"))
+def flip(state, zoom, caption, plain=1, beats=2, sound="hit", before=None, before_cap="Before"):
+    """The keys before (plain, or the previous app's overlay), then the new state, at the
+    same framing, so the change reads."""
+    shot(plain, board(before or L1, zoom=zoom, caption=before_cap))
     shot(beats, board(state, zoom=zoom, caption=caption), sound)
 
 
@@ -291,23 +292,23 @@ shot(3, lambda t: {"kind": "eden", "state": eden_state(2500 + int(t * 1000)), "m
 shot(2, {"kind": "text", "lines": ["Every key is a screen."]}, "hit")
 # it follows your app
 section("App overlays: GIMP")
-shot(2, card("Alt+Tab to GIMP", ["The GIMP window comes to the front."]), "key")
+shot(3, card("Alt+Tab to GIMP", ["The switcher, then GIMP comes to the front."]), "key")
 shot(4, card("GIMP's toolbox", ["Paintbrush P, Pencil N, Airbrush A, Ink K, MyPaint Y."]))
 BRUSH = [POSOF[t] for t in ("KC_Y", "KC_P", "KC_N", "KC_K")]
 flip("gimp", {"keys": BRUSH, "pad": 2.2}, "P N K Y: the brushes on their keys", plain=1, beats=3)
 section("App overlays: Blender")
-shot(1, card("Blender", ["Click into Blender."]), "key")
-flip("blender_object", RZ, "Blender")
+shot(3, card("Alt+Tab to Blender", ["From GIMP to Blender."]), "key")
+flip("blender_object", RZ, "Blender", before="gimp", before_cap="GIMP")
 shot(1, card("Tab in Blender", ["Object mode to edit mode."]), "key")
 shot(2, board("blender_edit_mesh", zoom=RZ, caption="Blender: edit mode"), "hit")
 section("App overlays: websites")
-shot(1, card("Browser tab: Gmail", ["Click the Gmail tab."]), "key")
-flip("gmail", LZ, "Gmail")
+shot(3, card("Alt+Tab to the browser: Gmail", ["From Blender to Gmail."]), "key")
+flip("gmail", LZ, "Gmail", before="blender_edit_mesh", before_cap="Blender")
 shot(1, card("Browser tab: Figma", ["Click the Figma tab."]), "key")
-shot(2, board("figma_web", zoom=RZ, caption="Figma"), "hit")
+flip("figma_web", RZ, "Figma", before="gmail", before_cap="Gmail")
 section("Games: 0 A.D.")
-shot(1, card("0 A.D.", ["The game opens on a battle map."]), "key")
-flip("zeroad", LZ, "0 A.D.")
+shot(3, card("Alt+Tab to 0 A.D.", ["From the browser to the game."]), "key")
+flip("zeroad", LZ, "0 A.D.", before="figma_web", before_cap="Figma")
 shot(1, card("0 A.D.: select units, press 1", ["Group 1 is selected."]), "key")
 flip("zeroad_ctrl", (0.24, 0.40, 2.6), "Ctrl held: save groups", before="zeroad")
 shot(4, card("0 A.D.: a battle", ["Camera moves over the fight."]))

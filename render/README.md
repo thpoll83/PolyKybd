@@ -485,16 +485,17 @@ docker run --rm --user "$(id -u):$(id -g)" -v "$PWD":/work polykybd-render promo
 
 The desktop shots are clips you record; until one exists, its slot shows a card that names
 it. Put them in `render/promo_clips/` as `<id>.mp4` (1920x1080 or larger, 60 fps; the
-clip plays from its first frame, so start it about 0.2 s before the change):
+clip plays from its first frame, so start it about 0.2 s before the change; for an Alt+Tab,
+about 0.25 s before the switcher shows):
 
 | id | length | what to record |
 |---|---|---|
-| `gimp_switch` | 1 s | Alt+Tab brings GIMP to the front |
-| `blender_click` | 0.5 s | a click into Blender (object mode) |
+| `gimp_switch` | 1.5 s | Alt+Tab from a text editor: the switcher with window previews, then GIMP |
+| `blender_click` | 1.5 s | Alt+Tab from GIMP to Blender (object mode) |
 | `blender_tab` | 0.5 s | Tab: object mode to edit mode |
-| `gmail_tab` | 0.5 s | a click on the Gmail tab (a demo account, no real mail) |
+| `gmail_tab` | 1.5 s | Alt+Tab from Blender to the browser on the Gmail tab (no real mail) |
 | `figma_tab` | 0.5 s | a click on the Figma tab |
-| `zeroad_open` | 0.5 s | 0 A.D. opens on a battle map |
+| `zeroad_open` | 1.5 s | Alt+Tab from the browser to 0 A.D. on a battle map |
 | `zeroad_group` | 0.5 s | units selected, 1 pressed |
 | `zeroad_battle` | 2 s | a fight, the camera moving |
 | `win_v` | 1 s | Win+V opens the clipboard history |
