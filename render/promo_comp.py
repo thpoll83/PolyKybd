@@ -71,7 +71,14 @@ def up(a):
 base = up(exr("base") + exr("ambient") * AMBIENT)
 w, c1, s1 = up(exr("w")), up(exr("c1")), up(exr("s1"))
 cos_l, sin_l = 2 * c1 - w, 2 * s1 - w
-cells = sorted(json.load(open(os.path.join(RENDER, "textures", "screens_layer0.json"), encoding="utf-8"))["keys"])
+sys.path.insert(0, RENDER)
+import keymatch                                    # noqa: E402  (json, math and numpy only)
+# the cell numbers the map passes drew: the exported atlas plus a cell for each KLE key it
+# left out (6,1 was blank then), sorted, as closeup_view.py and eden_view.py number them
+KLE_PATH = os.environ.get("PK_KLE", os.path.join(RENDER, "..", "..", "PolyKybdHost", "polyhost", "res",
+                                                 "polykybd-split72.json"))
+cells = sorted(keymatch.code_atlas(json.load(open(os.path.join(RENDER, "textures", "screens_layer0.json"),
+                                                  encoding="utf-8")), KLE_PATH))
 seen = idm[..., 2] > 0.05
 raw_cell = np.floor(idm[..., 0] / np.maximum(idm[..., 2], 1e-6) * 128).astype(int)
 cell = np.clip(raw_cell, 0, len(cells) - 1)
