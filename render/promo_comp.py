@@ -426,7 +426,9 @@ def add(sig, t, pan=0.0, gain=1.0):
     R[s0:s0 + n] += sig[:n] * gain * math.sin((pan + 1) * math.pi / 4)
 
 
-switch, ssr = wav(os.path.join(RENDER, "audio", "keys", "xemptful_1.wav"))
+# the typed word: six strokes of one real typed word, played in order (audio/keys/README.md)
+STROKES = [wav(os.path.join(RENDER, "audio", "keys", f"stu556_{i}.wav")) for i in range(1, 7)]
+n_type = 0
 mouse, _ = wav(os.path.join(RENDER, "audio", "keys", "tactile_1.wav"))
 tick = np.sin(2 * np.pi * 1000 * np.arange(int(0.02 * SR)) / SR) * np.exp(-np.arange(int(0.02 * SR)) / 200) * 0.12
 boom = np.sin(2 * np.pi * 55 * np.arange(int(0.3 * SR)) / SR) * np.exp(-np.arange(int(0.3 * SR)) / 3500) * 0.7
@@ -446,9 +448,11 @@ for s in SOUNDS:
         x, y = KLE.get(s["key"], (xmid, 2.0))
         pan = float(np.clip((x - xmid) / xhalf, -1, 1)) * 0.85
         pitch = 1.0 + 0.07 * (2.0 - (y - min(ys)))
-        idx = np.arange(0, len(switch) - 1, pitch * ssr / SR)
-        sig = np.interp(idx, np.arange(len(switch)), switch)
-        add(sig, s["t"], pan=pan, gain=1.0 - 0.25 * abs(pan))
+        src, src_sr = STROKES[n_type % len(STROKES)]
+        n_type += 1
+        idx = np.arange(0, len(src) - 1, pitch * src_sr / SR)
+        sig = np.interp(idx, np.arange(len(src)), src)
+        add(sig, s["t"] - 0.012, pan=pan, gain=1.0 - 0.25 * abs(pan))
 peak = max(np.abs(L).max(), np.abs(R).max(), 1e-6)
 st = (np.stack([L, R], 1) / max(peak, 1.0) * 32767).astype(np.int16)
 with wave.open(os.path.join(tmp, "a.wav"), "w") as f:
