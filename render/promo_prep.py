@@ -262,7 +262,7 @@ def board(st, rgb=0.5, zoom=None, ring=None, caption=None):
     return {"kind": "board", "state": st, "rgb": rgb, "zoom": zoom, "ring": ring, "caption": caption}
 
 
-CLIP_IDS = {'Alt+Tab to GIMP': 'gimp_switch', 'Alt+Tab to Blender': 'blender_click', 'Tab in Blender': 'blender_tab', 'Alt+Tab to the browser: Gmail': 'gmail_tab', 'Browser tab: Figma': 'figma_tab', 'Alt+Tab to 0 A.D.': 'zeroad_open', '0 A.D.: select units, press 1': 'zeroad_group', '0 A.D.: a battle': 'zeroad_battle', 'Win+V': 'win_v', 'é lands in the text': 'intl_e', 'The rocket lands in a chat': 'chat_rocket', 'A piano roll': 'piano_roll', 'Claude Code in a terminal': 'claude_prompt', '14:00 → 15:00': 'clock_jump', "GIMP's toolbox": 'gimp_tools'}
+CLIP_IDS = {'Alt+Tab to GIMP': 'gimp_switch', 'Alt+Tab to Blender': 'blender_click', 'Tab in Blender': 'blender_tab', 'Alt+Tab to the browser: Gmail': 'gmail_tab', 'Browser tab: Figma': 'figma_tab', 'Alt+Tab to 0 A.D.': 'zeroad_open', '0 A.D.: select units, Ctrl+1': 'zeroad_group', '0 A.D.: a battle': 'zeroad_battle', 'Win+V': 'win_v', 'é lands in the text': 'intl_e', 'The rocket lands in a chat': 'chat_rocket', 'A piano roll': 'piano_roll', 'Claude Code in a terminal': 'claude_prompt', '14:00 → 15:00': 'clock_jump', "GIMP's toolbox": 'gimp_tools'}
 
 
 def card(title, lines):
@@ -309,7 +309,7 @@ flip("figma_web", RZ, "Figma", before="gmail", before_cap="Gmail")
 section("Games: 0 A.D.")
 shot(3, card("Alt+Tab to 0 A.D.", ["From the browser to the game."]), "key")
 flip("zeroad", LZ, "0 A.D.", before="figma_web", before_cap="Figma")
-shot(1, card("0 A.D.: select units, press 1", ["Group 1 is selected."]), "key")
+shot(3, card("0 A.D.: select units, Ctrl+1", ["The units become group 1."]), "key")
 flip("zeroad_ctrl", (0.24, 0.40, 2.6), "Ctrl held: save groups", before="zeroad")
 shot(4, card("0 A.D.: a battle", ["Camera moves over the fight."]))
 section("Shortcut hints")

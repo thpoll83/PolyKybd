@@ -496,14 +496,30 @@ about 0.25 s before the switcher shows):
 | `gmail_tab` | 1.5 s | Alt+Tab from Blender to the browser on the Gmail tab (no real mail) |
 | `figma_tab` | 0.5 s | a click on the Figma tab |
 | `zeroad_open` | 1.5 s | Alt+Tab from the browser to 0 A.D. on a battle map |
-| `zeroad_group` | 0.5 s | units selected, 1 pressed |
-| `zeroad_battle` | 2 s | a fight, the camera moving |
+| `zeroad_group` | 1.5 s | units selected, Ctrl+1 saves them as group 1 |
+| `zeroad_battle` | 2 s | a fight, the camera moving (see the slow-motion note below) |
 | `win_v` | 1 s | Win+V opens the clipboard history |
 | `intl_e` | 1 s | é appears in a text editor |
 | `chat_rocket` | 1 s | 🚀 lands in a chat |
 | `piano_roll` | 1 s | a piano roll fills with notes as the keys play |
 | `claude_prompt` | 2 s | Claude Code: "Remind me to pick up the kids in an hour", then the reply |
 | `clock_jump` | 1.5 s | the clock from 14:00 to 15:00 (made in the edit) |
+
+0 A.D. in software rendering (no GPU, as on the virtual desktop) draws about one frame a
+second. To get smooth clips there, slow the game and speed the recording up:
+
+1. In the console (F9): `Engine.SetSimRate(0.04)` (0.04x game speed).
+2. Record 60 s with ffmpeg x11grab; move the mouse 25x slower than normal (a box drag over
+   about 18 s). Keyboard camera scrolling runs in real time and cannot be slowed this way,
+   so keep the camera still.
+3. Keep only the frames the game drew and play them at 30 fps:
+   `ffmpeg -i raw.mp4 -vf "mpdecimate,setpts=N/30/TB" -r 30 out.mp4`.
+   60 s at 0.04x gives about 70 frames, 2.4 s of game time.
+4. A camera move is added afterwards: `zoompan` slowly pushes in on the fight.
+
+Units and fights come from the cheats: `salad bowl 40` (spearmen from a selected civic
+centre) and `wololo 2` (gives the selected units to player 2). Credit: 0 A.D. by Wildfire
+Games, CC BY-SA 3.0.
 
 0 A.D. is by Wildfire Games, its art CC BY-SA 3.0: the description and the end card
 credit it. The Gmail and Figma clips must not show real mail or files.
