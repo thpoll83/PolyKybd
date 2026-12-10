@@ -480,6 +480,21 @@ docker run --rm --user "$(id -u):$(id -g)" -v "$PWD":/work polykybd-render promo
   `screens_layer8.*` and `status_*_l8.png` into `textures/promo/`). The emoji search's
   status screen is drawn in `promo_prep.py` from `status_oled.c`'s layout.
 - The glyph scripts are polykybd-docs' `glyph-scripts.gif` (`PK_GLYPH_GIF`).
+- `PK_DAY=<dir>` draws every keyboard shot but the MIDI one on a daylight view instead
+  of the night top view: `off.png` (screens and status panels dark) and its `uv.exr` /
+  `id.exr` maps, rendered by `closeup_view.py` with `PK_SIDE=both` (both halves in one
+  frame), `PK_STRENGTH=0 PK_STATUS_STRENGTH=0` for `off.png` and `PK_MAP=uv|id` for the
+  maps, at one width. The lit screen pixels are added in display space in the colour
+  `PK_DAY_RGB`, fitted from a lit and an off pass at a small size. The shot list's zoom
+  boxes are set on the night framing; on the day view each one is moved through the keys
+  it shows. The look (a white floor, a side window with a cross, furniture shadows):
+  `PK_SPLAY=0 PK_SPLAY_RIGHT=0 PK_TINT=0.2,0.55,1.0 PK_STATUS=_l1 PK_NO_SEEN_THROUGH=1
+  PK_NO_GLOSS_LIGHTS=1 PK_DAY_WORLD=0.4 PK_LIGHT=0.3 PK_RASTER=0.86,1 PK_DENT=0.3,2.5
+  PK_COVE_RGB=0.45,0.45,0.45 PK_COVE_ENERGY=0.1
+  PK_WINDOW="-70,24,9,2.5,0.5,0.4,0.6;12,30,3,2.0,0.5"
+  PK_WINDOW_PANES="2,2,0.09,0.03,1.5;0" PK_WINDOW_FLOOR_GAIN=2.5 PK_WINDOW_BOARD_SHADOW=0
+  PK_PROPS="1,-0.31,0.5,0.2,0.3,0,block;1,1.37,0.5,0.2,0.3,0,block"`, with the camera
+  `0.5 0.5 0.7 65 0 50`.
 - At 480 px and 4 samples the whole build is a smoke test of a few minutes; 1280 px and
   96 samples is a fair preview (about 30 minutes on 4 CPUs).
 

@@ -8,7 +8,7 @@ fx, fy place the camera target as fractions of the framed half's display decals'
 bounding box (x from the left, y from the front); dist is in metres, elev and
 yaw in degrees, lens in mm, fstop > 0 turns on depth of field. PK_STRENGTH sets
 the legends' emission (6 saturates to white at close range; 3 keeps the
-LIT_TINT visible), PK_STATUS the status-panel suffix (_l1), PK_BORDER a crop, PK_SIDE=right
+LIT_TINT visible), PK_STATUS the status-panel suffix (_l1), PK_STATUS_STRENGTH its light (4; 0 = off), PK_BORDER a crop, PK_SIDE=right
 frames the right half, PK_CLEAR_CASE=1 makes the case clear in the studio,
 PK_COVE_RGB="r,g,b" colours the studio floor, PK_COVE_GRAIN="cells_per_m,depth[,x_density]" gives it a leather grain, PK_COVE_CLOUDS="patches_per_m,darkness" uneven soft shadows, PK_NO_GLOSS_LIGHTS=1 keeps the lights out of reflections, PK_NO_SEEN_THROUGH=1 out of refraction through the caps, PK_MAP=uv|id the screen-map passes for a 2D compositor (an EXR at twice the size), PK_COVE_LIGHT="dx,dy,dz,size[,energy]" moves its light for a soft shadow, PK_MAT_GRID="r,g,b[,lr,lg,lb]" lays a cutting mat
 of that colour with a 10 mm grid (lines lr,lg,lb) under the board, PK_STEM_RGB="r,g,b"
@@ -44,11 +44,20 @@ aperture = float(a[10]) if len(a) > 10 else 0.0
 
 sc = bpy.context.scene
 materials.tag(bpy)
-SIDE = os.environ.get("PK_SIDE", "left")           # PK_SIDE=right frames the right half
-OTHER = "right" if SIDE == "left" else "left"
-root = bpy.data.objects[f"split72_{SIDE}.wrl"]
-board = os.path.join(textured_parts.REPO, "poly_kybd", f"poly_kybd_split72_{SIDE}.kicad_pcb")
-textured_parts.add(root, textured_parts.board_keys(board))
+SIDE = os.environ.get("PK_SIDE", "left")           # PK_SIDE=right frames the right half, =both the whole board
+SIDES = ["left", "right"] if SIDE == "both" else [SIDE]
+OTHER = None if SIDE == "both" else ("right" if SIDE == "left" else "left")
+
+
+def half(s_):
+    """A half's root object and its board file."""
+    return (bpy.data.objects[f"split72_{s_}.wrl"],
+            os.path.join(textured_parts.REPO, "poly_kybd", f"poly_kybd_split72_{s_}.kicad_pcb"))
+
+
+for s_ in SIDES:
+    textured_parts.add(half(s_)[0], textured_parts.board_keys(half(s_)[1]))
+root, board = half(SIDES[0])
 materials.apply(bpy)
 for _m in bpy.data.materials:                      # PK_STEM_RGB="r,g,b": light stems, so the clear caps read
     _b = _m.node_tree.nodes.get("Principled BSDF") if _m.use_nodes else None   # grey, not black;
@@ -92,11 +101,15 @@ if MAP:                                            # (eden_view.py's, for this c
     _im = bpy.data.images.load(os.path.join(tmp, atlas + ".exr"))
     _im.name = atlas
     _tex, screens.TEX = screens.TEX, tmp
-    print("map", MAP, screens.keys(root, board, SIDE, strength=1.0, atlas_name=atlas))
+    print("map", MAP, [screens.keys(*half(s_), s_, strength=1.0, atlas_name=atlas) for s_ in SIDES])
     screens.TEX = _tex
-    screens.status(root, SIDE, suffix=os.environ.get("PK_STATUS", ""))
+    for s_ in SIDES:
+        screens.status(half(s_)[0], s_, suffix=os.environ.get("PK_STATUS", ""))
 else:
-    print("lit", screens.keys(root, board, SIDE, strength=float(os.environ.get("PK_STRENGTH", 6.0)), atlas_name=atlas), screens.status(root, SIDE, suffix=os.environ.get("PK_STATUS", "")))
+    for s_ in SIDES:
+        print("lit", screens.keys(*half(s_), s_, strength=float(os.environ.get("PK_STRENGTH", 6.0)), atlas_name=atlas),
+              screens.status(half(s_)[0], s_, strength=float(os.environ.get("PK_STATUS_STRENGTH", 4.0)),
+                             suffix=os.environ.get("PK_STATUS", "")))
 TUNE = os.environ.get("PK_MARK_TUNE")             # a directory: chip marks and edge lines at many positions,
 MARKS = {}                                         # each in its own light group, for a page that moves them
 CHIP_POS = [6.6 + 0.3 * i for i in range(9)]       # chip top edge, mm from the panel's top (0.8 mm deep)
@@ -120,15 +133,19 @@ if TUNE:
                 if n_.type == "EMISSION":
                     n_.inputs["Strength"].default_value *= TUNE_K
 elif screens.marks_on() and not MAP:           # (a map pass draws them black anyway)                    # the OLED driver chips on the displays' glass ledges,
-    print("chips", screens.driver_chips(root, board, SIDE))   # and the lit glass edge under each lit display
-    print("matrix edges", screens.matrix_edge(root, board, SIDE, float(os.environ.get("PK_STRENGTH", 6.0)), atlas_name=atlas))
+    for s_ in SIDES:                           # and the lit glass edge under each lit display
+        print("chips", screens.driver_chips(*half(s_), s_))
+        print("matrix edges", screens.matrix_edge(*half(s_), s_, float(os.environ.get("PK_STRENGTH", 6.0)), atlas_name=atlas))
 if os.environ.get("PK_DENT"):                     # "depth_mm[,rim_mm]": a real dented top
     _d = [float(v) for v in os.environ["PK_DENT"].split(",")]
-    profile.dent(root, board, *_d)
+    for s_ in SIDES:
+        profile.dent(*half(s_), *_d)
 if os.environ.get("PK_DISH"):
-    profile.dish(root, board, float(os.environ["PK_DISH"]))
+    for s_ in SIDES:
+        profile.dish(*half(s_), float(os.environ["PK_DISH"]))
 if PROFILE:
-    profile.apply(root, board, PROFILE)
+    for s_ in SIDES:
+        profile.apply(*half(s_), PROFILE)
 materials.scene_settings(sc)
 tgt = bpy.data.objects.get("target")
 RGB = os.environ.get("PK_RGB")
@@ -145,13 +162,16 @@ else:
         rgb.clear_case()
 studio.splay(float(os.environ.get("PK_SPLAY", -2)),          # PK_SPLAY=0: columns square to the frame
              right=float(os.environ.get("PK_SPLAY_RIGHT", -9)))  # the same for the right half
-other = bpy.data.objects[f"split72_{OTHER}.wrl"]
-for o in [other] + list(other.children_recursive):
-    o.hide_render = True
+if OTHER:
+    other = bpy.data.objects[f"split72_{OTHER}.wrl"]
+    for o in [other] + list(other.children_recursive):
+        o.hide_render = True
 bridge_cable.remove()
 bpy.context.view_layer.update()
-dec = next(o for o in root.children_recursive if o.name.endswith("display decals"))
-ws = [dec.matrix_world @ v.co for v in dec.data.vertices]
+ws = []                                            # the frame: the displays of the half (or both halves)
+for s_ in SIDES:
+    dec = next(o for o in half(s_)[0].children_recursive if o.name.endswith("display decals"))
+    ws += [dec.matrix_world @ v.co for v in dec.data.vertices]
 lo = mathutils.Vector([min(w[i] for w in ws) for i in range(3)])
 hi = mathutils.Vector([max(w[i] for w in ws) for i in range(3)])
 print("decals bbox", lo, hi)
@@ -185,7 +205,7 @@ def reflector(name, spec, roles):
     _lo.visible_diffuse = False
     _lo.visible_camera = False
     _coll = bpy.data.collections.new(name + " receivers")
-    for _o in root.children_recursive:
+    for _o in [o for s_ in SIDES for o in half(s_)[0].children_recursive]:
         if _o.type == "MESH" and any(sl.material and sl.material.get("pk_role") in roles for sl in _o.material_slots):
             _coll.objects.link(_o)
     _lo.light_linking.receiver_collection = _coll
