@@ -394,8 +394,11 @@ def screen_cam(yaw, pitch, dist):
     return out
 
 
-SCREEN_CAM = [float(v) for v in os.environ.get("PK_SCREEN_CAM", "30,18,8.0").split(",")]
-PERSP = _persp_coeffs(screen_cam(*SCREEN_CAM))
+# default: fixed corners, the top left nearest; PK_SCREEN_CAM switches to the camera model
+if os.environ.get("PK_SCREEN_CAM"):
+    PERSP = _persp_coeffs(screen_cam(*[float(v) for v in os.environ["PK_SCREEN_CAM"].split(",")]))
+else:
+    PERSP = _persp_coeffs([(0.065 * W, 0.11 * H), (0.955 * W, 0.03 * H), (0.985 * W, 0.985 * H), (0.04 * W, 0.885 * H)])
 _xs = np.arange(W) % 3
 STRIPES = np.ones((1, W, 3), np.float32) * 0.86
 for c in range(3):
