@@ -336,7 +336,7 @@ def tap(still, st, tok, caption, pre=1):
              snd, POSOF[tok] if snd else None)
 
 
-tap("key_Tab", L1, "KC_TAB", "Alt+Tab")        # Tab, then the switch
+tap("key_AltTab_l1", L1, "KC_TAB", "Alt+Tab")  # Alt held, Tab tapped, then the switch
 shot(3, card("Alt+Tab to GIMP", ["From the file manager to GIMP."]))
 BRUSH = [POSOF[t] for t in ("KC_Y", "KC_P", "KC_N", "KC_K")]
 flip("gimp", {"keys": BRUSH, "pad": 1.45}, "GIMP: the tools on their keys")
@@ -359,7 +359,7 @@ for i, (tok, name, title, cbeats) in enumerate(TOOLS):
             POSOF[tok] if snd else None)
     shot(cbeats, card(title, [f"Close on the {name} icon: inactive for a moment, then active."]))
 section("App overlays: Blender")
-tap("key_Tab_gimp", "gimp", "KC_TAB", "Alt+Tab")
+tap("key_AltTab_gimp", "gimp", "KC_TAB", "Alt+Tab")
 shot(4, card("Alt+Tab to Blender", ["From GIMP to Blender; the switcher shows only these two."]))
 # ESC carries the program mark: GIMP's for a moment, then Blender's (PK_STILLS key_Esc_*.png)
 ESC_Z = {"keys": [POSOF["KC_ESC"]], "pad": 4.5}
