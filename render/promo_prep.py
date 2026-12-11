@@ -294,9 +294,29 @@ def section(name):
 
 # intro
 section("Intro")
-shot(5, lambda t: {"kind": "eden", "state": eden_state(int(t * 1000)), "ms": int(t * 1000)}, "hit")
-shot(3, lambda t: {"kind": "eden", "state": eden_state(2500 + int(t * 1000)), "ms": 2500 + int(t * 1000)})
-shot(2, {"kind": "text", "lines": ["Every key is a screen."]}, "hit")
+TITLE = "Every key is a screen."
+INTRO = os.environ.get("PK_INTRO", "1")
+
+
+def eden(ms, **kw):
+    return {"kind": "eden", "state": eden_state(int(ms)), "ms": int(ms), **kw}
+
+
+def ease(x):
+    return x * x * (3 - 2 * x)
+
+
+if INTRO == "1":      # lights on: the night top view with its rainbow, faded into daylight
+    shot(6, lambda t: eden(t * 1000, look="night"), "hit")
+    shot(2, lambda t: eden(3000 + t * 1000, look="mix", mix=ease(min(t / 1.0, 1.0))))
+    shot(2, lambda t: eden(4000 + t * 1000, look="day", title=TITLE, title_a=min(t / 0.25, 1.0)), "hit")
+elif INTRO == "2":    # close on a few keys, pulled back to the whole board
+    shot(8, lambda t: eden(t * 1000, look="day",
+                           zoom=None if t >= 3.9 else (0.26, 0.47, 3.2 - 2.2 * ease(t / 4.0))), "hit")
+    shot(2, lambda t: eden(4000 + t * 1000, look="day", title=TITLE, title_a=min(t / 0.25, 1.0)), "hit")
+else:                 # the whole board, the title over it
+    shot(8, lambda t: eden(t * 1000, look="day"), "hit")
+    shot(2, lambda t: eden(4000 + t * 1000, look="day", title=TITLE, title_a=min(t / 0.25, 1.0)), "hit")
 # it follows your app
 section("App overlays: GIMP")
 shot(3, card("Alt+Tab to GIMP", ["The switcher, then GIMP comes to the front."]), "key")

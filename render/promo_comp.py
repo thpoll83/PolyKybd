@@ -376,10 +376,24 @@ for n, fr in enumerate(FRAMES):
     if ONLY and n not in ONLY:
         continue
     kind = fr["kind"]
-    if kind == "eden" and DAY:
-        img = fit(day_board(screens(fr["state"]), status_of(fr["state"])), day=True)
-    elif kind == "eden":
-        img = fit(lit_board(screens(fr["state"]), coeff(fr["ms"]) * rainbow_level(fr["ms"]), status=status_of(fr["state"])))
+    if kind == "eden":
+        # look: "night" (the rainbow top view), "day" (PK_DAY) or "mix" (night faded into
+        # day by fr["mix"]); zoom: a night framing, moved onto the day view
+        look = fr.get("look", "day" if DAY else "night")
+        z = fr.get("zoom")
+
+        def _night():
+            return fit(lit_board(screens(fr["state"]), coeff(fr["ms"]) * rainbow_level(fr["ms"]),
+                                 status=status_of(fr["state"])), z)
+
+        def _day():
+            return fit(day_board(screens(fr["state"]), status_of(fr["state"])), day_zoom(z), day=True)
+        if look == "night" or not DAY:
+            img = _night()
+        elif look == "day":
+            img = _day()
+        else:
+            img = Image.blend(_night(), _day(), float(fr.get("mix", 0.5)))
     elif kind in ("board", "atlas"):
         key = json.dumps(fr, sort_keys=True)
         if key not in memo:
@@ -412,6 +426,17 @@ for n, fr in enumerate(FRAMES):
             else card("Idle", ["PK_IDLE: the idle loop is missing."])
     if kind == "idle" and fr.get("caption"):
         img = caption(img.copy(), fr["caption"])
+    if fr.get("title"):                           # a title over the picture, on a soft dark band
+        img = img.copy()
+        band = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        dd = ImageDraw.Draw(band)
+        fnt = ImageFont.truetype(FONTB, 104)
+        tw = dd.textlength(fr["title"], font=fnt)
+        dd.rounded_rectangle(((W - tw) / 2 - 60, H / 2 - 90, (W + tw) / 2 + 60, H / 2 + 90), 30,
+                             fill=(0, 0, 0, int(170 * fr.get("title_a", 1.0))))
+        dd.text(((W - tw) / 2, H / 2 - 62), fr["title"], font=fnt,
+                fill=(255, 255, 255, int(255 * fr.get("title_a", 1.0))))
+        img = Image.alpha_composite(img.convert("RGBA"), band).convert("RGB")
     if HUD:                                       # working aid: the section and the time
         img = img.copy()
         d = ImageDraw.Draw(img)
