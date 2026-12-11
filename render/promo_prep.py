@@ -74,7 +74,7 @@ def state(name, keys):
 
 L1 = state("L1", S.layer("_L1").keys)
 # every overlay, hint and the Intl picker sits on layer 1, the layer a board boots on
-for a in ("gimp", "blender_object", "blender_edit_mesh", "gmail", "figma_web", "zeroad"):
+for a in ("gimp", "blender_object", "blender_edit_mesh", "gmail", "figma_web", "excalidraw", "zeroad"):
     state(a, S.app(a, base="_L1").keys)
 state("zeroad_ctrl", S.app("zeroad", "ctrl", base="_L1").keys)
 for code in ("el-GR", "fr-FR", "ja-JP", "de-DE"):
@@ -269,7 +269,7 @@ def board(st, rgb=0.5, zoom=None, ring=None, caption=None):
     return {"kind": "board", "state": st, "rgb": rgb, "zoom": zoom, "ring": ring, "caption": caption}
 
 
-CLIP_IDS = {'Alt+Tab to GIMP': 'gimp_switch', 'GIMP: zoom to the Paintbrush': 'gimp_z_P', 'GIMP: the Paintbrush turns active': 'gimp_on_P', 'GIMP: the Airbrush turns active': 'gimp_on_A', 'GIMP: Ink turns active': 'gimp_on_K_end', 'Alt+Tab to Blender': 'blender_click', 'Tab in Blender': 'blender_tab', 'Alt+Tab to the browser: Gmail': 'gmail_tab', 'Browser tab: Figma': 'figma_tab', 'Alt+Tab to 0 A.D.': 'zeroad_open', '0 A.D.: select units, Ctrl+1': 'zeroad_group', '0 A.D.: a battle': 'zeroad_battle', 'Win+V': 'win_v', 'é lands in the text': 'intl_e', 'The rocket lands in a chat': 'chat_rocket', 'A piano roll': 'piano_roll', 'Claude Code in a terminal': 'claude_prompt', '14:00 → 15:00': 'clock_jump', "GIMP's toolbox": 'gimp_tools'}
+CLIP_IDS = {'Alt+Tab to GIMP': 'gimp_switch', 'GIMP: zoom to the Paintbrush': 'gimp_z_P', 'GIMP: the Paintbrush turns active': 'gimp_on_P', 'GIMP: the Airbrush turns active': 'gimp_on_A', 'GIMP: Ink turns active': 'gimp_on_K_end', 'Alt+Tab to Blender': 'blender_click', 'Tab in Blender': 'blender_tab', 'Alt+Tab to the browser: Gmail': 'gmail_tab', 'Browser tab: Excalidraw': 'excalidraw_tab', 'Alt+Tab to 0 A.D.': 'zeroad_open', '0 A.D.: select units, Ctrl+1': 'zeroad_group', '0 A.D.: a battle': 'zeroad_battle', 'Win+V': 'win_v', 'é lands in the text': 'intl_e', 'The rocket lands in a chat': 'chat_rocket', 'A piano roll': 'piano_roll', 'Claude Code in a terminal': 'claude_prompt', '14:00 → 15:00': 'clock_jump', "GIMP's toolbox": 'gimp_tools'}
 
 
 def card(title, lines):
@@ -360,9 +360,9 @@ for i, (tok, name, title, cbeats) in enumerate(TOOLS):
     shot(cbeats, card(title, [f"Close on the {name} icon: inactive for a moment, then active."]))
 section("App overlays: Blender")
 # closer board views, framed on where each app's icons sit
-BZ = {"keys": ["7,1", "7,3", "8,2", "8,3", "8,4", "8,5", "8,6", "9,3", "9,4", "9,5", "9,6", "9,7"], "pad": 1.25}
+BZ = {"keys": ["7,1", "7,3", "8,2", "8,3", "8,4", "8,5", "8,6"], "pad": 1.3}
 GZ = {"keys": ["1,3", "1,4", "2,1", "2,2", "2,3", "2,4", "3,2", "3,3", "3,4", "3,5", "3,6"], "pad": 1.25}
-FZ = {"keys": ["6,2", "6,3", "6,4", "6,5", "7,1", "7,2", "7,3", "7,4"], "pad": 1.3}
+EZ = {"keys": ["1,1", "1,2", "1,3", "1,4", "1,5", "2,1", "2,2", "2,3", "2,4", "2,5"], "pad": 1.3}
 ESC_Z = {"keys": [POSOF["KC_ESC"]], "pad": 4.5}
 
 
@@ -386,11 +386,11 @@ tap("key_AltTab_blendedit", "blender_edit_mesh", "KC_TAB", "Alt+Tab")
 shot(4, card("Alt+Tab to the browser: Gmail", ["From Blender to Gmail; the switcher shows only these two."]))
 esc_swap("key_Esc_blendedit", "blender_edit_mesh", "Esc: Blender", "key_Esc_gmail", "gmail", "Esc: Gmail")
 flip("gmail", GZ, "Gmail", before="blender_edit_mesh", before_cap="Blender")
-FIGMA_CARD = card("Browser tab: Figma", ["Click the Figma tab."])
-shot(0.66, FIGMA_CARD)                 # the mouse on its way; the click lands 0.33 s into the clip
-shot(2.34, FIGMA_CARD, "key")
-esc_swap("key_Esc_gmail", "gmail", "Esc: Gmail", "key_Esc_figma", "figma_web", "Esc: Figma")
-flip("figma_web", FZ, "Figma", before="gmail", before_cap="Gmail")
+TAB_CARD = card("Browser tab: Excalidraw", ["Click the Excalidraw tab."])
+shot(0.66, TAB_CARD)                   # the mouse on its way; the click lands 0.33 s into the clip
+shot(2.34, TAB_CARD, "key")
+esc_swap("key_Esc_gmail", "gmail", "Esc: Gmail", "key_Esc_excalidraw", "excalidraw", "Esc: Excalidraw")
+flip("excalidraw", EZ, "Excalidraw", before="gmail", before_cap="Gmail")
 section("Games: 0 A.D.")
 shot(3, card("Alt+Tab to 0 A.D.", ["From the browser to the game."]), "key")
 flip("zeroad", LZ, "0 A.D.", before="figma_web", before_cap="Figma")
