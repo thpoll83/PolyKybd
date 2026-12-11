@@ -205,6 +205,18 @@ input, and assigning a colour to the float socket raises an error before the
 render writes anything. Select the sockets by `type == "RGBA"`, as
 `screens.py` and `rgb.clear_flex()` do.
 
+### A layout without a board (`layout_scene.py`)
+
+`layout_scene.py` renders a layout study (`poly_kybd/variations/split72s/`) from copies
+of the 1U key. With `areas` in the keys JSON it cuts the status display, light sensor
+and expansion port holes into the plate with Boolean modifiers.
+
+- ⚠️ **Keep the Boolean cuts after the bevel modifier.** With the cuts first, the bevel
+  (angle limit) left a dark wedge on the plate between two holes 5 mm apart
+  (2026-12-11). The cut edges are then not rounded.
+- `ObjectModifiers.move()` exists in Blender 4.1.1 (added in 3.5). A review finding
+  that says it does not is false (PolyKybd#68).
+
 ### Why VRML and not GLB or STEP
 
 KiCad 9 can export GLB and STEP, but both go through OpenCASCADE, which drops
