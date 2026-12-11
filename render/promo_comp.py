@@ -332,10 +332,70 @@ def _persp_coeffs(src):
     return np.linalg.solve(np.array(A, float), np.array(B, float))
 
 
-# the screen as a camera left of and above the monitor sees it: the top left nearest (larger),
-# cropped so the frame stays full; then the panel's RGB stripes and a soft fall-off
-# nearer at the left and at the top: the left edge and the top edge take less of the screen
-PERSP = _persp_coeffs([(0.065 * W, 0.11 * H), (0.955 * W, 0.03 * H), (0.985 * W, 0.985 * H), (0.04 * W, 0.885 * H)])
+# the screen as a camera left of and above the monitor sees it. PK_SCREEN_CAM="yaw,pitch,dist":
+# the camera turns yaw degrees to the side and pitch degrees down, at dist screen widths from
+# the screen centre. The lens zooms in until the screen fills the frame, so a far camera keeps
+# the angle but the edges converge less.
+def screen_cam(yaw, pitch, dist):
+    a, b = np.radians(yaw), np.radians(pitch)
+    asp = H / W
+    fwd = np.array([np.sin(a) * np.cos(b), np.sin(b), np.cos(a) * np.cos(b)])  # x right, y down, z into screen
+    cam = -fwd * dist
+    right = np.cross(fwd, np.array([0.0, -1.0, 0.0])); right /= np.linalg.norm(right)
+    down = np.cross(fwd, right)
+
+    def proj(x, y):  # screen point in widths, centre at 0
+        d = np.array([x, y, 0.0]) - cam
+        z = d @ fwd
+        return np.array([d @ right / z, d @ down / z])
+    corners = [(-0.5, -asp / 2), (0.5, -asp / 2), (0.5, asp / 2), (-0.5, asp / 2)]
+    q = np.array([proj(*c) for c in corners])
+    # roll the camera so the screen's middle row stays level, like a camera on a tripod
+    e = proj(0.5, 0.0) - proj(-0.5, 0.0)
+    r = -np.arctan2(e[1], e[0])
+    q = q @ np.array([[np.cos(r), np.sin(r)], [-np.sin(r), np.cos(r)]])
+    # source pixel -> image plane homography, to map the chosen output rect back
+    src_px = [(0, 0), (W, 0), (W, H), (0, H)]
+    A, B = [], []
+    for (u, v), (x, y) in zip(src_px, q):
+        A.append([u, v, 1, 0, 0, 0, -x * u, -x * v]); B.append(x)
+        A.append([0, 0, 0, u, v, 1, -y * u, -y * v]); B.append(y)
+    h = np.append(np.linalg.solve(np.array(A), np.array(B)), 1).reshape(3, 3)
+    hi = np.linalg.inv(h)
+
+    def inside(pts):
+        for i in range(4):
+            p0, p1 = q[i], q[(i + 1) % 4]
+            e = p1 - p0
+            if np.any(e[0] * (pts[:, 1] - p0[1]) - e[1] * (pts[:, 0] - p0[0]) < -1e-9):
+                return False
+        return True
+    # the largest 16:9 rectangle inside the projected screen
+    best = None
+    lo_, hi_ = q.min(0), q.max(0)
+    for cx in np.linspace(lo_[0], hi_[0], 61):
+        for cy in np.linspace(lo_[1], hi_[1], 61):
+            lo, up = 0.0, (hi_[0] - lo_[0])
+            if best and not inside(np.array([[cx - best[0] / 2, cy - best[0] * asp / 2], [cx + best[0] / 2, cy - best[0] * asp / 2],
+                                             [cx + best[0] / 2, cy + best[0] * asp / 2], [cx - best[0] / 2, cy + best[0] * asp / 2]])):
+                continue
+            for _ in range(30):
+                w = (lo + up) / 2
+                pts = np.array([[cx - w / 2, cy - w * asp / 2], [cx + w / 2, cy - w * asp / 2],
+                                [cx + w / 2, cy + w * asp / 2], [cx - w / 2, cy + w * asp / 2]])
+                lo, up = (w, up) if inside(pts) else (lo, w)
+            if best is None or lo > best[0]:
+                best = (lo, cx, cy)
+    w, cx, cy = best
+    out = []
+    for x, y in [(cx - w / 2, cy - w * asp / 2), (cx + w / 2, cy - w * asp / 2), (cx + w / 2, cy + w * asp / 2), (cx - w / 2, cy + w * asp / 2)]:
+        u, v, t = hi @ np.array([x, y, 1.0])
+        out.append((u / t, v / t))
+    return out
+
+
+SCREEN_CAM = [float(v) for v in os.environ.get("PK_SCREEN_CAM", "30,18,8.0").split(",")]
+PERSP = _persp_coeffs(screen_cam(*SCREEN_CAM))
 _xs = np.arange(W) % 3
 STRIPES = np.ones((1, W, 3), np.float32) * 0.86
 for c in range(3):
