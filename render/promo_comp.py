@@ -17,6 +17,7 @@ scene each typed key's switch sound placed and pitched by where the key sits.
 import json
 import math
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -451,6 +452,7 @@ for n, fr in enumerate(FRAMES):
 if ONLY:
     for n in sorted(ONLY):
         os.replace(os.path.join(tmp, f"{n:05d}.png"), OUT[:-4] + f"_{n}.png")
+    shutil.rmtree(tmp, ignore_errors=True)
     sys.exit(0)
 total = len(FRAMES) / FPS
 
@@ -511,3 +513,4 @@ subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-framerate", str(FPS), "-
                 "-i", os.path.join(tmp, "a.wav"), "-c:v", "libx264", "-crf", "20", "-pix_fmt", "yuv420p",
                 "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", OUT], check=True)
 print("wrote", OUT, len(FRAMES), "frames")
+shutil.rmtree(tmp, ignore_errors=True)            # a full run leaves gigabytes of PNG frames
