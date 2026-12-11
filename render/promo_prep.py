@@ -359,21 +359,38 @@ for i, (tok, name, title, cbeats) in enumerate(TOOLS):
             POSOF[tok] if snd else None)
     shot(cbeats, card(title, [f"Close on the {name} icon: inactive for a moment, then active."]))
 section("App overlays: Blender")
+# closer board views, framed on where each app's icons sit
+BZ = {"keys": ["7,1", "7,3", "8,2", "8,3", "8,4", "8,5", "8,6", "9,3", "9,4", "9,5", "9,6", "9,7"], "pad": 1.25}
+GZ = {"keys": ["1,3", "1,4", "2,1", "2,2", "2,3", "2,4", "3,2", "3,3", "3,4", "3,5", "3,6"], "pad": 1.25}
+FZ = {"keys": ["6,2", "6,3", "6,4", "6,5", "7,1", "7,2", "7,3", "7,4"], "pad": 1.3}
+ESC_Z = {"keys": [POSOF["KC_ESC"]], "pad": 4.5}
+
+
+def esc_swap(before_still, before_st, before_cap, still, st, cap):
+    """ESC carries the program mark: the old one for a moment, then the new one
+    (PK_STILLS key_Esc_*.png)."""
+    shot(1, lambda t: {**board(before_st, zoom=ESC_Z, caption=before_cap), "still": before_still, "push": t})
+    shot(4, lambda t: {**board(st, zoom=ESC_Z, caption=cap), "still": still, "push": 0.5 + t})
+
+
 tap("key_AltTab_gimp", "gimp", "KC_TAB", "Alt+Tab")
 shot(4, card("Alt+Tab to Blender", ["From GIMP to Blender; the switcher shows only these two."]))
-# ESC carries the program mark: GIMP's for a moment, then Blender's (PK_STILLS key_Esc_*.png)
-ESC_Z = {"keys": [POSOF["KC_ESC"]], "pad": 4.5}
-shot(1, lambda t: {**board("gimp", zoom=ESC_Z, caption="Esc: GIMP"), "still": "key_Esc_gimp", "push": t})
-shot(4, lambda t: {**board("blender_object", zoom=ESC_Z, caption="Esc: Blender"), "still": "key_Esc_blender", "push": 0.5 + t})
-flip("blender_object", RZ, "Blender", before="gimp", before_cap="GIMP")
+esc_swap("key_Esc_gimp", "gimp", "Esc: GIMP", "key_Esc_blender", "blender_object", "Esc: Blender")
+flip("blender_object", BZ, "Blender", before="gimp", before_cap="GIMP")
 tap("key_Tab_blender", "blender_object", "KC_TAB", "Tab: edit mode")
 shot(2, card("Tab in Blender", ["Object mode to edit mode."]))
-shot(3, board("blender_edit_mesh", zoom=RZ, caption="Blender: edit mode"), "hit")
+# a moment on the object-mode keys before they change to the edit-mode set
+flip("blender_edit_mesh", BZ, "Blender: edit mode", before="blender_object", before_cap="Blender: object mode")
 section("App overlays: websites")
-shot(3, card("Alt+Tab to the browser: Gmail", ["From Blender to Gmail."]), "key")
-flip("gmail", LZ, "Gmail", before="blender_edit_mesh", before_cap="Blender")
-shot(1, card("Browser tab: Figma", ["Click the Figma tab."]), "key")
-flip("figma_web", RZ, "Figma", before="gmail", before_cap="Gmail")
+tap("key_AltTab_blendedit", "blender_edit_mesh", "KC_TAB", "Alt+Tab")
+shot(4, card("Alt+Tab to the browser: Gmail", ["From Blender to Gmail; the switcher shows only these two."]))
+esc_swap("key_Esc_blendedit", "blender_edit_mesh", "Esc: Blender", "key_Esc_gmail", "gmail", "Esc: Gmail")
+flip("gmail", GZ, "Gmail", before="blender_edit_mesh", before_cap="Blender")
+FIGMA_CARD = card("Browser tab: Figma", ["Click the Figma tab."])
+shot(0.66, FIGMA_CARD)                 # the mouse on its way; the click lands 0.33 s into the clip
+shot(2.34, FIGMA_CARD, "key")
+esc_swap("key_Esc_gmail", "gmail", "Esc: Gmail", "key_Esc_figma", "figma_web", "Esc: Figma")
+flip("figma_web", FZ, "Figma", before="gmail", before_cap="Gmail")
 section("Games: 0 A.D.")
 shot(3, card("Alt+Tab to 0 A.D.", ["From the browser to the game."]), "key")
 flip("zeroad", LZ, "0 A.D.", before="figma_web", before_cap="Figma")
