@@ -177,6 +177,64 @@ lo = mathutils.Vector([min(w[i] for w in ws) for i in range(3)])
 hi = mathutils.Vector([max(w[i] for w in ws) for i in range(3)])
 print("decals bbox", lo, hi)
 tgt.location = (lo.x + fx * (hi.x - lo.x), lo.y + fy * (hi.y - lo.y), hi.z)
+def key_place(label):
+    """(half root, x, y, rotation) of a key, root-local mm, as screens.keys places it."""
+    import numpy as np
+    import keymatch
+    s_ = "left" if int(label.split(",")[0]) < 5 else "right"
+    r_, b_ = half(s_)
+    kb = textured_parts.board_keys(b_)
+    (tx, ty), _dz = textured_parts.fit(r_, kb)
+    kle = [k for k in keymatch.kle_keys(screens.KLE) if (int(k[0].split(",")[0]) < 5) == (s_ == "left")]
+    labels, _ = keymatch.match(np.array([[x, -y] for x, y, _ in kb]), kle)
+    x, y, rot = kb[labels.index(label)]
+    return r_, x + tx, y + ty, rot
+
+
+def press_key(label, depth_mm):
+    """Push a key's moving stack (cap, stem, display, decal) down by depth_mm (eden_view.py's
+    press, for a close-up): every vertex inside the cap's footprint no lower than the stack."""
+    import numpy as np
+    root_, x, y, r = key_place(label)
+    inv = root_.matrix_world.inverted()
+    sel, zmin = [], None
+    for o in [o for o in root_.children_recursive if o.type == "MESH" and not o.hide_render]:
+        m = np.array(inv @ o.matrix_world)
+        co = np.empty(len(o.data.vertices) * 3)
+        o.data.vertices.foreach_get("co", co)
+        co = co.reshape(-1, 3)
+        loc = co @ m[:3, :3].T + m[:3, 3]
+        d = loc[:, :2] - (x, y)
+        a_ = math.radians(-r)
+        u = d[:, 0] * math.cos(a_) - d[:, 1] * math.sin(a_)
+        v = d[:, 0] * math.sin(a_) + d[:, 1] * math.cos(a_)
+        inside = (abs(u) < 19.05 / 2 - 0.4) & (abs(v) < 19.05 / 2 - 0.4)
+        if not inside.any():
+            continue
+        if o.active_material and o.active_material.get("pk_role") in (
+                "keycap glass", "stem", "display face", "display decal"):
+            z0 = loc[inside, 2].min()
+            zmin = z0 if zmin is None else min(zmin, z0)
+        sel.append((o, m, loc, inside))
+    assert zmin is not None, f"no keycap glass under {label}"
+    for o, m, loc, inside in sel:
+        mv = inside & (loc[:, 2] >= zmin - 0.05)
+        if not mv.any():
+            continue
+        if o.data.users > 1:
+            o.data = o.data.copy()
+        loc2 = loc.copy()
+        loc2[mv, 2] -= depth_mm
+        mi = np.linalg.inv(m)
+        o.data.vertices.foreach_set("co", (loc2 @ mi[:3, :3].T + mi[:3, 3]).ravel())
+        o.data.update()
+    print("press", label, depth_mm, "mm,", len(sel), "meshes")
+
+
+if os.environ.get("PK_PRESS"):                     # "row,col:mm[;...]": keys held down
+    for _p in os.environ["PK_PRESS"].split(";"):
+        _l, _mm = _p.split(":")
+        press_key(_l, float(_mm))
 AIM = os.environ.get("PK_AIM_KEY")                 # "row,col": aim at that key's display instead (a close-up);
 if AIM:                                            # fx, fy then shift the aim by that many key pitches (19 mm)
     import numpy as np
