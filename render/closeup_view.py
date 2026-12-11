@@ -40,6 +40,29 @@ a = sys.argv[sys.argv.index("--") + 1:]
 out, samples, width, atlas = os.path.abspath(a[0]), int(a[1]), int(a[2]), a[3]
 fx, fy, dist, elev, yaw, lens = map(float, a[4:10])
 aperture = float(a[10]) if len(a) > 10 else 0.0
+if os.environ.get("PK_PRESS") and os.environ.get("PK_PRESS_INVERT", "1") == "1":
+    # a held key shows its display inverted, as the firmware does: a copy of the atlas with
+    # those cells inverted (the legend colour becomes the background), from a temp folder
+    import json as _json, tempfile as _tf
+    import numpy as _np
+    from PIL import Image as _Image
+    _tex = os.path.join(os.path.dirname(os.path.abspath(__file__)), "textures")
+    _j = _json.load(open(os.path.join(_tex, atlas + ".json"), encoding="utf-8"))
+    _px = _np.asarray(_Image.open(os.path.join(_tex, atlas + ".png")).convert("RGB")).astype(_np.float32)
+    _cw, _ch = _j["cell"]
+    for _p in os.environ["PK_PRESS"].split(";"):
+        _c = _j["keys"].get(_p.split(":")[0].strip())
+        if _c is None:
+            continue
+        _cell = _px[_c[1]:_c[1] + _ch, _c[0]:_c[0] + _cw]
+        _lum = _cell.max(axis=2)
+        _fg = _cell.reshape(-1, 3)[_lum.argmax()] if _lum.max() > 0 else _np.full(3, 255.0)
+        _px[_c[1]:_c[1] + _ch, _c[0]:_c[0] + _cw] = (1 - _lum / max(_lum.max(), 1))[..., None] * _fg
+    _d = _tf.mkdtemp(prefix="pk_press_")
+    _name = os.path.basename(atlas) + "_pressed"
+    _Image.fromarray(_px.clip(0, 255).astype(_np.uint8)).save(os.path.join(_d, _name + ".png"))
+    _json.dump(_j, open(os.path.join(_d, _name + ".json"), "w"))
+    atlas = os.path.join(_d, _name)                # absolute: os.path.join(TEX, atlas) keeps it
 
 
 sc = bpy.context.scene

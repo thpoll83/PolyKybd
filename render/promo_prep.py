@@ -326,7 +326,13 @@ else:                 # the whole board, the title over it
     shot(2, lambda t: eden(4000 + t * 1000, look="day", over_title=TITLE, title_a=min(t / 0.25, 1.0)), "hit")
 # it follows your app
 section("App overlays: GIMP")
-shot(3, card("Alt+Tab to GIMP", ["From the file manager to GIMP."]), "key")
+# Tab close up and pressed (PK_STILLS key_Tab.png / key_Tab_down.png), then the switch
+TAB_Z = {"keys": [POSOF["KC_TAB"]], "pad": 4.5}
+for beats, down, t0, snd in ((1, False, 0.0, None), (0.5, True, 0.5, "type"), (0.5, False, 0.75, None)):
+    shot(beats, lambda t, down=down, t0=t0: {**board(L1, zoom=TAB_Z, caption="Alt+Tab"),
+                                             "still": "key_Tab" + ("_down" if down else ""), "push": (t0 + t) / 1.0},
+         snd, POSOF["KC_TAB"] if snd else None)
+shot(3, card("Alt+Tab to GIMP", ["From the file manager to GIMP."]))
 BRUSH = [POSOF[t] for t in ("KC_Y", "KC_P", "KC_N", "KC_K")]
 flip("gimp", {"keys": BRUSH, "pad": 1.45}, "GIMP: the tools on their keys")
 # then three tools, no mouse: a close zoom on the first tool's icon in GIMP; for each tool its
