@@ -283,7 +283,7 @@ if not RGB or RGB_STUDIO:                          # the studio set: floor, wind
         _w.inputs[0].default_value = (float(wl), float(wl), float(wl), 1)
     # PK_WINDOW="azimuth,elevation,energy[,softness_deg,distance[,u,v]]": a sun through a window frame
     # nobody sees; its bars cast soft shadows. Several windows: separate them with ";", and give
-    # PK_WINDOW_PANES ("nx,ny,pane_m,bar_m[,wall_m[,inner_bar_m]]") the same number of ";" parts (or one for all).
+    # PK_WINDOW_PANES ("nx,ny,pane_m,bar_m[,wall_m[,inner_h_m[,inner_v_m]]]") the same number of ";" parts (or one for all).
     wins = [w for w in os.environ.get("PK_WINDOW", "").split(";") if w.strip()]
     panes_ = os.environ.get("PK_WINDOW_PANES", "3,2,0.14,0.018").split(";")
     def floor_at(u_, v_):
@@ -332,9 +332,10 @@ if not RGB or RGB_STUDIO:                          # the studio set: floor, wind
             _p = [float(v) for v in _ps.split(",")]
             nx, ny, pane, bar = int(_p[0]), int(_p[1]), _p[2], _p[3]
             W_, H_ = nx * pane, ny * pane
-            mid = _p[5] if len(_p) > 5 else bar        # 6th value: the inner bars' width (the cross)
-            bars = [(-W_ / 2 + i * pane, 0, bar if i in (0, nx) else mid, H_ + bar) for i in range(nx + 1)]
-            bars += [(0, -H_ / 2 + j * pane, W_ + bar, bar if j in (0, ny) else mid) for j in range(ny + 1)]
+            mid_h = _p[5] if len(_p) > 5 else bar      # 6th value: the inner horizontal bar's width,
+            mid_v = _p[6] if len(_p) > 6 else bar      # 7th: the inner vertical bars' width
+            bars = [(-W_ / 2 + i * pane, 0, bar if i in (0, nx) else mid_v, H_ + bar) for i in range(nx + 1)]
+            bars += [(0, -H_ / 2 + j * pane, W_ + bar, bar if j in (0, ny) else mid_h) for j in range(ny + 1)]
             if len(_p) > 4 and _p[4] > 0:          # 5th value: a wall that wide around the opening, so
                 ww = _p[4]                         # the sun only comes in through the window
                 bars += [(0, H_ / 2 + ww / 2, W_ + 2 * ww, ww), (0, -H_ / 2 - ww / 2, W_ + 2 * ww, ww),
