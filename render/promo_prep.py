@@ -326,12 +326,17 @@ else:                 # the whole board, the title over it
     shot(2, lambda t: eden(4000 + t * 1000, look="day", over_title=TITLE, title_a=min(t / 0.25, 1.0)), "hit")
 # it follows your app
 section("App overlays: GIMP")
-# Tab close up and pressed (PK_STILLS key_Tab.png / key_Tab_down.png), then the switch
-TAB_Z = {"keys": [POSOF["KC_TAB"]], "pad": 4.5}
-for beats, down, t0, snd in ((1, False, 0.0, None), (0.5, True, 0.5, "type"), (0.5, False, 0.75, None)):
-    shot(beats, lambda t, down=down, t0=t0: {**board(L1, zoom=TAB_Z, caption="Alt+Tab"),
-                                             "still": "key_Tab" + ("_down" if down else ""), "push": (t0 + t) / 1.0},
-         snd, POSOF["KC_TAB"] if snd else None)
+def tap(still, st, tok, caption, pre=1):
+    """A key close up (PK_STILLS <still>.png), a short tap down (<still>_down.png, its
+    display inverted) and up again; the board zoomed on the key without the stills."""
+    z_ = {"keys": [POSOF[tok]], "pad": 4.5}
+    for beats, down, t0, snd in ((pre, False, 0.0, None), (0.5, True, pre / 2, "type"), (0.5, False, pre / 2 + 0.25, None)):
+        shot(beats, lambda t, down=down, t0=t0: {**board(st, zoom=z_, caption=caption),
+                                                 "still": still + ("_down" if down else ""), "push": t0 + t},
+             snd, POSOF[tok] if snd else None)
+
+
+tap("key_Tab", L1, "KC_TAB", "Alt+Tab")        # Tab, then the switch
 shot(3, card("Alt+Tab to GIMP", ["From the file manager to GIMP."]))
 BRUSH = [POSOF[t] for t in ("KC_Y", "KC_P", "KC_N", "KC_K")]
 flip("gimp", {"keys": BRUSH, "pad": 1.45}, "GIMP: the tools on their keys")
@@ -354,9 +359,15 @@ for i, (tok, name, title, cbeats) in enumerate(TOOLS):
             POSOF[tok] if snd else None)
     shot(cbeats, card(title, [f"Close on the {name} icon: inactive for a moment, then active."]))
 section("App overlays: Blender")
-shot(3, card("Alt+Tab to Blender", ["From GIMP to Blender."]), "key")
+tap("key_Tab_gimp", "gimp", "KC_TAB", "Alt+Tab")
+shot(4, card("Alt+Tab to Blender", ["From GIMP to Blender; the switcher shows only these two."]))
+# ESC carries the program mark: GIMP's for a moment, then Blender's (PK_STILLS key_Esc_*.png)
+ESC_Z = {"keys": [POSOF["KC_ESC"]], "pad": 4.5}
+shot(1, lambda t: {**board("gimp", zoom=ESC_Z, caption="Esc: GIMP"), "still": "key_Esc_gimp", "push": t})
+shot(4, lambda t: {**board("blender_object", zoom=ESC_Z, caption="Esc: Blender"), "still": "key_Esc_blender", "push": 0.5 + t})
 flip("blender_object", RZ, "Blender", before="gimp", before_cap="GIMP")
-shot(1, card("Tab in Blender", ["Object mode to edit mode."]), "key")
+tap("key_Tab_blender", "blender_object", "KC_TAB", "Tab: edit mode")
+shot(2, card("Tab in Blender", ["Object mode to edit mode."]))
 shot(3, board("blender_edit_mesh", zoom=RZ, caption="Blender: edit mode"), "hit")
 section("App overlays: websites")
 shot(3, card("Alt+Tab to the browser: Gmail", ["From Blender to Gmail."]), "key")

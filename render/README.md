@@ -512,8 +512,8 @@ sharp:
 | `gimp_on_P` | 1.5 s | close on the Paintbrush icon: 0.5 s inactive, then active |
 | `gimp_on_A` | 1.5 s | the same on the Airbrush icon |
 | `gimp_on_K_end` | 2.5 s | the same on the Ink icon, then out to the whole window |
-| `blender_click` | 1.5 s | Alt+Tab from GIMP to Blender (object mode) |
-| `blender_tab` | 0.5 s | Tab: object mode to edit mode |
+| `blender_click` | 2 s | Alt+Tab from GIMP to Blender (object mode); the switcher shows only GIMP and Blender |
+| `blender_tab` | 0.6 s | Tab: object mode to edit mode, the change about 0.2 s in |
 | `gmail_tab` | 1.5 s | Alt+Tab from Blender to the browser on the Gmail tab (no real mail) |
 | `figma_tab` | 0.5 s | a click on the Figma tab |
 | `zeroad_open` | 1.5 s | Alt+Tab from the browser to 0 A.D. on a battle map |
