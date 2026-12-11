@@ -501,11 +501,17 @@ docker run --rm --user "$(id -u):$(id -g)" -v "$PWD":/work polykybd-render promo
 The desktop shots are clips you record; until one exists, its slot shows a card that names
 it. Put them in `render/promo_clips/` as `<id>.mp4` (1920x1080 or larger, 60 fps; the
 clip plays from its first frame, so start it about 0.2 s before the change; for an Alt+Tab,
-about 0.25 s before the switcher shows):
+about 0.25 s before the switcher shows). The four `gimp_z_*` clips have no mouse: they are
+zooms over still screenshots of GIMP taken at twice the screen size, so the close view stays
+sharp:
 
 | id | length | what to record |
 |---|---|---|
 | `gimp_switch` | 1.5 s | Alt+Tab from a text editor: the switcher with window previews, then GIMP |
+| `gimp_z_P` | 1.5 s | the GIMP window, a fast zoom close onto the Paintbrush icon (Crop still active) |
+| `gimp_z_P_A` | 2 s | close on the Paintbrush icon, now active; a fast hop out and back in onto the Airbrush icon |
+| `gimp_z_A_K` | 2 s | the same from the Airbrush (active) to the Ink icon |
+| `gimp_z_K_end` | 2 s | close on the Ink icon, active; out to the whole window |
 | `blender_click` | 1.5 s | Alt+Tab from GIMP to Blender (object mode) |
 | `blender_tab` | 0.5 s | Tab: object mode to edit mode |
 | `gmail_tab` | 1.5 s | Alt+Tab from Blender to the browser on the Gmail tab (no real mail) |
