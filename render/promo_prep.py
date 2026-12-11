@@ -287,7 +287,7 @@ def board(st, rgb=0.5, zoom=None, ring=None, caption=None):
     return {"kind": "board", "state": st, "rgb": rgb, "zoom": zoom, "ring": ring, "caption": caption}
 
 
-CLIP_IDS = {'Alt+Tab to GIMP': 'gimp_switch', 'GIMP: zoom to the Paintbrush': 'gimp_z_P', 'GIMP: the Paintbrush turns active': 'gimp_on_P', 'GIMP: the Airbrush turns active': 'gimp_on_A', 'GIMP: Ink turns active': 'gimp_on_K_end', 'Alt+Tab to Blender': 'blender_click', 'Tab in Blender': 'blender_tab', 'Alt+Tab to the browser: Gmail': 'gmail_tab', 'Browser tab: Excalidraw': 'excalidraw_tab', 'Alt+Tab to 0 A.D.': 'zeroad_open', '0 A.D.: select units': 'zeroad_group', '0 A.D.: a battle': 'zeroad_battle', 'Super+V': 'super_v', 'é lands in the text': 'intl_e', 'The rocket lands in a chat': 'chat_rocket', 'A piano roll': 'piano_roll', 'Claude Code in a terminal': 'claude_prompt', '14:00 → 15:00': 'clock_jump', "GIMP's toolbox": 'gimp_tools'}
+CLIP_IDS = {'Alt+Tab to GIMP': 'gimp_switch', 'GIMP: zoom to the Paintbrush': 'gimp_z_P', 'GIMP: the Paintbrush turns active': 'gimp_on_P', 'GIMP: the Airbrush turns active': 'gimp_on_A', 'GIMP: Ink turns active': 'gimp_on_K_end', 'Alt+Tab to Blender': 'blender_click', 'Tab in Blender': 'blender_tab', 'Alt+Tab to the browser: Gmail': 'gmail_tab', 'Browser tab: Excalidraw': 'excalidraw_tab', 'Alt+Tab to 0 A.D.': 'zeroad_open', '0 A.D.: select units': 'zeroad_group', '0 A.D.: a battle': 'zeroad_battle', '0 A.D.: group 1': 'zeroad_selected', 'Alt+Tab to the browser': 'zeroad_to_ff', 'Alt+Tab to the text editor': 'gmail_to_editor', 'Super+V': 'super_v', 'é lands in the text': 'intl_e', 'The rocket lands in a chat': 'chat_rocket', 'A piano roll': 'piano_roll', 'Claude Code in a terminal': 'claude_prompt', '14:00 → 15:00': 'clock_jump', "GIMP's toolbox": 'gimp_tools'}
 
 
 def card(title, lines):
@@ -357,7 +357,7 @@ def tap(still, st, tok, caption, pre=0.6):
 tap("key_AltTab_l1", L1, "KC_TAB", "Alt+Tab", pre=1)  # Alt held, Tab tapped, then the switch
 shot(3, card("Alt+Tab to GIMP", ["From the file manager to GIMP."]))
 BRUSH = [POSOF[t] for t in ("KC_Y", "KC_P", "KC_N", "KC_K")]
-flip("gimp", {"keys": BRUSH, "pad": 1.45}, "GIMP: the tools on their keys")
+flip("gimp", {"keys": BRUSH, "pad": 1.45}, "GIMP: the tools on their keys", plain=0.6)   # the keys change as GIMP shows
 # then three tools, no mouse: a close zoom on the first tool's icon in GIMP; for each tool its
 # key close up and pressed (3D close-up renders, PK_STILLS key_<letter>.png /
 # key_<letter>_down.png; the zoomed board without them), then GIMP close on that icon, still
@@ -370,7 +370,7 @@ for i, (tok, name, title, cbeats) in enumerate(TOOLS):
     zoom_ = {"keys": [POSOF[tok]], "pad": 4.5}
     # the first tool explains the idea; after it the pace picks up (a shorter look before
     # and after the press)
-    pre, post = (2, 1.5) if i == 0 else (0.6, 0.8)
+    pre, post = (2, 1.0) if i == 0 else (0.6, 0.8)
     # the key: up, a short tap down (its click), up again; one slow push-in over all three
     for beats, down, t0, snd in ((pre, False, 0.0, None), (0.5, True, pre / 2, "type"), (post, False, pre / 2 + 0.25, None)):
         shot(beats, lambda t, tok=tok, name=name, zoom_=zoom_, down=down, t0=t0: {
@@ -386,11 +386,11 @@ EZ = {"keys": ["1,1", "1,2", "1,3", "1,4", "1,5", "2,1", "2,2", "2,3", "2,4", "2
 ESC_Z = {"keys": [POSOF["KC_ESC"]], "pad": 4.5}
 
 
-def esc_swap(before_still, before_st, before_cap, still, st, cap):
+def esc_swap(before_still, before_st, before_cap, still, st, cap, hold=2.4):
     """ESC carries the program mark: the old one for a moment, then the new one
     (PK_STILLS key_Esc_*.png)."""
     shot(0.8, lambda t: {**board(before_st, zoom=ESC_Z, caption=before_cap), "still": before_still, "push": t})
-    shot(2.4, lambda t: {**board(st, zoom=ESC_Z, caption=cap), "still": still, "push": 0.4 + t})
+    shot(hold, lambda t: {**board(st, zoom=ESC_Z, caption=cap), "still": still, "push": 0.4 + t})
 
 
 def flip_fast(state, zoom, caption, before, before_cap):
@@ -400,12 +400,13 @@ def flip_fast(state, zoom, caption, before, before_cap):
 
 tap("key_AltTab_gimp", "gimp", "KC_TAB", "Alt+Tab")
 shot(3.2, card("Alt+Tab to Blender", ["From GIMP to Blender; the switcher shows only these two."]))
-esc_swap("key_Esc_gimp", "gimp", "Esc: GIMP", "key_Esc_blender", "blender_object", "Esc: Blender")
+esc_swap("key_Esc_gimp", "gimp", "Esc: GIMP", "key_Esc_blender", "blender_object", "Esc: Blender", hold=3.6)
 flip_fast("blender_object", BZ, "Blender", before="gimp", before_cap="GIMP")
 tap("key_Tab_blender", "blender_object", "KC_TAB", "Tab: edit mode")
 shot(1.4, card("Tab in Blender", ["Object mode to edit mode."]))
 # a moment on the object-mode keys before they change to the edit-mode set
-flip_fast("blender_edit_mesh", BZ, "Blender: edit mode", before="blender_object", before_cap="Blender: object mode")
+BZ2 = {"keys": ["7,2", "7,3", "7,4", "8,2", "8,3", "8,4"], "pad": 1.1}   # closer: the keys that change with the mode
+flip_fast("blender_edit_mesh", BZ2, "Blender: edit mode", before="blender_object", before_cap="Blender: object mode")
 section("App overlays: websites")
 tap("key_AltTab_blendedit", "blender_edit_mesh", "KC_TAB", "Alt+Tab")
 shot(3.2, card("Alt+Tab to the browser: Gmail", ["From Blender to Gmail; the switcher shows only these two."]))
@@ -426,29 +427,33 @@ def sfx(path, dt=0.0, gain=1.0, **kw):
 
 ZZ = {"keys": ["0,1", "0,2", "0,3", "0,4", "0,5", "0,6", "1,1", "1,2", "1,3", "1,4", "1,5", "2,1", "2,2", "2,3"], "pad": 1.2}
 tap("key_AltTab_excalidraw", "excalidraw", "KC_TAB", "Alt+Tab")
-# the game's own daytime ambience from the moment it shows (audio/zeroad, CC BY-SA 3.0)
-sfx("audio/zeroad/day_temperate_gen_01.wav", dt=1.2, gain=0.45, dur=13.0, fade=0.8)
-shot(3.2, card("Alt+Tab to 0 A.D.", ["From the browser to the game; the switcher shows only these two."]))
+# the switch lands in the battle (zeroad_open ends on the battle's first frame)
+shot(2.5, card("Alt+Tab to 0 A.D.", ["From the browser to the game; the switcher shows only these two."]))
+# the game's own sounds (audio/zeroad, CC BY-SA 3.0): daytime ambience under the scene,
+# the battle cry, clashes and falls spread over the stereo field
+sfx("audio/zeroad/day_temperate_gen_01.wav", dt=0.0, gain=0.45, dur=14.0, fade=0.8)
+_rng = np.random.default_rng(3)
+sfx("audio/zeroad/civ_male_attack_10.wav", dt=0.05, gain=0.8, pan=-0.2)
+_hits = ([f"sword_attack_0{i}" for i in range(1, 7)] + [f"swordhit_1{i}" for i in range(5)]
+         + [f"spear_attack_0{i}" for i in range(1, 5)])
+_t = 0.15
+while _t < 2.4:
+    sfx(f"audio/zeroad/{_rng.choice(_hits)}.wav", dt=_t, gain=float(_rng.uniform(0.35, 0.7)), pan=float(_rng.uniform(-0.7, 0.7)))
+    _t += float(_rng.uniform(0.09, 0.22))
+for _i, _dt in enumerate((0.8, 1.5)):
+    sfx(f"audio/zeroad/male_death_0{_i + 1}.wav", dt=_dt, gain=0.45, pan=float(_rng.uniform(-0.6, 0.6)))
+shot(5, card("0 A.D.: a battle", ["Camera moves over the fight."]))
 esc_swap("key_Esc_excalidraw", "excalidraw", "Esc: Excalidraw", "key_Esc_zeroad", "zeroad", "Esc: 0 A.D.")
 flip_fast("zeroad", ZZ, "0 A.D.", before="excalidraw", before_cap="Excalidraw")
 sfx("audio/zeroad/civ_male_yes_1.wav", dt=1.0, gain=0.9)
 shot(3.4, card("0 A.D.: select units", ["A box around the spearmen selects them."]))
 # Ctrl held shows the save-group keys; 1 saves the selection as group 1
 tap("key_Ctrl1_zeroad", "zeroad_ctrl", "KC_1", "Ctrl+1: group 1")
-sfx("audio/zeroad/civ_male_Asyouwish_1.wav", dt=-0.4, gain=0.9)
-# the fight, with the game's battle cry, clashes and falls, spread over the stereo field
-_rng = np.random.default_rng(3)
-sfx("audio/zeroad/civ_male_attack_10.wav", dt=0.1, gain=0.8, pan=-0.2)
-_hits = ([f"sword_attack_0{i}" for i in range(1, 7)] + [f"swordhit_1{i}" for i in range(5)]
-         + [f"spear_attack_0{i}" for i in range(1, 5)])
-_t = 0.35
-while _t < 2.3:
-    sfx(f"audio/zeroad/{_rng.choice(_hits)}.wav", dt=_t, gain=float(_rng.uniform(0.35, 0.7)), pan=float(_rng.uniform(-0.7, 0.7)))
-    _t += float(_rng.uniform(0.09, 0.22))
-for _i, _dt in enumerate((0.9, 1.6)):
-    sfx(f"audio/zeroad/male_death_0{_i + 1}.wav", dt=_dt, gain=0.45, pan=float(_rng.uniform(-0.6, 0.6)))
-shot(5, card("0 A.D.: a battle", ["Camera moves over the fight."]))
+sfx("audio/zeroad/civ_male_Asyouwish_1.wav", dt=0.1, gain=0.9)
+shot(4, card("0 A.D.: group 1", ["The saved units, selected in the game."]))
 section("Shortcut hints")
+tap("key_AltTab_zeroad", "zeroad", "KC_TAB", "Alt+Tab")
+shot(3.2, card("Alt+Tab to the browser", ["From the game back to Gmail; the switcher shows only these two."]))
 # On the KDE desktop: Super (Meta) held shows the OS hints, among them the clipboard
 # popup on V (features/hints/os_hints.c); Meta+V opens KDE's clipboard history (Klipper)
 HZ = {"keys": ["2,3", "3,5", "6,5", "7,4", "9,5", "9,6"], "pad": 1.15}
@@ -456,11 +461,15 @@ flip_fast("kde_hints", HZ, "Super held: shortcut hints", before=L1, before_cap="
 tap("key_SuperV", "kde_hints", "KC_V", "Super+V", pre=0.8)
 shot(4.6, card("Super+V", ["KDE's clipboard history (Klipper) opens."]))
 section("Languages")
-shot(2, board(L1, zoom=LZ, caption="English (US)"))
+LGZ = {"keys": ["1,1", "1,5", "3,1", "3,5"], "pad": 1.2}    # the letters, close
+shot(2, board(L1, zoom=LGZ, caption="English (US)"))
 for code, cap in (("el-GR", "Ελληνικά"), ("fr-FR", "Français"), ("ja-JP", "日本語"), ("de-DE", "Deutsch")):
-    shot(3, board(code, zoom=LZ, caption=cap), "hit")
-flip("intl_e", (0.26, 0.42, 2.4), "Intl held: é è ê ë")
-shot(2, card("é lands in the text", ["A text editor; the accented letter appears."]), "key")
+    shot(2.4, board(code, zoom=LGZ, caption=cap), "hit")
+tap("key_AltTab_gmail", "gmail", "KC_TAB", "Alt+Tab")
+shot(3.2, card("Alt+Tab to the text editor", ["From Gmail to a text editor; the switcher shows only these two."]))
+# Intl held shows the picker for e on the number row; 2 then types é
+tap("key_IntlE", "intl_e", "KC_2", "Intl held, 2: é", pre=0.8)
+shot(3, card("é lands in the text", ["A text editor; the accented letter appears."]))
 section("Emoji search")
 q = "rokcet"
 shot(2, board(L1, zoom=(0.26, 0.42, 2.2), caption="Before"))
