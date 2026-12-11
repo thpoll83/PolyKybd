@@ -214,7 +214,7 @@ and expansion port holes into the plate with Boolean modifiers.
 - ⚠️ **Keep the Boolean cuts after the bevel modifier.** With the cuts first, the bevel
   (angle limit) left a dark wedge on the plate between two holes 5 mm apart
   (2026-12-11). The cut edges are then not rounded.
-- `ObjectModifiers.move()` exists in Blender 4.1.1 (added in 4.0). A review finding
+- `ObjectModifiers.move()` exists in Blender 4.1.1 (added in 3.5). A review finding
   that says it does not is false (PolyKybd#68).
 
 ### Why VRML and not GLB or STEP
