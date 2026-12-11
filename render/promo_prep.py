@@ -269,7 +269,7 @@ def board(st, rgb=0.5, zoom=None, ring=None, caption=None):
     return {"kind": "board", "state": st, "rgb": rgb, "zoom": zoom, "ring": ring, "caption": caption}
 
 
-CLIP_IDS = {'Alt+Tab to GIMP': 'gimp_switch', 'GIMP: Paintbrush tool': 'gimp_tool_P', 'GIMP: Pencil tool': 'gimp_tool_N', 'GIMP: Airbrush tool': 'gimp_tool_A', 'GIMP: Ink tool': 'gimp_tool_K', 'GIMP: MyPaint Brush tool': 'gimp_tool_Y', 'Alt+Tab to Blender': 'blender_click', 'Tab in Blender': 'blender_tab', 'Alt+Tab to the browser: Gmail': 'gmail_tab', 'Browser tab: Figma': 'figma_tab', 'Alt+Tab to 0 A.D.': 'zeroad_open', '0 A.D.: select units, Ctrl+1': 'zeroad_group', '0 A.D.: a battle': 'zeroad_battle', 'Win+V': 'win_v', 'é lands in the text': 'intl_e', 'The rocket lands in a chat': 'chat_rocket', 'A piano roll': 'piano_roll', 'Claude Code in a terminal': 'claude_prompt', '14:00 → 15:00': 'clock_jump', "GIMP's toolbox": 'gimp_tools'}
+CLIP_IDS = {'Alt+Tab to GIMP': 'gimp_switch', 'GIMP: Paintbrush tool': 'gimp_tool_P', 'GIMP: Paintbrush active, to Airbrush': 'gimp_tool_P_A', 'GIMP: Airbrush active, to Ink': 'gimp_tool_A_K', 'GIMP: Ink active': 'gimp_tool_K_end', 'Alt+Tab to Blender': 'blender_click', 'Tab in Blender': 'blender_tab', 'Alt+Tab to the browser: Gmail': 'gmail_tab', 'Browser tab: Figma': 'figma_tab', 'Alt+Tab to 0 A.D.': 'zeroad_open', '0 A.D.: select units, Ctrl+1': 'zeroad_group', '0 A.D.: a battle': 'zeroad_battle', 'Win+V': 'win_v', 'é lands in the text': 'intl_e', 'The rocket lands in a chat': 'chat_rocket', 'A piano roll': 'piano_roll', 'Claude Code in a terminal': 'claude_prompt', '14:00 → 15:00': 'clock_jump', "GIMP's toolbox": 'gimp_tools'}
 
 
 def card(title, lines):
@@ -329,14 +329,22 @@ section("App overlays: GIMP")
 shot(3, card("Alt+Tab to GIMP", ["From the file manager to GIMP."]), "key")
 BRUSH = [POSOF[t] for t in ("KC_Y", "KC_P", "KC_N", "KC_K")]
 flip("gimp", {"keys": BRUSH, "pad": 2.2}, "GIMP: the tools on their keys")
-# then tool by tool: the mouse on the tool in GIMP (its tooltip names the key), then that
-# key close up (a 3D close-up render, PK_STILLS key_<letter>.png; the zoomed board without it)
-for tok, name in (("KC_P", "Paintbrush"), ("KC_N", "Pencil"), ("KC_A", "Airbrush"),
-                  ("KC_K", "Ink"), ("KC_Y", "MyPaint Brush")):
-    shot(4, card(f"GIMP: {name} tool", [f"The mouse on the {name} tool; its tooltip says {tok[3:]}."]), "key")
-    shot(3, lambda t, tok=tok, name=name: {**board("gimp", zoom={"keys": [POSOF[tok]], "pad": 4.5},
-                                                   caption=f"{tok[3:]}: {name}"),
-                                           "still": "key_" + tok[3:], "push": t / 1.5}, "hit")
+# then three tools: the mouse on the tool in GIMP (its tooltip names the key), that key
+# close up, pressed (3D close-up renders, PK_STILLS key_<letter>.png / key_<letter>_down.png;
+# the zoomed board without them), back in GIMP with the tool active, on to the next one
+TOOLS = (("KC_P", "Paintbrush", "gimp_tool_P"), ("KC_A", "Airbrush", "gimp_tool_P_A"),
+         ("KC_K", "Ink", "gimp_tool_A_K"))
+for tok, name, clip in TOOLS:
+    shot(5, card({"gimp_tool_P": "GIMP: Paintbrush tool", "gimp_tool_P_A": "GIMP: Paintbrush active, to Airbrush",
+                  "gimp_tool_A_K": "GIMP: Airbrush active, to Ink"}[clip],
+                 [f"The mouse on the {name} tool; its tooltip says {tok[3:]}."]), "key")
+    zoom_ = {"keys": [POSOF[tok]], "pad": 4.5}
+    shot(2, lambda t, tok=tok, name=name, zoom_=zoom_: {
+        **board("gimp", zoom=zoom_, caption=f"{tok[3:]}: {name}"), "still": "key_" + tok[3:], "push": t / 1.0})
+    shot(2, lambda t, tok=tok, name=name, zoom_=zoom_: {
+        **board("gimp", zoom=zoom_, caption=f"{tok[3:]}: {name}"), "still": "key_" + tok[3:] + "_down",
+        "push": 1.0 + t / 1.0}, "type", POSOF[tok])
+shot(5, card("GIMP: Ink active", ["The Ink tool is active; a stroke on the canvas."]), "key")
 section("App overlays: Blender")
 shot(3, card("Alt+Tab to Blender", ["From GIMP to Blender."]), "key")
 flip("blender_object", RZ, "Blender", before="gimp", before_cap="GIMP")
