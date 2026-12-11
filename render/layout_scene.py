@@ -273,7 +273,6 @@ def add_areas(halves):
         cutter.hide_render = cutter.hide_viewport = True
         mod = plate.modifiers.new(f"cut {a['what']}", "BOOLEAN")
         mod.operation, mod.object = "DIFFERENCE", cutter
-        plate.modifiers.move(len(plate.modifiers) - 1, 0)       # cut before the bevel
 
 
 def fit_camera(sc, cam, objs, elev_rad, margin=0.04):

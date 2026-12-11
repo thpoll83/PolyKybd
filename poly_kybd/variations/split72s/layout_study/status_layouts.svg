@@ -333,7 +333,7 @@
 <text x="742.9" y="465.2" font-size="6.5" class="k">expansion port</text>
 <text x="742.9" y="494.8" font-size="6.5" class="k">19 x 16 mm</text>
 <text x="18.400000000000002" y="664.1999999999999" class="t">E3: display and expansion port above the arrows, PgUp and PgDn beside the up arrow (71 keys)</text>
-<text x="18.400000000000002" y="682.1999999999999" class="note">Display at the top, 5 mm light sensor hole, expansion port over the up arrow; Home/End/Del on Fn; right Shift and Menu 1.25U; arrows 0.5U from the modifiers; 18U; right half 40 keys (5x8)</text>
+<text x="18.400000000000002" y="682.1999999999999" class="note">Display at the top with the 5 mm light sensor hole to its right, expansion port over the up arrow; Home/End/Del on Fn; right Shift and Menu 1.25U; arrows 0.5U from the modifiers; 18U; right half 40 keys (5x8)</text>
 <rect x="20.400000000000002" y="696.1999999999999" width="42" height="42" rx="5" class="var"/>
 <text x="41.400000000000006" y="721.1999999999999" font-size="11" class="k">Esc/`</text>
 <rect x="66.39999999999999" y="696.1999999999999" width="42" height="42" rx="5" class="hl"/>
@@ -498,10 +498,11 @@
 <rect x="744.8" y="696.6" width="65.2" height="62.8" rx="3" class="area"/>
 <rect x="744.8" y="704.5" width="65.2" height="47.1" rx="3" class="module"/>
 <rect x="751.2" y="714.8" width="52.4" height="26.3" rx="3" class="screen"/>
-<circle cx="777.4" cy="772.8" r="6.0" class="area"/>
-<rect x="754.5" y="786.2" width="45.9" height="38.6" rx="3" class="area"/>
+<circle cx="828.2" cy="728.0" r="6.0" class="area"/>
+<rect x="754.5" y="776.5" width="45.9" height="38.6" rx="3" class="area"/>
 <text x="777.4" y="703.6" font-size="6.5" class="k">status display cut-out</text>
 <text x="777.4" y="757.4" font-size="6.5" class="k">27 x 26 mm</text>
-<text x="786.4" y="775.3" font-size="6.5" class="k" style="text-anchor:start">light sensor 5 mm</text>
-<text x="777.4" y="793.2" font-size="6.5" class="k">expansion port</text>
-<text x="777.4" y="822.8" font-size="6.5" class="k">19 x 16 mm</text></svg>
+<text x="828.2" y="718.0" font-size="6.5" class="k">sensor</text>
+<text x="828.2" y="743.0" font-size="6.5" class="k">5 mm</text>
+<text x="777.4" y="783.5" font-size="6.5" class="k">expansion port</text>
+<text x="777.4" y="813.1" font-size="6.5" class="k">19 x 16 mm</text></svg>

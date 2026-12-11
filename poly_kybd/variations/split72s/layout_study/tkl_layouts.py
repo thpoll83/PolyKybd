@@ -303,7 +303,8 @@ def svg_board(layout, keys, oy):
             labels.append(f'<text x="{px + w / 2:.1f}" y="{py + h - 2:.1f}" font-size="6.5" class="k">{wmm:g} x {hmm:g} mm</text>')
         elif cls == "sensor":
             out[-1] = f'<circle cx="{px + w / 2:.1f}" cy="{py + h / 2:.1f}" r="{w / 2:.1f}" class="area"/>'
-            labels.append(f'<text x="{px + w + 3:.1f}" y="{py + h / 2 + 2.5:.1f}" font-size="6.5" class="k" style="text-anchor:start">{esc(label)} {wmm:g} mm</text>')
+            labels.append(f'<text x="{px + w / 2:.1f}" y="{py - 4:.1f}" font-size="6.5" class="k">sensor</text>')
+            labels.append(f'<text x="{px + w / 2:.1f}" y="{py + h + 9:.1f}" font-size="6.5" class="k">{wmm:g} mm</text>')
         elif label:
             labels.append(f'<text x="{px + w / 2:.1f}" y="{py + h / 2 + 3:.1f}" font-size="7" class="k" fill="#ddd">{esc(label)} {wmm:g} x {hmm:g}</text>')
     out += labels
@@ -369,22 +370,25 @@ DISPLAY_TOP_MM = 1.0        # display cut-out below the top of the number row (t
                             # margin adds PLATE_MARGIN above that)
 
 
-def _status_stack(cx_u, up_top_u, strip_top_u=0.0):
-    """Status display cut-out at the top, the light sensor hole below it, the expansion
-    port below that, straight above the key whose top is up_top_u. The display module and
-    the visible screen are drawn inside the cut-out. The height left under the display
-    is split into three equal gaps: display to sensor, sensor to port, port to key."""
+def _status_stack(cx_u, up_top_u, strip_top_u=0.0, right_u=None):
+    """Status display cut-out at the top, the expansion port below it, straight above the
+    key whose top is up_top_u. The light sensor hole sits right of the display, level
+    with its middle, centred between the display and right_u (the right edge of the
+    keys). The display module and the visible screen are drawn inside the cut-out. The
+    height left under the display is split into two equal gaps: display to port, port
+    to key."""
     cut_top = strip_top_u + DISPLAY_TOP_MM / MM_U
-    free = up_top_u - cut_top - (DISPLAY_CUT_MM[1] + SENSOR_MM[1] + EXPANSION_MM[1]) / MM_U
-    gap_u = free / 3
-    sensor_top = cut_top + DISPLAY_CUT_MM[1] / MM_U + gap_u
-    port_top = sensor_top + SENSOR_MM[1] / MM_U + gap_u
+    gap_u = (up_top_u - cut_top - (DISPLAY_CUT_MM[1] + EXPANSION_MM[1]) / MM_U) / 2
+    port_top = cut_top + DISPLAY_CUT_MM[1] / MM_U + gap_u
     module_top = cut_top + (DISPLAY_CUT_MM[1] - DISPLAY_MODULE_MM[1]) / 2 / MM_U
     active_top = module_top + (DISPLAY_MODULE_MM[1] - DISPLAY_ACTIVE_MM[1]) / 2 / MM_U
+    disp_right = cx_u + DISPLAY_CUT_MM[0] / MM_U / 2
+    sensor_cx = (disp_right + right_u) / 2
+    sensor_top = cut_top + (DISPLAY_CUT_MM[1] - SENSOR_MM[1]) / 2 / MM_U
     return [_centred(cx_u, cut_top, DISPLAY_CUT_MM, "status display cut-out"),
             _centred(cx_u, module_top, DISPLAY_MODULE_MM, "", "module"),
             _centred(cx_u, active_top, DISPLAY_ACTIVE_MM, "", "screen"),
-            _centred(cx_u, sensor_top, SENSOR_MM, "light sensor", "sensor"),
+            _centred(sensor_cx, sensor_top, SENSOR_MM, "light sensor", "sensor"),
             _centred(cx_u, port_top, EXPANSION_MM, "expansion port")]
 
 
@@ -408,13 +412,13 @@ STATUS = [
     },
     {
         "name": "E3: display and expansion port above the arrows, PgUp and PgDn beside the up arrow (71 keys)",
-        "note": "Display at the top, 5 mm light sensor hole, expansion port over the up arrow; Home/End/Del on Fn; right Shift and Menu 1.25U; arrows 0.5U from the modifiers; 18U; right half 40 keys (5x8)",
+        "note": "Display at the top with the 5 mm light sensor hole to its right, expansion port over the up arrow; Home/End/Del on Fn; right Shift and Menu 1.25U; arrows 0.5U from the modifiers; 18U; right half 40 keys (5x8)",
         "rows": {**{r: v + [("gap", 3.0)] for r, v in _E2_TOP.items()},
                  "s": _E2_SHIFT[:-2] + [(1.25, "Shift"), ("gap", .5), (1, "PgUp"), (1, "↑"), (1, "PgDn")],
                  "b": _E2_BOTTOM + [(1.25, "Menu"), ("gap", .5), (1, "←"), (1, "↓"), (1, "→")]},
         "nav": [], "main_w": 18.0, "split": True,
         # the up arrow spans 16.0 to 17.0U, its top is row 3
-        "areas": _status_stack(16.5, 3.0),
+        "areas": _status_stack(16.5, 3.0, right_u=18.0),
     },
 ]
 
