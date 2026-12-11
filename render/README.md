@@ -510,14 +510,14 @@ sharp:
 | `gimp_switch` | 1.5 s | Alt+Tab from a text editor: the switcher with window previews, then GIMP |
 | `gimp_z_P` | 1.5 s | the GIMP window, a fast zoom close onto the Paintbrush icon (Crop still active) |
 | `gimp_on_P` | 1.5 s | close on the Paintbrush icon: 0.5 s inactive, then active |
-| `gimp_on_A` | 1.5 s | the same on the Airbrush icon |
-| `gimp_on_K_end` | 2.5 s | the same on the Ink icon, then out to the whole window |
+| `gimp_on_A` | 1 s | the same on the Airbrush icon, 0.35 s inactive |
+| `gimp_on_K_end` | 1.75 s | the same on the Ink icon, 0.35 s inactive, then out to the whole window |
 | `blender_click` | 2 s | Alt+Tab from GIMP to Blender (object mode); the switcher shows only GIMP and Blender |
 | `blender_tab` | 0.6 s | Tab: object mode to edit mode, the change about 0.2 s in |
 | `gmail_tab` | 2 s | Alt+Tab from Blender (edit mode) to Firefox on a Gmail tab; the switcher shows only Blender and Firefox. The inbox is a local stand-in page with made-up mail, served as mail.google.com, so no real account shows |
 | `excalidraw_tab` | 1.5 s | the mouse to the Excalidraw tab (excalidraw.com, a small sketch on the canvas) and a click, about 0.3 s in |
-| `zeroad_open` | 1.5 s | Alt+Tab from the browser to 0 A.D. on a battle map |
-| `zeroad_group` | 1.5 s | units selected, Ctrl+1 saves them as group 1 |
+| `zeroad_open` | 2 s | Alt+Tab from Firefox (Excalidraw) to 0 A.D. full screen; the switcher shows only these two |
+| `zeroad_group` | 1.7 s | a box drag selects the spearmen (Ctrl+1 then shows on the keys) |
 | `zeroad_battle` | 2 s | a fight, the camera moving (see the slow-motion note below) |
 | `win_v` | 1 s | Win+V opens the clipboard history |
 | `intl_e` | 1 s | é appears in a text editor |

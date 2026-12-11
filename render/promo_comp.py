@@ -615,6 +615,18 @@ for s in SOUNDS:
         add(boom, s["t"])
     elif s["sound"] == "key":
         add(mouse, s["t"], gain=0.8)
+    elif s["sound"] == "file":
+        # a sound file (render/audio/...), resampled to SR; "fade" seconds in and out
+        src, src_sr = wav(os.path.join(RENDER, s["path"]))
+        sig = np.interp(np.arange(0, len(src) - 1, src_sr / SR), np.arange(len(src)), src)
+        if s.get("dur"):
+            sig = sig[:int(s["dur"] * SR)]
+        fd = int(s.get("fade", 0.0) * SR)
+        if fd:
+            ramp = np.linspace(0, 1, min(fd, len(sig) // 2))
+            sig[:len(ramp)] *= ramp
+            sig[len(sig) - len(ramp):] *= ramp[::-1]
+        add(sig, s["t"], pan=s.get("pan", 0.0), gain=s.get("gain", 1.0))
     elif s["sound"] == "type":
         # where the key sits: left/right half pans the sound, the row sets the pitch
         # (a higher row sounds a little brighter), the edge keys a little quieter
