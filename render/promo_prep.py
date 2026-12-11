@@ -164,16 +164,22 @@ def search_state(query):
 
 # the reminder, all on the left half: PICK on Q W E R, UP on S D, KIDS! on Z X C V B.
 # Each letter is what the MCP server's draw_key draws (services/key_drawing.py) for
-# {"text": <letter>, "size": 36, centred} with legend false (the drawing replaces it).
+# a filled rect and the letter at size 40, centred, four times 1 px apart, "erase": true
+# (big_letters), with legend false (the drawing replaces it).
 from PIL import Image as _I  # noqa: E402
 sys.path.insert(0, os.path.join(ROOT, "PolyKybdHost"))
 from polyhost.services import key_drawing  # noqa: E402
 
 
-def big_letters(text, mps):
-    return {mp: key_drawing.render([{"text": ch, "at": [36, 20], "size": 36,
-                                     "align": "center", "valign": "middle"}])[0]
-            for mp, ch in zip(mps, text)}
+def big_letters(text, mps, invert=False):
+    """Bold: the largest text draw_key allows (40), stamped at four 1 px offsets.
+    invert: a lit screen with the letters cut out ("erase")."""
+    def shapes(ch):
+        base = [{"rect": [0, 0, 72, 40], "fill": True}] if invert else []
+        return base + [{"text": ch, "at": [36 + dx, 20 + dy], "size": 40, "align": "center",
+                        "valign": "middle", **({"erase": True} if invert else {})}
+                       for dx, dy in ((-1, 0), (0, 0), (-1, 1), (0, 1))]
+    return {mp: key_drawing.render(shapes(ch))[0] for mp, ch in zip(mps, text)}
 
 
 ROW1_L = [POSOF[t] for t in ("KC_Q", "KC_W", "KC_E", "KC_R")]
@@ -182,7 +188,8 @@ ROW2_L = [POSOF[t] for t in ("KC_Z", "KC_X", "KC_C", "KC_V", "KC_B")]
 msg = dict(STATES[L1])
 for mp in ROW1_L + ROW1_R + ROW2_L:
     msg.pop(mp, None)
-msg.update(big_letters("PICKUPKIDS!", ROW1_L + ROW1_R + ROW2_L))
+# the reminder is drawn inverted: each key's screen lit, the bold letters cut out
+msg.update(big_letters("PICKUPKIDS!", ROW1_L + ROW1_R + ROW2_L, invert=True))
 STATES["kids"] = msg
 # Win held: the firmware's own hint table (features/hints/os_hints.c, the Windows
 # Super branch), drawn with the shipped hint font over the legend, with the 3 px

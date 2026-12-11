@@ -142,7 +142,28 @@ if DAY:
     print(f"day view {DLW}x{DLH}, {len(D_MASKS)} screens and {len(D_SMASK)} status panels")
 
 
-def day_board(scr_stack, status=None):
+D_GLOW = {}
+
+
+def day_glow(ring):
+    """The keys' own RGB light seen around their caps: a soft halo per key, {label: rgb};
+    "*" lights every key (the MCP server's set_lighting is keyboard-wide)."""
+    out = np.zeros((DLH, DLW, 3), np.float32)
+    for lab, col in ring.items():
+        labs = list(D_MASKS) if lab == "*" else [lab]
+        key = "*" if lab == "*" else lab
+        if key not in D_GLOW:
+            m = np.zeros(d_seen.shape, np.float32)
+            for l_ in labs:
+                if l_ in D_MASKS:
+                    m[D_MASKS[l_][0]] = 1
+            m = m.reshape(DLH, 2, DLW, 2).mean((1, 3))
+            D_GLOW[key] = np.clip(blur(m, max(2, DLW // 110)) * 2.2, 0, 1)
+        out += D_GLOW[key][..., None] * np.array(col, np.float32)
+    return np.clip(out, 0, 1)
+
+
+def day_board(scr_stack, status=None, ring=None):
     lit = np.zeros(d_seen.shape, np.float32)
     for lab, (m, li) in D_MASKS.items():
         lit[m] = scr_stack[li][d_py[m], d_px[m]]
@@ -152,6 +173,8 @@ def day_board(scr_stack, status=None):
     scr = (lit * d_trans).reshape(DLH, 2, DLW, 2).mean((1, 3))
     scr = scr + 0.12 * blur(scr, max(1, DLW // 400))
     out = 1 - (1 - D_OFF) * (1 - np.clip(scr[..., None] * DAY_RGB, 0, 1))   # screen blend: light on dark glass
+    if ring:
+        out = 1 - (1 - out) * (1 - day_glow(ring))
     return Image.fromarray((np.clip(out, 0, 1) * 255 + 0.5).astype(np.uint8))
 
 
@@ -363,7 +386,8 @@ for n, fr in enumerate(FRAMES):
             st = screens(fr["state"]) if kind == "board" else atlas_stack(fr["atlas"])
             stat = status_of(fr["state"] if kind == "board" else fr.get("status"))
             if DAY and kind == "board":           # the MIDI atlas stays a night shot
-                memo[key] = caption(fit(day_board(st, stat), day_zoom(fr.get("zoom")), day=True), fr.get("caption"))
+                memo[key] = caption(fit(day_board(st, stat, fr.get("ring")), day_zoom(fr.get("zoom")), day=True),
+                                    fr.get("caption"))
             else:
                 memo[key] = caption(fit(lit_board(st, K_STATIC * fr["rgb"], fr.get("ring"), stat), fr.get("zoom")),
                                     fr.get("caption"))
