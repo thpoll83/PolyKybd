@@ -203,29 +203,47 @@ _seg = _t[_i:_t.index("\n    }", _i + 10)]
 _named = dict(_re.findall(r'#define (ICON_HINT_\w+)\s+U"\\x([0-9A-Fa-f]+)"',
                           open(os.path.join(PK, "lang", "named_glyphs.h"), encoding="utf-8").read()))
 _gr = GfxGlyphRenderer(os.path.join(PK, "fonts"))
-hints = dict(STATES[L1])
-_cur = []
-for m in _re.finditer(r"case (KC_\w+)|(ICON_HINT_\w+)", _seg):
-    if m.group(1):
-        _cur.append(m.group(1))
-        continue
-    for kc in _cur:
-        mp = POSOF.get(kc)
-        if mp is None or m.group(2) not in _named:
-            continue
-        img = _I.new("L", (72, 40), 0)
-        _gr._blit(img.load(), int(_named[m.group(2)], 16), BUFFER_X)
-        icon = np.asarray(img) > 0
-        if not icon.any():
-            continue
-        grow = icon.copy()
-        for dy in range(-3, 4):
-            for dx in range(-3, 4):
-                grow |= np.roll(np.roll(icon, dy, 0), dx, 1)
-        leg = hints.get(mp, np.zeros((40, 72), bool)) & ~grow
-        hints[mp] = leg | icon
+# the Linux desktop (generic Linux, as the video's openbox desktop reports): only the
+# cases not gated on win_or_unknown show (Super+D, L, P, Up, Down)
+_linux, _kde = set(), set()
+for _blk in _re.split(r"(?=case KC_)", _seg):
+    _k = _re.match(r"case (KC_\w+)", _blk)
+    if _k and "win_or_unknown" not in _blk:
+        _linux.add(_k.group(1))
+    # KDE Plasma: the generic Linux set, plus the cases gated `|| kde` (Meta+V clipboard)
+    if _k and ("win_or_unknown" not in _blk or _re.search(r"\|\|\s*kde\b", _blk)) and "!kde" not in _blk:
+        _kde.add(_k.group(1))
+
+
+def _hint_state(keep):
+    hints = dict(STATES[L1])
     _cur = []
-STATES["win_hints"] = hints
+    for m in _re.finditer(r"case (KC_\w+)|(ICON_HINT_\w+)", _seg):
+        if m.group(1):
+            _cur.append(m.group(1))
+            continue
+        for kc in _cur:
+            mp = POSOF.get(kc)
+            if mp is None or m.group(2) not in _named or (keep and kc not in keep):
+                continue
+            img = _I.new("L", (72, 40), 0)
+            _gr._blit(img.load(), int(_named[m.group(2)], 16), BUFFER_X)
+            icon = np.asarray(img) > 0
+            if not icon.any():
+                continue
+            grow = icon.copy()
+            for dy in range(-3, 4):
+                for dx in range(-3, 4):
+                    grow |= np.roll(np.roll(icon, dy, 0), dx, 1)
+            leg = hints.get(mp, np.zeros((40, 72), bool)) & ~grow
+            hints[mp] = leg | icon
+        _cur = []
+    return hints
+
+
+STATES["win_hints"] = _hint_state(None)
+STATES["linux_hints"] = _hint_state(_linux)
+STATES["kde_hints"] = _hint_state(_kde)
 
 STATES["question"] = big_letters("?", ["0,0"])
 STATES["dark"] = {}
@@ -269,7 +287,7 @@ def board(st, rgb=0.5, zoom=None, ring=None, caption=None):
     return {"kind": "board", "state": st, "rgb": rgb, "zoom": zoom, "ring": ring, "caption": caption}
 
 
-CLIP_IDS = {'Alt+Tab to GIMP': 'gimp_switch', 'GIMP: zoom to the Paintbrush': 'gimp_z_P', 'GIMP: the Paintbrush turns active': 'gimp_on_P', 'GIMP: the Airbrush turns active': 'gimp_on_A', 'GIMP: Ink turns active': 'gimp_on_K_end', 'Alt+Tab to Blender': 'blender_click', 'Tab in Blender': 'blender_tab', 'Alt+Tab to the browser: Gmail': 'gmail_tab', 'Browser tab: Excalidraw': 'excalidraw_tab', 'Alt+Tab to 0 A.D.': 'zeroad_open', '0 A.D.: select units': 'zeroad_group', '0 A.D.: a battle': 'zeroad_battle', 'Win+V': 'win_v', 'é lands in the text': 'intl_e', 'The rocket lands in a chat': 'chat_rocket', 'A piano roll': 'piano_roll', 'Claude Code in a terminal': 'claude_prompt', '14:00 → 15:00': 'clock_jump', "GIMP's toolbox": 'gimp_tools'}
+CLIP_IDS = {'Alt+Tab to GIMP': 'gimp_switch', 'GIMP: zoom to the Paintbrush': 'gimp_z_P', 'GIMP: the Paintbrush turns active': 'gimp_on_P', 'GIMP: the Airbrush turns active': 'gimp_on_A', 'GIMP: Ink turns active': 'gimp_on_K_end', 'Alt+Tab to Blender': 'blender_click', 'Tab in Blender': 'blender_tab', 'Alt+Tab to the browser: Gmail': 'gmail_tab', 'Browser tab: Excalidraw': 'excalidraw_tab', 'Alt+Tab to 0 A.D.': 'zeroad_open', '0 A.D.: select units': 'zeroad_group', '0 A.D.: a battle': 'zeroad_battle', 'Super+V': 'super_v', 'é lands in the text': 'intl_e', 'The rocket lands in a chat': 'chat_rocket', 'A piano roll': 'piano_roll', 'Claude Code in a terminal': 'claude_prompt', '14:00 → 15:00': 'clock_jump', "GIMP's toolbox": 'gimp_tools'}
 
 
 def card(title, lines):
@@ -431,8 +449,12 @@ for _i, _dt in enumerate((0.9, 1.6)):
     sfx(f"audio/zeroad/male_death_0{_i + 1}.wav", dt=_dt, gain=0.45, pan=float(_rng.uniform(-0.6, 0.6)))
 shot(5, card("0 A.D.: a battle", ["Camera moves over the fight."]))
 section("Shortcut hints")
-flip("win_hints", LZ, "Win held: shortcut hints", sound="key")
-shot(2, card("Win+V", ["Clipboard history opens."]), "key")
+# On the KDE desktop: Super (Meta) held shows the OS hints, among them the clipboard
+# popup on V (features/hints/os_hints.c); Meta+V opens KDE's clipboard history (Klipper)
+HZ = {"keys": ["2,3", "3,5", "6,5", "7,4", "9,5", "9,6"], "pad": 1.15}
+flip_fast("kde_hints", HZ, "Super held: shortcut hints", before=L1, before_cap="Super up")
+tap("key_SuperV", "kde_hints", "KC_V", "Super+V", pre=0.8)
+shot(4.6, card("Super+V", ["KDE's clipboard history (Klipper) opens."]))
 section("Languages")
 shot(2, board(L1, zoom=LZ, caption="English (US)"))
 for code, cap in (("el-GR", "Ελληνικά"), ("fr-FR", "Français"), ("ja-JP", "日本語"), ("de-DE", "Deutsch")):

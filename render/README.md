@@ -519,7 +519,7 @@ sharp:
 | `zeroad_open` | 2 s | Alt+Tab from Firefox (Excalidraw) to 0 A.D. full screen; the switcher shows only these two |
 | `zeroad_group` | 1.7 s | a box drag selects the spearmen (Ctrl+1 then shows on the keys) |
 | `zeroad_battle` | 2 s | a fight, the camera moving (see the slow-motion note below) |
-| `win_v` | 1 s | Win+V opens the clipboard history |
+| `super_v` | 2.3 s | Super+V on the KDE set-up: Klipper's clipboard popup over Firefox, then Down three times (`promo_work/scripts/klipper.sh`) |
 | `intl_e` | 1 s | é appears in a text editor |
 | `chat_rocket` | 1 s | 🚀 lands in a chat |
 | `piano_roll` | 1 s | a piano roll fills with notes as the keys play |
