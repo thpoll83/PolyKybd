@@ -509,7 +509,7 @@ sharp:
 |---|---|---|
 | `gimp_switch` | 1.5 s | Alt+Tab from a text editor: the switcher with window previews, then GIMP |
 | `gimp_z_P` | 1.5 s | the GIMP window, a fast zoom close onto the Paintbrush icon (Crop still active) |
-| `gimp_z_P_A` | 2 s | close on the Paintbrush icon, now active; a fast hop out and back in onto the Airbrush icon |
+| `gimp_z_P_A` | 2 s | close on the Paintbrush icon, now active; a fast slide (out to the left, in from the right) onto the Airbrush icon |
 | `gimp_z_A_K` | 2 s | the same from the Airbrush (active) to the Ink icon |
 | `gimp_z_K_end` | 2 s | close on the Ink icon, active; out to the whole window |
 | `blender_click` | 1.5 s | Alt+Tab from GIMP to Blender (object mode) |

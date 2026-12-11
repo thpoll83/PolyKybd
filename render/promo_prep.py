@@ -269,7 +269,7 @@ def board(st, rgb=0.5, zoom=None, ring=None, caption=None):
     return {"kind": "board", "state": st, "rgb": rgb, "zoom": zoom, "ring": ring, "caption": caption}
 
 
-CLIP_IDS = {'Alt+Tab to GIMP': 'gimp_switch', 'GIMP: zoom to the Paintbrush': 'gimp_z_P', 'GIMP: Paintbrush active, hop to the Airbrush': 'gimp_z_P_A', 'GIMP: Airbrush active, hop to Ink': 'gimp_z_A_K', 'GIMP: Ink active': 'gimp_z_K_end', 'Alt+Tab to Blender': 'blender_click', 'Tab in Blender': 'blender_tab', 'Alt+Tab to the browser: Gmail': 'gmail_tab', 'Browser tab: Figma': 'figma_tab', 'Alt+Tab to 0 A.D.': 'zeroad_open', '0 A.D.: select units, Ctrl+1': 'zeroad_group', '0 A.D.: a battle': 'zeroad_battle', 'Win+V': 'win_v', 'é lands in the text': 'intl_e', 'The rocket lands in a chat': 'chat_rocket', 'A piano roll': 'piano_roll', 'Claude Code in a terminal': 'claude_prompt', '14:00 → 15:00': 'clock_jump', "GIMP's toolbox": 'gimp_tools'}
+CLIP_IDS = {'Alt+Tab to GIMP': 'gimp_switch', 'GIMP: zoom to the Paintbrush': 'gimp_z_P', 'GIMP: Paintbrush active, slide to the Airbrush': 'gimp_z_P_A', 'GIMP: Airbrush active, slide to Ink': 'gimp_z_A_K', 'GIMP: Ink active': 'gimp_z_K_end', 'Alt+Tab to Blender': 'blender_click', 'Tab in Blender': 'blender_tab', 'Alt+Tab to the browser: Gmail': 'gmail_tab', 'Browser tab: Figma': 'figma_tab', 'Alt+Tab to 0 A.D.': 'zeroad_open', '0 A.D.: select units, Ctrl+1': 'zeroad_group', '0 A.D.: a battle': 'zeroad_battle', 'Win+V': 'win_v', 'é lands in the text': 'intl_e', 'The rocket lands in a chat': 'chat_rocket', 'A piano roll': 'piano_roll', 'Claude Code in a terminal': 'claude_prompt', '14:00 → 15:00': 'clock_jump', "GIMP's toolbox": 'gimp_tools'}
 
 
 def card(title, lines):
@@ -331,10 +331,10 @@ BRUSH = [POSOF[t] for t in ("KC_Y", "KC_P", "KC_N", "KC_K")]
 flip("gimp", {"keys": BRUSH, "pad": 1.45}, "GIMP: the tools on their keys")
 # then three tools, no mouse: a close zoom on the tool's icon in GIMP, its key close up and
 # pressed (3D close-up renders, PK_STILLS key_<letter>.png / key_<letter>_down.png; the zoomed
-# board without them), back on the same icon now active, a fast hop out and in to the next icon
+# board without them), back on the same icon now active, a fast slide (out to the left, in from the right) to the next icon
 TOOLS = (("KC_P", "Paintbrush", "GIMP: zoom to the Paintbrush", 3),
-         ("KC_A", "Airbrush", "GIMP: Paintbrush active, hop to the Airbrush", 4),
-         ("KC_K", "Ink", "GIMP: Airbrush active, hop to Ink", 4))
+         ("KC_A", "Airbrush", "GIMP: Paintbrush active, slide to the Airbrush", 4),
+         ("KC_K", "Ink", "GIMP: Airbrush active, slide to Ink", 4))
 for tok, name, title, cbeats in TOOLS:
     shot(cbeats, card(title, [f"Close on the {name} icon in the toolbox."]))
     zoom_ = {"keys": [POSOF[tok]], "pad": 4.5}
