@@ -269,7 +269,7 @@ def board(st, rgb=0.5, zoom=None, ring=None, caption=None):
     return {"kind": "board", "state": st, "rgb": rgb, "zoom": zoom, "ring": ring, "caption": caption}
 
 
-CLIP_IDS = {'Alt+Tab to GIMP': 'gimp_switch', 'GIMP: zoom to the Paintbrush': 'gimp_z_P', 'GIMP: Paintbrush active, slide to the Airbrush': 'gimp_z_P_A', 'GIMP: Airbrush active, slide to Ink': 'gimp_z_A_K', 'GIMP: Ink active': 'gimp_z_K_end', 'Alt+Tab to Blender': 'blender_click', 'Tab in Blender': 'blender_tab', 'Alt+Tab to the browser: Gmail': 'gmail_tab', 'Browser tab: Figma': 'figma_tab', 'Alt+Tab to 0 A.D.': 'zeroad_open', '0 A.D.: select units, Ctrl+1': 'zeroad_group', '0 A.D.: a battle': 'zeroad_battle', 'Win+V': 'win_v', 'é lands in the text': 'intl_e', 'The rocket lands in a chat': 'chat_rocket', 'A piano roll': 'piano_roll', 'Claude Code in a terminal': 'claude_prompt', '14:00 → 15:00': 'clock_jump', "GIMP's toolbox": 'gimp_tools'}
+CLIP_IDS = {'Alt+Tab to GIMP': 'gimp_switch', 'GIMP: zoom to the Paintbrush': 'gimp_z_P', 'GIMP: the Paintbrush turns active': 'gimp_on_P', 'GIMP: the Airbrush turns active': 'gimp_on_A', 'GIMP: Ink turns active': 'gimp_on_K_end', 'Alt+Tab to Blender': 'blender_click', 'Tab in Blender': 'blender_tab', 'Alt+Tab to the browser: Gmail': 'gmail_tab', 'Browser tab: Figma': 'figma_tab', 'Alt+Tab to 0 A.D.': 'zeroad_open', '0 A.D.: select units, Ctrl+1': 'zeroad_group', '0 A.D.: a battle': 'zeroad_battle', 'Win+V': 'win_v', 'é lands in the text': 'intl_e', 'The rocket lands in a chat': 'chat_rocket', 'A piano roll': 'piano_roll', 'Claude Code in a terminal': 'claude_prompt', '14:00 → 15:00': 'clock_jump', "GIMP's toolbox": 'gimp_tools'}
 
 
 def card(title, lines):
@@ -329,22 +329,24 @@ section("App overlays: GIMP")
 shot(3, card("Alt+Tab to GIMP", ["From the file manager to GIMP."]), "key")
 BRUSH = [POSOF[t] for t in ("KC_Y", "KC_P", "KC_N", "KC_K")]
 flip("gimp", {"keys": BRUSH, "pad": 1.45}, "GIMP: the tools on their keys")
-# then three tools, no mouse: a close zoom on the tool's icon in GIMP, its key close up and
-# pressed (3D close-up renders, PK_STILLS key_<letter>.png / key_<letter>_down.png; the zoomed
-# board without them), back on the same icon now active, a fast slide (out to the left, in from the right) to the next icon
-TOOLS = (("KC_P", "Paintbrush", "GIMP: zoom to the Paintbrush", 3),
-         ("KC_A", "Airbrush", "GIMP: Paintbrush active, slide to the Airbrush", 4),
-         ("KC_K", "Ink", "GIMP: Airbrush active, slide to Ink", 4))
-for tok, name, title, cbeats in TOOLS:
-    shot(cbeats, card(title, [f"Close on the {name} icon in the toolbox."]))
+# then three tools, no mouse: a close zoom on the first tool's icon in GIMP; for each tool its
+# key close up and pressed (3D close-up renders, PK_STILLS key_<letter>.png /
+# key_<letter>_down.png; the zoomed board without them), then GIMP close on that icon, still
+# inactive for a moment, then active. The next key follows straight away.
+shot(3, card("GIMP: zoom to the Paintbrush", ["Close on the Paintbrush icon in the toolbox."]))
+TOOLS = (("KC_P", "Paintbrush", "GIMP: the Paintbrush turns active", 3),
+         ("KC_A", "Airbrush", "GIMP: the Airbrush turns active", 3),
+         ("KC_K", "Ink", "GIMP: Ink turns active", 5))
+for i, (tok, name, title, cbeats) in enumerate(TOOLS):
     zoom_ = {"keys": [POSOF[tok]], "pad": 4.5}
+    pre = 2 if i == 0 else 1      # the first key gets a longer look before the press
     # the key: up, a short tap down (its click), up again; one slow push-in over all three
-    for beats, down, t0, snd in ((2, False, 0.0, None), (0.5, True, 1.0, "type"), (1.5, False, 1.25, None)):
+    for beats, down, t0, snd in ((pre, False, 0.0, None), (0.5, True, pre / 2, "type"), (1.5, False, pre / 2 + 0.25, None)):
         shot(beats, lambda t, tok=tok, name=name, zoom_=zoom_, down=down, t0=t0: {
             **board("gimp", zoom=zoom_, caption=f"{tok[3:]}: {name}"),
             "still": "key_" + tok[3:] + ("_down" if down else ""), "push": (t0 + t) / 2.0}, snd,
             POSOF[tok] if snd else None)
-shot(4, card("GIMP: Ink active", ["The Ink icon active, then out to the whole window."]))
+    shot(cbeats, card(title, [f"Close on the {name} icon: inactive for a moment, then active."]))
 section("App overlays: Blender")
 shot(3, card("Alt+Tab to Blender", ["From GIMP to Blender."]), "key")
 flip("blender_object", RZ, "Blender", before="gimp", before_cap="GIMP")
