@@ -229,27 +229,37 @@ if aperture > 0:
         cam.data.dof.focus_object = fo
     cam.data.dof.aperture_fstop = aperture
 if RGB:
-    print("leds", rgb.leds(root, board, [float(h) for h in RGB.split(",")],
-                           energy=float(os.environ.get("PK_LED", 0.02))))
-    x0, x1 = rgb.led_span(root, board)
     hues = [float(h) for h in RGB.split(",")]
+    # both halves: the hue range split between them, so the rainbow runs across the board
+    if len(SIDES) > 1 and len(hues) == 2:
+        _hm = (hues[0] + hues[1]) / 2
+        side_hues = {"left": [hues[0], _hm], "right": [_hm, hues[1]]}
+    else:
+        side_hues = {s_: hues for s_ in SIDES}
+    spans = []
+    for s_ in SIDES:
+        print("leds", s_, rgb.leds(*half(s_), side_hues[s_], energy=float(os.environ.get("PK_LED", 0.02))))
+        spans.append(rgb.led_span(*half(s_)))
+    x0, x1 = min(v[0] for v in spans), max(v[1] for v in spans)
     if float(os.environ.get("PK_GLOW", 300)) > 0:
         rgb.glow("keycap glass", x0, x1, hues, float(os.environ.get("PK_GLOW", 300)))
     fall = os.environ.get("PK_FALLOFF")           # "mm,strength": each cap brighter by its own LED
     if fall:
         r_mm, fs = (float(v) for v in fall.split(","))
-        rgb.glow_from_leds(root, board, "keycap glass", hues, r_mm / 1000, fs,
-                           z=float(os.environ.get("PK_LED_Z", 8.0)))
+        for s_ in SIDES:
+            rgb.glow_from_leds(*half(s_), "keycap glass", side_hues[s_], r_mm / 1000, fs,
+                               z=float(os.environ.get("PK_LED_Z", 8.0)))
     # debugging: PK_HIDE_ROLES="plate aluminium,diffuser resin". ⚠️ Drop the empty
     # names: "".split(",") is [""], which hid every untagged object (the plate's
     # silkscreen, most of the PCB parts) whenever the variable was unset.
     hide = [r for r in os.environ.get("PK_HIDE_ROLES", "").split(",") if r]
-    for o in root.children_recursive:
+    for o in [o for s_ in SIDES for o in half(s_)[0].children_recursive]:
         if o.active_material and o.active_material.get("pk_role") in hide:
             o.hide_render = True
     if os.environ.get("PK_EMIT"):                 # physically lit: emissive LED squares
-        print("emitters", rgb.emitters(root, board, hues, float(os.environ["PK_EMIT"]),
-                                       z=float(os.environ.get("PK_EMIT_Z", 4.4))))
+        for s_ in SIDES:
+            print("emitters", s_, rgb.emitters(*half(s_), side_hues[s_], float(os.environ["PK_EMIT"]),
+                                               z=float(os.environ.get("PK_EMIT_Z", 4.4))))
         rgb.clear_diffuser(float(os.environ.get("PK_DIFFUSER_ROUGH", 0.15)))
     flex = os.environ.get("PK_FLEX")              # "dim,roughness": a clear display flex, copper traces shining
     if flex:
