@@ -298,7 +298,8 @@ def fit(im, zoom=None, day=False):
         cw, ch = im.width / z, im.width / z * H / W
         x0 = min(max(cx * im.width - cw / 2, 0), im.width - cw)
         y0 = min(max(cy * im.height - ch / 2, 0), im.height - ch)
-        return im.crop((int(x0), int(y0), int(x0 + cw), int(y0 + ch))).resize((W, H), Image.LANCZOS)
+        # a sub-pixel box, so a slow camera move does not step a whole pixel at a time
+        return im.resize((W, H), Image.LANCZOS, box=(x0, y0, x0 + cw, y0 + ch))
     s = W / im.width
     im = im.resize((W, int(im.height * s)), Image.LANCZOS)
     f = Image.new("RGB", (W, H))
@@ -388,7 +389,15 @@ for n, fr in enumerate(FRAMES):
                                  status=status_of(fr["state"])), z)
 
         def _day():
-            return fit(day_board(screens(fr["state"]), status_of(fr["state"])), day_zoom(z), day=True)
+            dz = day_zoom(z)
+            path = fr.get("zoom_path")         # a camera move planned on the day view itself:
+            if path:                           # from a night framing (moved onto the day view
+                a_ = day_zoom(tuple(path["from"]))   # once) to the whole board, z eased in log
+                b_ = (0.5, 0.5, 1.0) if path["to"] == "full" else day_zoom(tuple(path["to"]))
+                u_ = float(path["s"])
+                dz = (a_[0] + (b_[0] - a_[0]) * u_, a_[1] + (b_[1] - a_[1]) * u_,
+                      math.exp(math.log(a_[2]) + (math.log(b_[2]) - math.log(a_[2])) * u_))
+            return fit(day_board(screens(fr["state"]), status_of(fr["state"])), dz, day=True)
         if look == "night" or not DAY:
             img = _night()
         elif look == "day":

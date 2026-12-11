@@ -312,10 +312,14 @@ if INTRO == "1":      # lights on: the night top view with its rainbow, faded in
     shot(2, lambda t: eden(3000 + t * 1000, look="mix", mix=ease(min(t / 1.0, 1.0)), zoom=(0.5, 0.5, 1.0)))
     shot(2, lambda t: eden(4000 + t * 1000, look="day", zoom=(0.5, 0.5, 1.0), title=TITLE,
                            title_a=min(t / 0.25, 1.0)), "hit")
-elif INTRO == "2":    # close on a few keys, pulled back to the whole board
+elif INTRO == "2":    # close on the left half's outer keys, pulled back to the whole board
+    def smoother(x):                  # zero speed and zero acceleration at both ends: no kink
+        x = min(max(x, 0.0), 1.0)
+        return x * x * x * (x * (6 * x - 15) + 10)
     shot(8, lambda t: eden(t * 1000, look="day",
-                           zoom=None if t >= 3.9 else (0.26, 0.47, 3.2 - 2.2 * ease(t / 4.0))), "hit")
-    shot(2, lambda t: eden(4000 + t * 1000, look="day", title=TITLE, title_a=min(t / 0.25, 1.0)), "hit")
+                           zoom_path={"from": (0.14, 0.47, 3.0), "to": "full", "s": smoother(t / 4.0)}), "hit")
+    shot(2, lambda t: eden(4000 + t * 1000, look="day", zoom_path={"from": (0.14, 0.47, 3.0), "to": "full", "s": 1.0},
+                           title=TITLE, title_a=min(t / 0.25, 1.0)), "hit")
 else:                 # the whole board, the title over it
     shot(8, lambda t: eden(t * 1000, look="day"), "hit")
     shot(2, lambda t: eden(4000 + t * 1000, look="day", title=TITLE, title_a=min(t / 0.25, 1.0)), "hit")
