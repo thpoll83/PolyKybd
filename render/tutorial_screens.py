@@ -161,9 +161,17 @@ class Screens:
         icon (kdisp_clear_rowmajor_courtyard: every lit run grown by KDISP_CY_DEFAULT = 3
         px each way) and draws the icon, so letter and icon show together."""
         from polyhost.device.keys import KeyCode, keycode_to_mapping_idx
-        a = np.asarray(Image.open(os.path.join(HOST, "polyhost", "res", "overlays",
-                                               f"{name}_template.mods.png")).convert("RGBA"))
+        im = Image.open(os.path.join(HOST, "polyhost", "res", "overlays", f"{name}_template.mods.png"))
+        a = np.asarray(im.convert("RGBA"))
         ch = {"plain": 3, "ctrl": 0, "alt": 1, "shift": 2}[mod]
+        # cells the overlay marks "no legend" (the PNG's polykybd-no-legend chunk, a game's
+        # ESC mark) replace the keycap: draw_display_overlay() clears the whole display first
+        try:
+            from polyhost.device.im_converter import NO_LEGEND_CHUNK, parse_no_legend
+            no_legend = parse_no_legend(im.info.get(NO_LEGEND_CHUNK))
+        except ImportError:
+            no_legend = frozenset()
+        modval = {"plain": 0, "ctrl": 1, "shift": 2, "alt": 4}[mod]
         alias = {"KC_ESC": "KC_ESCAPE", "KC_LCTL": "KC_LEFT_CTRL", "KC_LSFT": "KC_LEFT_SHIFT",
                  "KC_RSFT": "KC_RIGHT_SHIFT", "KC_BSPC": "KC_BACKSPACE", "KC_ENT": "KC_ENTER",
                  "KC_SPC": "KC_SPACE", "KC_LALT": "KC_LEFT_ALT", "KC_RALT": "KC_RIGHT_ALT",
@@ -178,7 +186,9 @@ class Screens:
             if not 0 <= y <= a.shape[0] - OH:
                 continue
             cell = (a[y:y + OH, x:x + OW, ch] > 127).astype(np.float32)
-            if cell.any():
+            if cell.any() and (modval, KeyCode[tok].value) in no_legend:
+                fr.keys[mp] = cell
+            elif cell.any():
                 court = cell.copy()                    # the 3 px square courtyard around the icon
                 for ax in (0, 1):
                     court = np.maximum.reduce([np.roll(court, d, ax) for d in range(-3, 4)])

@@ -11,6 +11,6 @@ r() {  # r <out> <cam> <aim> [press]
 r key_AltTab_excalidraw "promo/screens_excalidraw 0.5 0.2 0.44 58 0 105" 2,1 "4,2:3.5"
 r key_AltTab_excalidraw_down "promo/screens_excalidraw 0.5 0.2 0.44 58 0 105" 2,1 "4,2:3.5;1,0:3.5"
 r key_Esc_zeroad "promo/screens_zeroad 0.5 0.5 0.16 58 0 105" 0,0
-r key_Ctrl1_zeroad "promo/screens_zeroad_ctrl 1.45 0.4 0.47 58 0 105" 2,0 "4,0:3.5"
-r key_Ctrl1_zeroad_down "promo/screens_zeroad_ctrl 1.45 0.4 0.47 58 0 105" 2,0 "4,0:3.5;0,1:3.5"
+r key_Ctrl1_zeroad "promo/screens_zeroad_ctrl 2.4 0.4 0.47 58 0 105" 2,0 "4,0:3.5"
+r key_Ctrl1_zeroad_down "promo/screens_zeroad_ctrl 2.4 0.4 0.47 58 0 105" 2,0 "4,0:3.5;0,1:3.5"
 echo all done
