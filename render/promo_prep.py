@@ -319,7 +319,8 @@ elif INTRO == "2":    # close on the left half's outer keys, pulled back to the 
     shot(8, lambda t: eden(t * 1000, look="day",
                            zoom_path={"from": (0.14, 0.47, 3.0), "to": "full", "s": smoother(t / 4.0)}), "hit")
     shot(2, lambda t: eden(4000 + t * 1000, look="day", zoom_path={"from": (0.14, 0.47, 3.0), "to": "full", "s": 1.0},
-                           title=TITLE, title_a=min(t / 0.25, 1.0)), "hit")
+                           **({"title": TITLE, "title_a": min(t / 0.25, 1.0)} if os.environ.get("PK_TITLE", "0") == "1" else {})),
+         "hit")
 else:                 # the whole board, the title over it
     shot(8, lambda t: eden(t * 1000, look="day"), "hit")
     shot(2, lambda t: eden(4000 + t * 1000, look="day", title=TITLE, title_a=min(t / 0.25, 1.0)), "hit")

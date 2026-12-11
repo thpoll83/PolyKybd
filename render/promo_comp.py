@@ -374,8 +374,12 @@ K_STATIC = coeff(0)
 gif_start = None
 memo = {}
 ONLY = {int(v) for v in os.environ.get("PK_ONLY", "").split(",") if v}
+# PK_RANGE="first,last": only these frames, written as a video with its own sound (a scene
+# to look at on its own)
+R0, R1 = (int(v) for v in os.environ["PK_RANGE"].split(",")) if os.environ.get("PK_RANGE") else (0, len(FRAMES))
+R1 = min(R1, len(FRAMES))
 for n, fr in enumerate(FRAMES):
-    if ONLY and n not in ONLY:
+    if (ONLY and n not in ONLY) or not R0 <= n < R1:
         continue
     kind = fr["kind"]
     if kind == "eden":
@@ -455,19 +459,20 @@ for n, fr in enumerate(FRAMES):
         d.text((24, 9), fr.get("head", ""), font=f, fill=(255, 210, 90))
         t = f"{n / FPS:5.2f} s"
         d.text((W - 24 - d.textlength(t, font=f), 9), t, font=f, fill=(255, 210, 90))
-    img.save(os.path.join(tmp, f"{n:05d}.png"))
+    img.save(os.path.join(tmp, f"{n - R0:05d}.png"))
     if n % 150 == 0:
         print(f"frame {n}/{len(FRAMES)}", flush=True)
 if ONLY:
     for n in sorted(ONLY):
-        os.replace(os.path.join(tmp, f"{n:05d}.png"), OUT[:-4] + f"_{n}.png")
+        os.replace(os.path.join(tmp, f"{n - R0:05d}.png"), OUT[:-4] + f"_{n}.png")
     shutil.rmtree(tmp, ignore_errors=True)
     sys.exit(0)
 total = len(FRAMES) / FPS
+T0 = R0 / FPS                                      # the sound of frames R0..R1 only
 
 # ---- sound ------------------------------------------------------------------------
 SR = 48000
-L = np.zeros(int(total * SR) + SR, np.float32)
+L = np.zeros(int((R1 - R0) / FPS * SR) + SR, np.float32)
 R = np.zeros_like(L)
 
 
@@ -480,7 +485,9 @@ def wav(path):
 
 
 def add(sig, t, pan=0.0, gain=1.0):
-    s0 = int(t * SR)
+    s0 = int((t - T0) * SR)
+    if s0 < 0 or s0 >= len(L):
+        return
     n = min(len(sig), len(L) - s0)
     L[s0:s0 + n] += sig[:n] * gain * math.cos((pan + 1) * math.pi / 4)
     R[s0:s0 + n] += sig[:n] * gain * math.sin((pan + 1) * math.pi / 4)
