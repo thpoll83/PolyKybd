@@ -9,6 +9,7 @@ Tablet B. Licences and the credit line: [ATTRIBUTION.md](ATTRIBUTION.md).
 | `trace_settings.json` | placement and tracing settings from `../layout_study/plate_trace_tool.html` |
 | `plate_art_tabletB_mask.png` | the traced mask, white = silkscreen, 8 px/mm, 2557 x 842 px = the whole plate |
 | `plate_art_tabletB.svg` | the mask traced to vector paths, 319.62 x 105.25 mm, origin = plate top-left corner |
+| `plate_art_tabletB_e3_mask.png`, `plate_art_tabletB_e3.svg` | the same for the 18U layout E3 plate: 2823 x 842 px, 352.88 x 105.25 mm. The plate is centred on the same point of the photo; 97.8 % of it lies on the tablet |
 | `build.sh`, `export_mask.js`, `trace_svg.py` | rebuild the mask and the SVG from the photo and the settings |
 
 ## Settings
@@ -24,7 +25,8 @@ runs through each pixel).
 ## Rebuild
 
 ```bash
-bash poly_kybd/variations/split72s/plate_art/build.sh
+bash poly_kybd/variations/split72s/plate_art/build.sh        # both plates
+bash poly_kybd/variations/split72s/plate_art/build.sh e3     # one: e or e3
 ```
 
 Needs Python 3 with numpy and Pillow, `potrace`, and Node with Playwright and Chromium.

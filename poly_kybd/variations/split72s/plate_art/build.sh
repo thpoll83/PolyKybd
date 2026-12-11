@@ -1,13 +1,19 @@
 #!/usr/bin/env bash
-# Rebuild the plate artwork from the photo and the trace settings:
-#   photo + trace_settings.json -> plate_art_tabletB_mask.png -> plate_art_tabletB.svg
+# Rebuild the plate artwork from the photo and the trace settings, for both plates:
+#   layout E:  photo + trace_settings.json -> plate_art_tabletB_mask.png    -> plate_art_tabletB.svg
+#   layout E3: photo + trace_settings.json -> plate_art_tabletB_e3_mask.png -> plate_art_tabletB_e3.svg
+#   build.sh [e|e3]     (no argument: both)
 # Needs Python 3 with numpy and Pillow, potrace, and Node with Playwright (Chromium).
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 study="$here/../layout_study"
+case "${1:-all}" in
+    all) bash "$here/build.sh" e && bash "$here/build.sh" e3; exit ;;
+    e)  keys="$study/layout_e_keys.json";  mask="$here/plate_art_tabletB_mask.png";    svg="$here/plate_art_tabletB.svg" ;;
+    e3) keys="$study/layout_e3_keys.json"; mask="$here/plate_art_tabletB_e3_mask.png"; svg="$here/plate_art_tabletB_e3.svg" ;;
+    *)  echo "usage: build.sh [e|e3]" >&2; exit 2 ;;
+esac
 tmp="$(mktemp -d)"
-mask="$here/plate_art_tabletB_mask.png"
-svg="$here/plate_art_tabletB.svg"
 # on any exit: drop the temp folder and staged copies; drop a backup once its file is in place
 keep_backups=0
 cleanup() {
@@ -18,7 +24,7 @@ cleanup() {
     if [ -e "$svg" ]; then rm -f "$svg.old"; fi
 }
 trap cleanup EXIT
-python3 "$study/make_trace_tool.py" --image "$here/tabletB_verso_photo.jpg" --out "$tmp/tool.html"
+python3 "$study/make_trace_tool.py" --keys "$keys" --image "$here/tabletB_verso_photo.jpg" --out "$tmp/tool.html"
 node "$here/export_mask.js" "$tmp/tool.html" "$here/trace_settings.json" "$tmp/out"
 # scale the SVG with the resolution of the mask itself (the page clamps the setting)
 python3 "$here/trace_svg.py" "$tmp/out/mask.png" "$tmp/plate.svg" "$(cat "$tmp/out/res.txt")"

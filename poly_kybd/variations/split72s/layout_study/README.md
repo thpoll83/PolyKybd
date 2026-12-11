@@ -14,14 +14,16 @@ connected position the halves touch along that line.
 | `e_vs_65.svg/.png` | Layout E next to a standard ANSI 65 % board |
 | `status_layouts.svg/.png` | Room for the status display (27 x 26 mm) and the expansion port (19 x 16 mm) above the arrows: E2 (69 keys, Del beside the up arrow, 16.5U) and E3 (71 keys, PgUp and PgDn beside the up arrow, right Shift and Menu 1.25U, arrows 0.5U from the modifiers, 18U; the expansion port centred over the up arrow, the status display cut-out at the top (27 x 26 mm as on the split72 plates), a 5 mm light sensor hole right of the display, display module 27 x 19.5 mm and screen 21.7 x 10.9 mm drawn inside); E2 with the arrows 0.25U from the modifiers |
 | `numpad_layouts.svg/.png` | Number blocks N1 (4x5, 20 keys) and N2 (5x5, 25 keys), all 1U, and E with N1 docked on the right |
-| `export_layout_e.py` | Writes the JSON files below from `tkl_layouts.py` |
+| `export_layout_e.py` | Writes the JSON files below from `tkl_layouts.py`; `--layout E3` writes the `layout_e3*` files |
 | `layout_e.kle.json` | Layout E for keyboard-layout-editor.com: open the file with the site's JSON upload (the Raw data tab expects the rows without the outer brackets) |
 | `layout_e.qmk.json` | Layout E as a QMK `layouts` entry, 6x7 matrix per half (rows 0-5 left, 6-11 right) |
 | `layout_e_keys.json`, `layout_e_legends.png` | Input for `render/layout_scene.py` |
+| `layout_e3.kle.json`, `layout_e3.qmk.json` | Layout E3 for keyboard-layout-editor.com and as a QMK `layouts` entry, 5x8 matrix per half (rows 0-4 left, 5-9 right) |
+| `layout_e3_keys.json`, `layout_e3_legends.png` | Input for `render/layout_scene.py`, with the display, sensor and port positions |
 | `numpad_n1.kle.json`, `numpad_n1.qmk.json` | Number block N1, 5x4 matrix |
 | `plate_rongorongo.py` | Plate artwork proposal: the layout E plate with the split72 switch cut-outs and Rongorongo-style glyph lines in the visible strips. Writes the two SVGs below |
 | `plate_trace_tool.html` | Interactive page: place the plate on a photo (move, rotate, scale, stretch, coverage readout and optimise), trace the strokes (threshold, grow/shrink, speck and hole removal, silk min width check), export the mask PNG for potrace and the settings JSON. Load the photo in the page |
-| `plate_trace_tool.template.html`, `make_trace_tool.py` | Source of the page and its generator; `--image PHOTO --out OUT.html` embeds a photo (mind its licence) |
+| `plate_trace_tool.template.html`, `make_trace_tool.py` | Source of the page and its generator; `--image PHOTO --out OUT.html` embeds a photo (mind its licence); `--keys layout_e3_keys.json` places the E3 plate instead of E |
 | `plate_rongorongo.svg/.png`, `rongorongo_glyphs.svg/.png` | The plate proposal and the 30 glyphs (outlined bodies, 0.35 mm lines, about 11 mm high). The glyphs are own drawings, not copied from a tablet |
 
 Regenerate:
@@ -29,6 +31,7 @@ Regenerate:
 ```bash
 python3 tkl_layouts.py
 python3 export_layout_e.py      # needs DejaVu Sans, or --font PATH
+python3 export_layout_e.py --layout E3
 python3 make_trace_tool.py      # the trace tool embeds layout_e_keys.json
 ```
 

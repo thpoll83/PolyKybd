@@ -20,7 +20,11 @@
    "label": "Esc|`",
    "half": "left",
    "legend": "Esc",
-   "cell": 0
+   "cell": 0,
+   "matrix": [
+    0,
+    0
+   ]
   },
   {
    "row": 0,
@@ -29,7 +33,11 @@
    "label": "1",
    "half": "left",
    "legend": "1",
-   "cell": 1
+   "cell": 1,
+   "matrix": [
+    0,
+    1
+   ]
   },
   {
    "row": 0,
@@ -38,7 +46,11 @@
    "label": "2",
    "half": "left",
    "legend": "2",
-   "cell": 2
+   "cell": 2,
+   "matrix": [
+    0,
+    2
+   ]
   },
   {
    "row": 0,
@@ -47,7 +59,11 @@
    "label": "3",
    "half": "left",
    "legend": "3",
-   "cell": 3
+   "cell": 3,
+   "matrix": [
+    0,
+    3
+   ]
   },
   {
    "row": 0,
@@ -56,7 +72,11 @@
    "label": "4",
    "half": "left",
    "legend": "4",
-   "cell": 4
+   "cell": 4,
+   "matrix": [
+    0,
+    4
+   ]
   },
   {
    "row": 0,
@@ -65,7 +85,11 @@
    "label": "5",
    "half": "left",
    "legend": "5",
-   "cell": 5
+   "cell": 5,
+   "matrix": [
+    0,
+    5
+   ]
   },
   {
    "row": 0,
@@ -74,7 +98,11 @@
    "label": "6",
    "half": "left",
    "legend": "6",
-   "cell": 6
+   "cell": 6,
+   "matrix": [
+    0,
+    6
+   ]
   },
   {
    "row": 0,
@@ -83,7 +111,11 @@
    "label": "7",
    "half": "right",
    "legend": "7",
-   "cell": 7
+   "cell": 7,
+   "matrix": [
+    5,
+    0
+   ]
   },
   {
    "row": 0,
@@ -92,7 +124,11 @@
    "label": "8",
    "half": "right",
    "legend": "8",
-   "cell": 8
+   "cell": 8,
+   "matrix": [
+    5,
+    1
+   ]
   },
   {
    "row": 0,
@@ -101,7 +137,11 @@
    "label": "9",
    "half": "right",
    "legend": "9",
-   "cell": 9
+   "cell": 9,
+   "matrix": [
+    5,
+    2
+   ]
   },
   {
    "row": 0,
@@ -110,7 +150,11 @@
    "label": "0",
    "half": "right",
    "legend": "0",
-   "cell": 10
+   "cell": 10,
+   "matrix": [
+    5,
+    3
+   ]
   },
   {
    "row": 0,
@@ -119,7 +163,11 @@
    "label": "-",
    "half": "right",
    "legend": "-",
-   "cell": 11
+   "cell": 11,
+   "matrix": [
+    5,
+    4
+   ]
   },
   {
    "row": 0,
@@ -128,7 +176,11 @@
    "label": "=",
    "half": "right",
    "legend": "=",
-   "cell": 12
+   "cell": 12,
+   "matrix": [
+    5,
+    5
+   ]
   },
   {
    "row": 0,
@@ -137,7 +189,11 @@
    "label": "Bksp",
    "half": "right",
    "legend": "Bksp",
-   "cell": 13
+   "cell": 13,
+   "matrix": [
+    5,
+    6
+   ]
   },
   {
    "row": 1,
@@ -146,7 +202,11 @@
    "label": "Tab",
    "half": "left",
    "legend": "Tab",
-   "cell": 14
+   "cell": 14,
+   "matrix": [
+    1,
+    0
+   ]
   },
   {
    "row": 1,
@@ -155,7 +215,11 @@
    "label": "Q",
    "half": "left",
    "legend": "Q",
-   "cell": 15
+   "cell": 15,
+   "matrix": [
+    1,
+    1
+   ]
   },
   {
    "row": 1,
@@ -164,7 +228,11 @@
    "label": "W",
    "half": "left",
    "legend": "W",
-   "cell": 16
+   "cell": 16,
+   "matrix": [
+    1,
+    2
+   ]
   },
   {
    "row": 1,
@@ -173,7 +241,11 @@
    "label": "E",
    "half": "left",
    "legend": "E",
-   "cell": 17
+   "cell": 17,
+   "matrix": [
+    1,
+    3
+   ]
   },
   {
    "row": 1,
@@ -182,7 +254,11 @@
    "label": "R",
    "half": "left",
    "legend": "R",
-   "cell": 18
+   "cell": 18,
+   "matrix": [
+    1,
+    4
+   ]
   },
   {
    "row": 1,
@@ -191,7 +267,11 @@
    "label": "T",
    "half": "left",
    "legend": "T",
-   "cell": 19
+   "cell": 19,
+   "matrix": [
+    1,
+    5
+   ]
   },
   {
    "row": 1,
@@ -200,7 +280,11 @@
    "label": "Y",
    "half": "right",
    "legend": "Y",
-   "cell": 20
+   "cell": 20,
+   "matrix": [
+    6,
+    0
+   ]
   },
   {
    "row": 1,
@@ -209,7 +293,11 @@
    "label": "U",
    "half": "right",
    "legend": "U",
-   "cell": 21
+   "cell": 21,
+   "matrix": [
+    6,
+    1
+   ]
   },
   {
    "row": 1,
@@ -218,7 +306,11 @@
    "label": "I",
    "half": "right",
    "legend": "I",
-   "cell": 22
+   "cell": 22,
+   "matrix": [
+    6,
+    2
+   ]
   },
   {
    "row": 1,
@@ -227,7 +319,11 @@
    "label": "O",
    "half": "right",
    "legend": "O",
-   "cell": 23
+   "cell": 23,
+   "matrix": [
+    6,
+    3
+   ]
   },
   {
    "row": 1,
@@ -236,7 +332,11 @@
    "label": "P",
    "half": "right",
    "legend": "P",
-   "cell": 24
+   "cell": 24,
+   "matrix": [
+    6,
+    4
+   ]
   },
   {
    "row": 1,
@@ -245,7 +345,11 @@
    "label": "[",
    "half": "right",
    "legend": "[",
-   "cell": 25
+   "cell": 25,
+   "matrix": [
+    6,
+    5
+   ]
   },
   {
    "row": 1,
@@ -254,7 +358,11 @@
    "label": "]",
    "half": "right",
    "legend": "]",
-   "cell": 26
+   "cell": 26,
+   "matrix": [
+    6,
+    6
+   ]
   },
   {
    "row": 1,
@@ -263,7 +371,11 @@
    "label": "\\|Enter",
    "half": "right",
    "legend": "\\",
-   "cell": 27
+   "cell": 27,
+   "matrix": [
+    6,
+    7
+   ]
   },
   {
    "row": 2,
@@ -272,7 +384,11 @@
    "label": "Caps",
    "half": "left",
    "legend": "Caps",
-   "cell": 28
+   "cell": 28,
+   "matrix": [
+    2,
+    0
+   ]
   },
   {
    "row": 2,
@@ -281,7 +397,11 @@
    "label": "A",
    "half": "left",
    "legend": "A",
-   "cell": 29
+   "cell": 29,
+   "matrix": [
+    2,
+    1
+   ]
   },
   {
    "row": 2,
@@ -290,7 +410,11 @@
    "label": "S",
    "half": "left",
    "legend": "S",
-   "cell": 30
+   "cell": 30,
+   "matrix": [
+    2,
+    2
+   ]
   },
   {
    "row": 2,
@@ -299,7 +423,11 @@
    "label": "D",
    "half": "left",
    "legend": "D",
-   "cell": 31
+   "cell": 31,
+   "matrix": [
+    2,
+    3
+   ]
   },
   {
    "row": 2,
@@ -308,7 +436,11 @@
    "label": "F",
    "half": "left",
    "legend": "F",
-   "cell": 32
+   "cell": 32,
+   "matrix": [
+    2,
+    4
+   ]
   },
   {
    "row": 2,
@@ -317,7 +449,11 @@
    "label": "G",
    "half": "left",
    "legend": "G",
-   "cell": 33
+   "cell": 33,
+   "matrix": [
+    2,
+    5
+   ]
   },
   {
    "row": 2,
@@ -326,7 +462,11 @@
    "label": "H",
    "half": "right",
    "legend": "H",
-   "cell": 34
+   "cell": 34,
+   "matrix": [
+    7,
+    0
+   ]
   },
   {
    "row": 2,
@@ -335,7 +475,11 @@
    "label": "J",
    "half": "right",
    "legend": "J",
-   "cell": 35
+   "cell": 35,
+   "matrix": [
+    7,
+    1
+   ]
   },
   {
    "row": 2,
@@ -344,7 +488,11 @@
    "label": "K",
    "half": "right",
    "legend": "K",
-   "cell": 36
+   "cell": 36,
+   "matrix": [
+    7,
+    2
+   ]
   },
   {
    "row": 2,
@@ -353,7 +501,11 @@
    "label": "L",
    "half": "right",
    "legend": "L",
-   "cell": 37
+   "cell": 37,
+   "matrix": [
+    7,
+    3
+   ]
   },
   {
    "row": 2,
@@ -362,7 +514,11 @@
    "label": ";",
    "half": "right",
    "legend": ";",
-   "cell": 38
+   "cell": 38,
+   "matrix": [
+    7,
+    4
+   ]
   },
   {
    "row": 2,
@@ -371,7 +527,11 @@
    "label": "'",
    "half": "right",
    "legend": "'",
-   "cell": 39
+   "cell": 39,
+   "matrix": [
+    7,
+    5
+   ]
   },
   {
    "row": 2,
@@ -380,7 +540,11 @@
    "label": "Enter",
    "half": "right",
    "legend": "Enter",
-   "cell": 40
+   "cell": 40,
+   "matrix": [
+    7,
+    6
+   ]
   },
   {
    "row": 3,
@@ -389,7 +553,11 @@
    "label": "Shift",
    "half": "left",
    "legend": "Shift",
-   "cell": 41
+   "cell": 41,
+   "matrix": [
+    3,
+    0
+   ]
   },
   {
    "row": 3,
@@ -398,7 +566,11 @@
    "label": "<|Shift",
    "half": "left",
    "legend": "<",
-   "cell": 42
+   "cell": 42,
+   "matrix": [
+    3,
+    1
+   ]
   },
   {
    "row": 3,
@@ -407,7 +579,11 @@
    "label": "Z",
    "half": "left",
    "legend": "Z",
-   "cell": 43
+   "cell": 43,
+   "matrix": [
+    3,
+    2
+   ]
   },
   {
    "row": 3,
@@ -416,7 +592,11 @@
    "label": "X",
    "half": "left",
    "legend": "X",
-   "cell": 44
+   "cell": 44,
+   "matrix": [
+    3,
+    3
+   ]
   },
   {
    "row": 3,
@@ -425,7 +605,11 @@
    "label": "C",
    "half": "left",
    "legend": "C",
-   "cell": 45
+   "cell": 45,
+   "matrix": [
+    3,
+    4
+   ]
   },
   {
    "row": 3,
@@ -434,7 +618,11 @@
    "label": "V",
    "half": "left",
    "legend": "V",
-   "cell": 46
+   "cell": 46,
+   "matrix": [
+    3,
+    5
+   ]
   },
   {
    "row": 3,
@@ -443,7 +631,11 @@
    "label": "B",
    "half": "left",
    "legend": "B",
-   "cell": 47
+   "cell": 47,
+   "matrix": [
+    3,
+    6
+   ]
   },
   {
    "row": 3,
@@ -452,7 +644,11 @@
    "label": "N",
    "half": "right",
    "legend": "N",
-   "cell": 48
+   "cell": 48,
+   "matrix": [
+    8,
+    0
+   ]
   },
   {
    "row": 3,
@@ -461,7 +657,11 @@
    "label": "M",
    "half": "right",
    "legend": "M",
-   "cell": 49
+   "cell": 49,
+   "matrix": [
+    8,
+    1
+   ]
   },
   {
    "row": 3,
@@ -470,7 +670,11 @@
    "label": ",",
    "half": "right",
    "legend": ",",
-   "cell": 50
+   "cell": 50,
+   "matrix": [
+    8,
+    2
+   ]
   },
   {
    "row": 3,
@@ -479,7 +683,11 @@
    "label": ".",
    "half": "right",
    "legend": ".",
-   "cell": 51
+   "cell": 51,
+   "matrix": [
+    8,
+    3
+   ]
   },
   {
    "row": 3,
@@ -488,7 +696,11 @@
    "label": "/",
    "half": "right",
    "legend": "/",
-   "cell": 52
+   "cell": 52,
+   "matrix": [
+    8,
+    4
+   ]
   },
   {
    "row": 3,
@@ -497,7 +709,11 @@
    "label": "#|ろ|/?",
    "half": "right",
    "legend": "#",
-   "cell": 53
+   "cell": 53,
+   "matrix": [
+    8,
+    5
+   ]
   },
   {
    "row": 3,
@@ -506,7 +722,11 @@
    "label": "Shift",
    "half": "right",
    "legend": "Shift",
-   "cell": 54
+   "cell": 54,
+   "matrix": [
+    8,
+    6
+   ]
   },
   {
    "row": 3,
@@ -515,7 +735,11 @@
    "label": "PgUp",
    "half": "right",
    "legend": "PgUp",
-   "cell": 55
+   "cell": 55,
+   "matrix": [
+    8,
+    7
+   ]
   },
   {
    "row": 3,
@@ -524,7 +748,11 @@
    "label": "↑",
    "half": "right",
    "legend": "▲",
-   "cell": 56
+   "cell": 56,
+   "matrix": [
+    5,
+    7
+   ]
   },
   {
    "row": 3,
@@ -533,7 +761,11 @@
    "label": "PgDn",
    "half": "right",
    "legend": "PgDn",
-   "cell": 57
+   "cell": 57,
+   "matrix": [
+    7,
+    7
+   ]
   },
   {
    "row": 4,
@@ -542,7 +774,11 @@
    "label": "Ctrl",
    "half": "left",
    "legend": "Ctrl",
-   "cell": 58
+   "cell": 58,
+   "matrix": [
+    4,
+    0
+   ]
   },
   {
    "row": 4,
@@ -551,7 +787,11 @@
    "label": "Win",
    "half": "left",
    "legend": "Win",
-   "cell": 59
+   "cell": 59,
+   "matrix": [
+    4,
+    1
+   ]
   },
   {
    "row": 4,
@@ -560,7 +800,11 @@
    "label": "Alt",
    "half": "left",
    "legend": "Alt",
-   "cell": 60
+   "cell": 60,
+   "matrix": [
+    4,
+    2
+   ]
   },
   {
    "row": 4,
@@ -569,7 +813,11 @@
    "label": "無変換|Fn",
    "half": "left",
    "legend": "Fn",
-   "cell": 61
+   "cell": 61,
+   "matrix": [
+    4,
+    3
+   ]
   },
   {
    "row": 4,
@@ -578,7 +826,11 @@
    "label": "Space",
    "half": "left",
    "legend": "Space",
-   "cell": 62
+   "cell": 62,
+   "matrix": [
+    4,
+    4
+   ]
   },
   {
    "row": 4,
@@ -587,7 +839,11 @@
    "label": "Space",
    "half": "right",
    "legend": "Space",
-   "cell": 63
+   "cell": 63,
+   "matrix": [
+    9,
+    0
+   ]
   },
   {
    "row": 4,
@@ -596,7 +852,11 @@
    "label": "変換|Fn",
    "half": "right",
    "legend": "Fn",
-   "cell": 64
+   "cell": 64,
+   "matrix": [
+    9,
+    1
+   ]
   },
   {
    "row": 4,
@@ -605,7 +865,11 @@
    "label": "AltGr",
    "half": "right",
    "legend": "AltGr",
-   "cell": 65
+   "cell": 65,
+   "matrix": [
+    9,
+    2
+   ]
   },
   {
    "row": 4,
@@ -614,7 +878,11 @@
    "label": "Ctrl",
    "half": "right",
    "legend": "Ctrl",
-   "cell": 66
+   "cell": 66,
+   "matrix": [
+    9,
+    3
+   ]
   },
   {
    "row": 4,
@@ -623,7 +891,11 @@
    "label": "Menu",
    "half": "right",
    "legend": "Menu",
-   "cell": 67
+   "cell": 67,
+   "matrix": [
+    9,
+    4
+   ]
   },
   {
    "row": 4,
@@ -632,7 +904,11 @@
    "label": "←",
    "half": "right",
    "legend": "◀",
-   "cell": 68
+   "cell": 68,
+   "matrix": [
+    9,
+    5
+   ]
   },
   {
    "row": 4,
@@ -641,7 +917,11 @@
    "label": "↓",
    "half": "right",
    "legend": "▼",
-   "cell": 69
+   "cell": 69,
+   "matrix": [
+    9,
+    6
+   ]
   },
   {
    "row": 4,
@@ -650,7 +930,11 @@
    "label": "→",
    "half": "right",
    "legend": "▶",
-   "cell": 70
+   "cell": 70,
+   "matrix": [
+    9,
+    7
+   ]
   }
  ],
  "areas": [

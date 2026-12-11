@@ -13,8 +13,9 @@ Writes, next to this script:
 
     python3 export_layout_e.py --layout E3
 
-writes only the renderer input for layout E3: layout_e3_keys.json (with the status display,
-light sensor and expansion port areas) and layout_e3_legends.png.
+writes the files for layout E3 (71 keys): layout_e3_keys.json (with the status display,
+light sensor and expansion port areas), layout_e3_legends.png, layout_e3.kle.json and
+layout_e3.qmk.json with the split72 matrix, 5x8 per half (rows 0-4 left, 5-9 right).
 
 The legends need a TrueType font: DejaVu Sans by default (Debian/Ubuntu: apt install
 fonts-dejavu-core), or any other with --font PATH. After a change here, rebuild the trace
@@ -151,17 +152,46 @@ def export_e3():
     what = {"status display cut-out": "display", "light sensor": "sensor", "expansion port": "port"}
     areas = [{"what": what[lab], "half": "right", "x": x, "y": y, "w_mm": w, "h_mm": h}
              for x, y, w, h, lab, cls in e3["areas"] if cls in ("area", "sensor")]
+    assign_matrix_5x8(ks)
     json.dump({"cut": t.CUT, "pitch_mm": 19.05, "cell": [72, 40], "keys": ks, "areas": areas},
               open(os.path.join(HERE, "layout_e3_keys.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    json.dump(kle(ks, "PolyKybd layout E3 (universal 65 %, status display above the arrows)"),
+              open(os.path.join(HERE, "layout_e3.kle.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    qmk = {"matrix_size": {"rows": 10, "cols": 8},
+           "layouts": {"LAYOUT_universal65_e3": {"layout": [
+               {"label": k["label"], "matrix": k["matrix"], "x": k["x"], "y": k["row"],
+                **({"w": k["w"]} if k["w"] != 1 else {})} for k in ks]}}}
+    json.dump(qmk, open(os.path.join(HERE, "layout_e3.qmk.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     for half in ("left", "right"):
         print(half, sum(k["half"] == half for k in ks), "keys")
+
+
+def assign_matrix_5x8(ks):
+    """The split72 matrix: 5 rows x 8 columns per half, rows 0-4 left, 5-9 right. Matrix
+    rows follow the physical rows; a key past column 8 takes the first free position,
+    counting rows from the top."""
+    for half, base in (("left", 0), ("right", 5)):
+        free = {(r, c) for r in range(5) for c in range(8)}
+        spill = []
+        for row in range(5):
+            rk = [k for k in ks if k["half"] == half and k["row"] == row]
+            for c, k in enumerate(rk[:8]):
+                k["matrix"] = [base + row, c]
+                free.discard((row, c))
+            spill += rk[8:]
+        if len(spill) > len(free):
+            raise SystemExit(f"{half}: {len(spill)} keys do not fit the 5x8 matrix")
+        for k, (r, c) in zip(spill, sorted(free)):
+            k["matrix"] = [base + r, c]
+    used = [tuple(k["matrix"]) for k in ks]
+    assert len(used) == len(set(used)), "matrix position used twice"
 
 
 def main():
     global FONT
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--font", help="TrueType font for the legends (default DejaVu Sans)")
-    ap.add_argument("--layout", default="E", choices=("E", "E3"), help="E (default, all files) or E3 (render input only)")
+    ap.add_argument("--layout", default="E", choices=("E", "E3"), help="E (default) or E3")
     a = ap.parse_args()
     FONT = find_font(a.font)
     if a.layout == "E3":
