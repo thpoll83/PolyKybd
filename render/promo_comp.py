@@ -467,6 +467,14 @@ def atlas_stack(name):
 
 K_STATIC = coeff(0)
 STILLS = os.environ.get("PK_STILLS")              # a folder of close-up renders (key_P.png, ...)
+
+
+def still_path(name):
+    """<name>.png, or <name>.jpg as kept in promo_work/stills."""
+    for ext in (".png", ".jpg"):
+        if os.path.exists(os.path.join(STILLS, name + ext)):
+            return os.path.join(STILLS, name + ext)
+    return None
 STILL_IMG = {}
 gif_start = None
 memo = {}
@@ -505,10 +513,10 @@ for n, fr in enumerate(FRAMES):
             img = _day()
         else:
             img = Image.blend(_night(), _day(), float(fr.get("mix", 0.5)))
-    elif kind == "board" and fr.get("still") and STILLS and os.path.exists(os.path.join(STILLS, fr["still"] + ".png")):
+    elif kind == "board" and fr.get("still") and STILLS and still_path(fr["still"]):
         # a close-up rendered in 3D (closeup_view.py PK_AIM_KEY), pushed in slowly
         if fr["still"] not in STILL_IMG:
-            STILL_IMG[fr["still"]] = Image.open(os.path.join(STILLS, fr["still"] + ".png")).convert("RGB")
+            STILL_IMG[fr["still"]] = Image.open(still_path(fr["still"])).convert("RGB")
         im_ = STILL_IMG[fr["still"]]
         z_ = 1.0 + 0.06 * float(fr.get("push", 0.0))
         img = caption(fit(im_, (0.5, 0.5, z_)), fr.get("caption"))
