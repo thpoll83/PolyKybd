@@ -332,9 +332,10 @@ def _persp_coeffs(src):
     return np.linalg.solve(np.array(A, float), np.array(B, float))
 
 
-# the screen as a camera a little left of the monitor sees it: the left edge nearer (larger),
+# the screen as a camera left of and above the monitor sees it: the top left nearest (larger),
 # cropped so the frame stays full; then the panel's RGB stripes and a soft fall-off
-PERSP = _persp_coeffs([(0.05 * W, 0.09 * H), (0.975 * W, 0.025 * H), (0.975 * W, 0.975 * H), (0.05 * W, 0.91 * H)])
+# nearer at the left and at the top: the left edge and the top edge take less of the screen
+PERSP = _persp_coeffs([(0.08 * W, 0.13 * H), (0.93 * W, 0.04 * H), (0.995 * W, 0.995 * H), (0.025 * W, 0.86 * H)])
 _xs = np.arange(W) % 3
 STRIPES = np.ones((1, W, 3), np.float32) * 0.86
 for c in range(3):
@@ -446,7 +447,7 @@ for n, fr in enumerate(FRAMES):
         if fr["still"] not in STILL_IMG:
             STILL_IMG[fr["still"]] = Image.open(os.path.join(STILLS, fr["still"] + ".png")).convert("RGB")
         im_ = STILL_IMG[fr["still"]]
-        z_ = 1.0 + 0.04 * float(fr.get("push", 0.0))
+        z_ = 1.0 + 0.06 * float(fr.get("push", 0.0))
         img = caption(fit(im_, (0.5, 0.5, z_)), fr.get("caption"))
     elif kind in ("board", "atlas"):
         key = json.dumps(fr, sort_keys=True)

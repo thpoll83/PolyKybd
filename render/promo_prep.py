@@ -328,7 +328,7 @@ else:                 # the whole board, the title over it
 section("App overlays: GIMP")
 shot(3, card("Alt+Tab to GIMP", ["From the file manager to GIMP."]), "key")
 BRUSH = [POSOF[t] for t in ("KC_Y", "KC_P", "KC_N", "KC_K")]
-flip("gimp", {"keys": BRUSH, "pad": 2.2}, "GIMP: the tools on their keys")
+flip("gimp", {"keys": BRUSH, "pad": 1.45}, "GIMP: the tools on their keys")
 # then three tools: the mouse on the tool in GIMP (its tooltip names the key), that key
 # close up, pressed (3D close-up renders, PK_STILLS key_<letter>.png / key_<letter>_down.png;
 # the zoomed board without them), back in GIMP with the tool active, on to the next one
@@ -337,13 +337,14 @@ TOOLS = (("KC_P", "Paintbrush", "gimp_tool_P"), ("KC_A", "Airbrush", "gimp_tool_
 for tok, name, clip in TOOLS:
     shot(5, card({"gimp_tool_P": "GIMP: Paintbrush tool", "gimp_tool_P_A": "GIMP: Paintbrush active, to Airbrush",
                   "gimp_tool_A_K": "GIMP: Airbrush active, to Ink"}[clip],
-                 [f"The mouse on the {name} tool; its tooltip says {tok[3:]}."]), "key")
+                 [f"The mouse moves to the {name} tool; its tooltip says {tok[3:]}."]), "key")
     zoom_ = {"keys": [POSOF[tok]], "pad": 4.5}
-    shot(2, lambda t, tok=tok, name=name, zoom_=zoom_: {
-        **board("gimp", zoom=zoom_, caption=f"{tok[3:]}: {name}"), "still": "key_" + tok[3:], "push": t / 1.0})
-    shot(2, lambda t, tok=tok, name=name, zoom_=zoom_: {
-        **board("gimp", zoom=zoom_, caption=f"{tok[3:]}: {name}"), "still": "key_" + tok[3:] + "_down",
-        "push": 1.0 + t / 1.0}, "type", POSOF[tok])
+    # the key: up, a short tap down (its click), up again; one slow push-in over all three
+    for beats, down, t0, snd in ((2, False, 0.0, None), (0.5, True, 1.0, "type"), (1.5, False, 1.25, None)):
+        shot(beats, lambda t, tok=tok, name=name, zoom_=zoom_, down=down, t0=t0: {
+            **board("gimp", zoom=zoom_, caption=f"{tok[3:]}: {name}"),
+            "still": "key_" + tok[3:] + ("_down" if down else ""), "push": (t0 + t) / 2.0}, snd,
+            POSOF[tok] if snd else None)
 shot(5, card("GIMP: Ink active", ["The Ink tool is active; a stroke on the canvas."]), "key")
 section("App overlays: Blender")
 shot(3, card("Alt+Tab to Blender", ["From GIMP to Blender."]), "key")
