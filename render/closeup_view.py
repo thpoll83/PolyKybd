@@ -177,6 +177,21 @@ lo = mathutils.Vector([min(w[i] for w in ws) for i in range(3)])
 hi = mathutils.Vector([max(w[i] for w in ws) for i in range(3)])
 print("decals bbox", lo, hi)
 tgt.location = (lo.x + fx * (hi.x - lo.x), lo.y + fy * (hi.y - lo.y), hi.z)
+AIM = os.environ.get("PK_AIM_KEY")                 # "row,col": aim at that key's display instead (a close-up);
+if AIM:                                            # fx, fy then shift the aim by that many key pitches (19 mm)
+    import numpy as np
+    import keymatch
+    _s = "left" if int(AIM.split(",")[0]) < 5 else "right"
+    _r, _b = half(_s)
+    _kb = textured_parts.board_keys(_b)
+    (_tx, _ty), _dz = textured_parts.fit(_r, _kb)
+    _kle = [k for k in keymatch.kle_keys(screens.KLE) if (int(k[0].split(",")[0]) < 5) == (_s == "left")]
+    _labels, _ = keymatch.match(np.array([[x, -y] for x, y, _ in _kb]), _kle)
+    _x, _y, _rot = _kb[_labels.index(AIM)]
+    _c = textured_parts._rot(np.array([0.0, (textured_parts.DISP_Y0 + textured_parts.DISP_Y1) / 2]), _rot)
+    _w = _r.matrix_world @ mathutils.Vector((_c[0] + _x + _tx, _c[1] + _y + _ty, 0))
+    tgt.location = (_w.x + (fx - 0.5) * 0.019, _w.y + (fy - 0.5) * 0.019, hi.z)
+    print("aim", AIM, _s, tuple(round(v, 4) for v in tgt.location))
 cam = sc.camera
 cam.data.lens = lens
 cam.data.clip_start = 0.005          # the default 0.1 m cuts the front keys at this distance
