@@ -99,7 +99,7 @@ that outlives any one investigation.
   `gr_line`, 36 `gr_arc` and exactly one `gr_rect`: the 27 x 26 mm status display
   cut-out, the size of the display holder (left x 50.67 to 77.67, right x 200.94 to
   227.94, both y 41.24 to 67.24). The expansion port cut-out is 17 x 14 mm, turned 20°,
-  built from lines; its bounding box starts 18.8 mm below the display cut-out (the J39
-  model offsets give the same gap). Count Edge.Cuts by every shape type, `gr_rect`
+  built from lines; its top corner (left plate y 85.96) is 18.72 mm below the display
+  cut-out. Count Edge.Cuts by every shape type, `gr_rect`
   included, before saying a cut-out is missing: a search for lines and turned shapes
   only reported "no display cut-out" (2026-11-23).
