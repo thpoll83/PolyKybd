@@ -149,7 +149,8 @@ if PROFILE:
 materials.scene_settings(sc)
 tgt = bpy.data.objects.get("target")
 RGB = os.environ.get("PK_RGB")
-if RGB:
+RGB_STUDIO = os.environ.get("PK_RGB_STUDIO") == "1"   # the keys' RGB light in the studio set
+if RGB and not RGB_STUDIO:                             # (daylight, opaque case), not the night one
     rgb.night(sc)
     rgb.clear_case()
 else:
@@ -265,7 +266,7 @@ if RGB:
     if case:
         c0, c1, cs = (float(v) for v in case.split(","))
         rgb.glow("case PLA", x0, x1, (c0, c1), cs)
-else:
+if not RGB or RGB_STUDIO:                          # the studio set: floor, windows, props
     cove = os.environ.get("PK_COVE_RGB")           # "r,g,b": a coloured floor (the language photos' purple mat)
     studio.cove(sc, colour=tuple(float(v) for v in cove.split(",")) if cove else (0.9, 0.9, 0.9))
     if os.environ.get("PK_NO_GLOSS_LIGHTS"):       # the studio lights light the scene but are not mirrored:
@@ -304,7 +305,7 @@ else:
         d_ = mathutils.Vector((math.cos(el) * math.sin(az), -math.cos(el) * math.cos(az), math.sin(el)))
         sun = bpy.data.lights.new(f"window sun {k_}", "SUN")
         sun.energy, sun.angle = en, math.radians(soft)
-        sun.color = (1.0, 0.97, 0.92)
+        sun.color = tuple(float(v) for v in os.environ.get("PK_WINDOW_RGB", "1.0,0.97,0.92").split(","))
         so = bpy.data.objects.new(f"window sun {k_}", sun)
         so.rotation_euler = (-d_).to_track_quat("-Z", "Y").to_euler()
         sc.collection.objects.link(so)
