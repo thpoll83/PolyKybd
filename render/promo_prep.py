@@ -310,7 +310,7 @@ if INTRO == "1":      # lights on: the night top view with its rainbow, faded in
     shot(6, lambda t: eden(t * 1000, look="night"), "hit")
     # the night framing, moved onto the day view, so both boards line up in the fade
     shot(2, lambda t: eden(3000 + t * 1000, look="mix", mix=ease(min(t / 1.0, 1.0)), zoom=(0.5, 0.5, 1.0)))
-    shot(2, lambda t: eden(4000 + t * 1000, look="day", zoom=(0.5, 0.5, 1.0), title=TITLE,
+    shot(2, lambda t: eden(4000 + t * 1000, look="day", zoom=(0.5, 0.5, 1.0), over_title=TITLE,
                            title_a=min(t / 0.25, 1.0)), "hit")
 elif INTRO == "2":    # close on the left half's outer keys, pulled back to the whole board
     def smoother(x):                  # zero speed and zero acceleration at both ends: no kink
@@ -319,11 +319,11 @@ elif INTRO == "2":    # close on the left half's outer keys, pulled back to the 
     shot(8, lambda t: eden(t * 1000, look="day",
                            zoom_path={"from": (0.14, 0.47, 3.0), "to": "full", "s": smoother(t / 4.0)}), "hit")
     shot(2, lambda t: eden(4000 + t * 1000, look="day", zoom_path={"from": (0.14, 0.47, 3.0), "to": "full", "s": 1.0},
-                           **({"title": TITLE, "title_a": min(t / 0.25, 1.0)} if os.environ.get("PK_TITLE", "0") == "1" else {})),
+                           **({"over_title": TITLE, "title_a": min(t / 0.25, 1.0)} if os.environ.get("PK_TITLE", "0") == "1" else {})),
          "hit")
 else:                 # the whole board, the title over it
     shot(8, lambda t: eden(t * 1000, look="day"), "hit")
-    shot(2, lambda t: eden(4000 + t * 1000, look="day", title=TITLE, title_a=min(t / 0.25, 1.0)), "hit")
+    shot(2, lambda t: eden(4000 + t * 1000, look="day", over_title=TITLE, title_a=min(t / 0.25, 1.0)), "hit")
 # it follows your app
 section("App overlays: GIMP")
 shot(3, card("Alt+Tab to GIMP", ["The switcher, then GIMP comes to the front."]), "key")

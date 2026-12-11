@@ -440,15 +440,15 @@ for n, fr in enumerate(FRAMES):
             else card("Idle", ["PK_IDLE: the idle loop is missing."])
     if kind == "idle" and fr.get("caption"):
         img = caption(img.copy(), fr["caption"])
-    if fr.get("title"):                           # a title over the picture, on a soft dark band
+    if fr.get("over_title"):                      # a title over the picture, on a soft dark band
         img = img.copy()
         band = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         dd = ImageDraw.Draw(band)
         fnt = ImageFont.truetype(FONTB, 104)
-        tw = dd.textlength(fr["title"], font=fnt)
+        tw = dd.textlength(fr["over_title"], font=fnt)
         dd.rounded_rectangle(((W - tw) / 2 - 60, H / 2 - 90, (W + tw) / 2 + 60, H / 2 + 90), 30,
                              fill=(0, 0, 0, int(170 * fr.get("title_a", 1.0))))
-        dd.text(((W - tw) / 2, H / 2 - 62), fr["title"], font=fnt,
+        dd.text(((W - tw) / 2, H / 2 - 62), fr["over_title"], font=fnt,
                 fill=(255, 255, 255, int(255 * fr.get("title_a", 1.0))))
         img = Image.alpha_composite(img.convert("RGBA"), band).convert("RGB")
     if HUD:                                       # working aid: the section and the time
