@@ -335,7 +335,7 @@ def _persp_coeffs(src):
 # the screen as a camera left of and above the monitor sees it: the top left nearest (larger),
 # cropped so the frame stays full; then the panel's RGB stripes and a soft fall-off
 # nearer at the left and at the top: the left edge and the top edge take less of the screen
-PERSP = _persp_coeffs([(0.08 * W, 0.13 * H), (0.93 * W, 0.04 * H), (0.995 * W, 0.995 * H), (0.025 * W, 0.86 * H)])
+PERSP = _persp_coeffs([(0.065 * W, 0.11 * H), (0.955 * W, 0.03 * H), (0.985 * W, 0.985 * H), (0.04 * W, 0.885 * H)])
 _xs = np.arange(W) % 3
 STRIPES = np.ones((1, W, 3), np.float32) * 0.86
 for c in range(3):
