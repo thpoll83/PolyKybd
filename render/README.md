@@ -501,20 +501,29 @@ docker run --rm --user "$(id -u):$(id -g)" -v "$PWD":/work polykybd-render promo
 The desktop shots are clips you record; until one exists, its slot shows a card that names
 it. Put them in `render/promo_clips/` as `<id>.mp4` (1920x1080 or larger, 60 fps; the
 clip plays from its first frame, so start it about 0.2 s before the change; for an Alt+Tab,
-about 0.25 s before the switcher shows):
+about 0.25 s before the switcher shows). The `gimp_z_P` and `gimp_on_*` clips have no mouse: they are
+zooms over still screenshots of GIMP taken at twice the screen size, so the close view stays
+sharp:
 
 | id | length | what to record |
 |---|---|---|
 | `gimp_switch` | 1.5 s | Alt+Tab from a text editor: the switcher with window previews, then GIMP |
-| `blender_click` | 1.5 s | Alt+Tab from GIMP to Blender (object mode) |
-| `blender_tab` | 0.5 s | Tab: object mode to edit mode |
-| `gmail_tab` | 1.5 s | Alt+Tab from Blender to the browser on the Gmail tab (no real mail) |
-| `figma_tab` | 0.5 s | a click on the Figma tab |
-| `zeroad_open` | 1.5 s | Alt+Tab from the browser to 0 A.D. on a battle map |
-| `zeroad_group` | 1.5 s | units selected, Ctrl+1 saves them as group 1 |
+| `gimp_z_P` | 1.5 s | the GIMP window, a fast zoom close onto the Paintbrush icon (Crop still active) |
+| `gimp_on_P` | 1.5 s | close on the Paintbrush icon: 0.5 s inactive, then active |
+| `gimp_on_A` | 1 s | the same on the Airbrush icon, 0.35 s inactive |
+| `gimp_on_K_end` | 1.75 s | the same on the Ink icon, 0.35 s inactive, then out to the whole window |
+| `blender_click` | 2 s | Alt+Tab from GIMP to Blender (object mode); the switcher shows only GIMP and Blender |
+| `blender_tab` | 0.6 s | Tab: object mode to edit mode, the change about 0.2 s in |
+| `gmail_tab` | 2 s | Alt+Tab from Blender (edit mode) to Firefox on a Gmail tab; the switcher shows only Blender and Firefox. The inbox is a local stand-in page with made-up mail, served as mail.google.com, so no real account shows |
+| `excalidraw_tab` | 1.5 s | the mouse to the Excalidraw tab (excalidraw.com, a small sketch on the canvas) and a click, about 0.3 s in |
+| `zeroad_open` | 1.3 s | Alt+Tab from Firefox (Excalidraw) to 0 A.D.; the switcher shows only these two; it ends on the battle's first frame, so `zeroad_battle` follows without a cut |
 | `zeroad_battle` | 2 s | a fight, the camera moving (see the slow-motion note below) |
-| `win_v` | 1 s | Win+V opens the clipboard history |
-| `intl_e` | 1 s | é appears in a text editor |
+| `zeroad_group` | 1.7 s | a box drag selects the spearmen (Ctrl+1 then shows on the keys) |
+| `zeroad_selected` | 2 s | the selected units after Ctrl+1: the last frame of `zeroad_group`, pushed in slowly |
+| `zeroad_to_ff` | 2.6 s | Alt+Tab from 0 A.D. back to Firefox on Gmail; the game minimizes |
+| `super_v` | 2.3 s | Super+V on the KDE set-up: Klipper's clipboard popup over Firefox, then Down three times (`promo_work/scripts/klipper.sh`) |
+| `gmail_to_editor` | 2.6 s | Alt+Tab from Firefox (Gmail) to Mousepad (`plans.txt`, Inter 18, run as the demo user) |
+| `intl_e` | 1.6 s | é, then a full stop, typed at the end of "coffee at the caf" |
 | `chat_rocket` | 1 s | 🚀 lands in a chat |
 | `piano_roll` | 1 s | a piano roll fills with notes as the keys play |
 | `claude_prompt` | 2 s | Claude Code: "Remind me to pick up the kids in an hour", then the reply |
@@ -531,6 +540,10 @@ second. To get smooth clips there, slow the game and speed the recording up:
    `ffmpeg -i raw.mp4 -vf "mpdecimate,setpts=N/30/TB" -r 30 out.mp4`.
    60 s at 0.04x gives about 70 frames, 2.4 s of game time.
 4. A camera move is added afterwards: `zoompan` slowly pushes in on the fight.
+
+The Alt+Tab clips show the game as one of its recorded frames in a full-screen window
+(`promo_work/scripts/gameview.py`, `zb0.jpg` the battle, `zg_last.jpg` the selection):
+the game itself draws about one frame a second on the virtual desktop.
 
 Units and fights come from the cheats: `salad bowl 40` (spearmen from a selected civic
 centre) and `wololo 2` (gives the selected units to player 2). Credit: 0 A.D. by Wildfire

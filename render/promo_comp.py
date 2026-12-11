@@ -17,6 +17,7 @@ scene each typed key's switch sound placed and pitched by where the key sits.
 import json
 import math
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -142,7 +143,28 @@ if DAY:
     print(f"day view {DLW}x{DLH}, {len(D_MASKS)} screens and {len(D_SMASK)} status panels")
 
 
-def day_board(scr_stack, status=None):
+D_GLOW = {}
+
+
+def day_glow(ring):
+    """The keys' own RGB light seen around their caps: a soft halo per key, {label: rgb};
+    "*" lights every key (the MCP server's set_lighting is keyboard-wide)."""
+    out = np.zeros((DLH, DLW, 3), np.float32)
+    for lab, col in ring.items():
+        labs = list(D_MASKS) if lab == "*" else [lab]
+        key = "*" if lab == "*" else lab
+        if key not in D_GLOW:
+            m = np.zeros(d_seen.shape, np.float32)
+            for l_ in labs:
+                if l_ in D_MASKS:
+                    m[D_MASKS[l_][0]] = 1
+            m = m.reshape(DLH, 2, DLW, 2).mean((1, 3))
+            D_GLOW[key] = np.clip(blur(m, max(2, DLW // 110)) * 2.2, 0, 1)
+        out += D_GLOW[key][..., None] * np.array(col, np.float32)
+    return np.clip(out, 0, 1)
+
+
+def day_board(scr_stack, status=None, ring=None):
     lit = np.zeros(d_seen.shape, np.float32)
     for lab, (m, li) in D_MASKS.items():
         lit[m] = scr_stack[li][d_py[m], d_px[m]]
@@ -152,6 +174,8 @@ def day_board(scr_stack, status=None):
     scr = (lit * d_trans).reshape(DLH, 2, DLW, 2).mean((1, 3))
     scr = scr + 0.12 * blur(scr, max(1, DLW // 400))
     out = 1 - (1 - D_OFF) * (1 - np.clip(scr[..., None] * DAY_RGB, 0, 1))   # screen blend: light on dark glass
+    if ring:
+        out = 1 - (1 - out) * (1 - day_glow(ring))
     return Image.fromarray((np.clip(out, 0, 1) * 255 + 0.5).astype(np.uint8))
 
 
@@ -274,7 +298,8 @@ def fit(im, zoom=None, day=False):
         cw, ch = im.width / z, im.width / z * H / W
         x0 = min(max(cx * im.width - cw / 2, 0), im.width - cw)
         y0 = min(max(cy * im.height - ch / 2, 0), im.height - ch)
-        return im.crop((int(x0), int(y0), int(x0 + cw), int(y0 + ch))).resize((W, H), Image.LANCZOS)
+        # a sub-pixel box, so a slow camera move does not step a whole pixel at a time
+        return im.resize((W, H), Image.LANCZOS, box=(x0, y0, x0 + cw, y0 + ch))
     s = W / im.width
     im = im.resize((W, int(im.height * s)), Image.LANCZOS)
     f = Image.new("RGB", (W, H))
@@ -292,6 +317,101 @@ def caption(f, text):
     d.rounded_rectangle(((W - tw) / 2 - 24, H - 120, (W + tw) / 2 + 24, H - 52), 12, fill=(0, 0, 0))
     d.text(((W - tw) / 2, H - 114), text, font=fnt, fill=(235, 240, 255))
     return f
+
+
+SCREEN_LOOK = os.environ.get("PK_SCREEN_LOOK", "1") == "1"
+
+
+def _persp_coeffs(src):
+    """PIL PERSPECTIVE coefficients sending the output frame's corners to src (TL TR BR BL)."""
+    dst = [(0, 0), (W, 0), (W, H), (0, H)]
+    A, B = [], []
+    for (x, y), (u, v) in zip(dst, src):
+        A.append([x, y, 1, 0, 0, 0, -u * x, -u * y]); B.append(u)
+        A.append([0, 0, 0, x, y, 1, -v * x, -v * y]); B.append(v)
+    return np.linalg.solve(np.array(A, float), np.array(B, float))
+
+
+# the screen as a camera left of and above the monitor sees it. PK_SCREEN_CAM="yaw,pitch,dist":
+# the camera turns yaw degrees to the side and pitch degrees down, at dist screen widths from
+# the screen centre. The lens zooms in until the screen fills the frame, so a far camera keeps
+# the angle but the edges converge less.
+def screen_cam(yaw, pitch, dist):
+    a, b = np.radians(yaw), np.radians(pitch)
+    asp = H / W
+    fwd = np.array([np.sin(a) * np.cos(b), np.sin(b), np.cos(a) * np.cos(b)])  # x right, y down, z into screen
+    cam = -fwd * dist
+    right = np.cross(fwd, np.array([0.0, -1.0, 0.0])); right /= np.linalg.norm(right)
+    down = np.cross(fwd, right)
+
+    def proj(x, y):  # screen point in widths, centre at 0
+        d = np.array([x, y, 0.0]) - cam
+        z = d @ fwd
+        return np.array([d @ right / z, d @ down / z])
+    corners = [(-0.5, -asp / 2), (0.5, -asp / 2), (0.5, asp / 2), (-0.5, asp / 2)]
+    q = np.array([proj(*c) for c in corners])
+    # roll the camera so the screen's middle row stays level, like a camera on a tripod
+    e = proj(0.5, 0.0) - proj(-0.5, 0.0)
+    r = -np.arctan2(e[1], e[0])
+    q = q @ np.array([[np.cos(r), np.sin(r)], [-np.sin(r), np.cos(r)]])
+    # source pixel -> image plane homography, to map the chosen output rect back
+    src_px = [(0, 0), (W, 0), (W, H), (0, H)]
+    A, B = [], []
+    for (u, v), (x, y) in zip(src_px, q):
+        A.append([u, v, 1, 0, 0, 0, -x * u, -x * v]); B.append(x)
+        A.append([0, 0, 0, u, v, 1, -y * u, -y * v]); B.append(y)
+    h = np.append(np.linalg.solve(np.array(A), np.array(B)), 1).reshape(3, 3)
+    hi = np.linalg.inv(h)
+
+    def inside(pts):
+        for i in range(4):
+            p0, p1 = q[i], q[(i + 1) % 4]
+            e = p1 - p0
+            if np.any(e[0] * (pts[:, 1] - p0[1]) - e[1] * (pts[:, 0] - p0[0]) < -1e-9):
+                return False
+        return True
+    # the largest 16:9 rectangle inside the projected screen
+    best = None
+    lo_, hi_ = q.min(0), q.max(0)
+    for cx in np.linspace(lo_[0], hi_[0], 61):
+        for cy in np.linspace(lo_[1], hi_[1], 61):
+            lo, up = 0.0, (hi_[0] - lo_[0])
+            if best and not inside(np.array([[cx - best[0] / 2, cy - best[0] * asp / 2], [cx + best[0] / 2, cy - best[0] * asp / 2],
+                                             [cx + best[0] / 2, cy + best[0] * asp / 2], [cx - best[0] / 2, cy + best[0] * asp / 2]])):
+                continue
+            for _ in range(30):
+                w = (lo + up) / 2
+                pts = np.array([[cx - w / 2, cy - w * asp / 2], [cx + w / 2, cy - w * asp / 2],
+                                [cx + w / 2, cy + w * asp / 2], [cx - w / 2, cy + w * asp / 2]])
+                lo, up = (w, up) if inside(pts) else (lo, w)
+            if best is None or lo > best[0]:
+                best = (lo, cx, cy)
+    w, cx, cy = best
+    out = []
+    for x, y in [(cx - w / 2, cy - w * asp / 2), (cx + w / 2, cy - w * asp / 2), (cx + w / 2, cy + w * asp / 2), (cx - w / 2, cy + w * asp / 2)]:
+        u, v, t = hi @ np.array([x, y, 1.0])
+        out.append((u / t, v / t))
+    return out
+
+
+# default: fixed corners, the top left nearest; PK_SCREEN_CAM switches to the camera model
+if os.environ.get("PK_SCREEN_CAM"):
+    PERSP = _persp_coeffs(screen_cam(*[float(v) for v in os.environ["PK_SCREEN_CAM"].split(",")]))
+else:
+    PERSP = _persp_coeffs([(0.065 * W, 0.11 * H), (0.955 * W, 0.03 * H), (0.985 * W, 0.985 * H), (0.04 * W, 0.885 * H)])
+_xs = np.arange(W) % 3
+STRIPES = np.ones((1, W, 3), np.float32) * 0.86
+for c in range(3):
+    STRIPES[0, _xs == c, c] = 1.0
+_yy, _xx = np.mgrid[0:H, 0:W]
+VIGNETTE = (1 - 0.22 * (((_xx - W * 0.42) / W) ** 2 + ((_yy - H / 2) / H) ** 2) * 2.2)[..., None].astype(np.float32)
+
+
+def screen_look(im):
+    im = im.transform((W, H), Image.PERSPECTIVE, tuple(PERSP), Image.BICUBIC)
+    a = np.asarray(im, np.float32) / 255
+    a = a * STRIPES / 0.95 * VIGNETTE
+    return Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8))
 
 
 def card(title, lines):
@@ -346,24 +466,68 @@ def atlas_stack(name):
 
 
 K_STATIC = coeff(0)
+STILLS = os.environ.get("PK_STILLS")              # a folder of close-up renders (key_P.png, ...)
+
+
+def still_path(name):
+    """<name>.png, or <name>.jpg as kept in promo_work/stills."""
+    for ext in (".png", ".jpg"):
+        if os.path.exists(os.path.join(STILLS, name + ext)):
+            return os.path.join(STILLS, name + ext)
+    return None
+STILL_IMG = {}
 gif_start = None
 memo = {}
 ONLY = {int(v) for v in os.environ.get("PK_ONLY", "").split(",") if v}
+# PK_RANGE="first,last": only these frames, written as a video with its own sound (a scene
+# to look at on its own)
+R0, R1 = (int(v) for v in os.environ["PK_RANGE"].split(",")) if os.environ.get("PK_RANGE") else (0, len(FRAMES))
+R1 = min(R1, len(FRAMES))
 for n, fr in enumerate(FRAMES):
-    if ONLY and n not in ONLY:
+    if (ONLY and n not in ONLY) or not R0 <= n < R1:
         continue
     kind = fr["kind"]
-    if kind == "eden" and DAY:
-        img = fit(day_board(screens(fr["state"]), status_of(fr["state"])), day=True)
-    elif kind == "eden":
-        img = fit(lit_board(screens(fr["state"]), coeff(fr["ms"]) * rainbow_level(fr["ms"]), status=status_of(fr["state"])))
+    if kind == "eden":
+        # look: "night" (the rainbow top view), "day" (PK_DAY) or "mix" (night faded into
+        # day by fr["mix"]); zoom: a night framing, moved onto the day view
+        look = fr.get("look", "day" if DAY else "night")
+        z = fr.get("zoom")
+
+        def _night():
+            return fit(lit_board(screens(fr["state"]), coeff(fr["ms"]) * rainbow_level(fr["ms"]),
+                                 status=status_of(fr["state"])), z)
+
+        def _day():
+            dz = day_zoom(z)
+            path = fr.get("zoom_path")         # a camera move planned on the day view itself:
+            if path:                           # from a night framing (moved onto the day view
+                a_ = day_zoom(tuple(path["from"]))   # once) to the whole board, z eased in log
+                b_ = (0.5, 0.5, 1.0) if path["to"] == "full" else day_zoom(tuple(path["to"]))
+                u_ = float(path["s"])
+                dz = (a_[0] + (b_[0] - a_[0]) * u_, a_[1] + (b_[1] - a_[1]) * u_,
+                      math.exp(math.log(a_[2]) + (math.log(b_[2]) - math.log(a_[2])) * u_))
+            return fit(day_board(screens(fr["state"]), status_of(fr["state"])), dz, day=True)
+        if look == "night" or not DAY:
+            img = _night()
+        elif look == "day":
+            img = _day()
+        else:
+            img = Image.blend(_night(), _day(), float(fr.get("mix", 0.5)))
+    elif kind == "board" and fr.get("still") and STILLS and still_path(fr["still"]):
+        # a close-up rendered in 3D (closeup_view.py PK_AIM_KEY), pushed in slowly
+        if fr["still"] not in STILL_IMG:
+            STILL_IMG[fr["still"]] = Image.open(still_path(fr["still"])).convert("RGB")
+        im_ = STILL_IMG[fr["still"]]
+        z_ = 1.0 + 0.06 * float(fr.get("push", 0.0))
+        img = caption(fit(im_, (0.5, 0.5, z_)), fr.get("caption"))
     elif kind in ("board", "atlas"):
         key = json.dumps(fr, sort_keys=True)
         if key not in memo:
             st = screens(fr["state"]) if kind == "board" else atlas_stack(fr["atlas"])
             stat = status_of(fr["state"] if kind == "board" else fr.get("status"))
             if DAY and kind == "board":           # the MIDI atlas stays a night shot
-                memo[key] = caption(fit(day_board(st, stat), day_zoom(fr.get("zoom")), day=True), fr.get("caption"))
+                memo[key] = caption(fit(day_board(st, stat, fr.get("ring")), day_zoom(fr.get("zoom")), day=True),
+                                    fr.get("caption"))
             else:
                 memo[key] = caption(fit(lit_board(st, K_STATIC * fr["rgb"], fr.get("ring"), stat), fr.get("zoom")),
                                     fr.get("caption"))
@@ -375,6 +539,8 @@ for n, fr in enumerate(FRAMES):
         if CLIP_FRAMES[clip]:                     # the recorded clip, from its start
             k = n - next(i for i in range(n, -1, -1) if i == 0 or FRAMES[i - 1].get("clip") != clip)
             img = fit(Image.open(CLIP_FRAMES[clip][min(k, len(CLIP_FRAMES[clip]) - 1)]).convert("RGB"))
+            if SCREEN_LOOK:
+                img = screen_look(img)
         else:
             img = card(fr["title"], fr["lines"])
     elif kind == "text":
@@ -388,6 +554,17 @@ for n, fr in enumerate(FRAMES):
             else card("Idle", ["PK_IDLE: the idle loop is missing."])
     if kind == "idle" and fr.get("caption"):
         img = caption(img.copy(), fr["caption"])
+    if fr.get("over_title"):                      # a title over the picture, on a soft dark band
+        img = img.copy()
+        band = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        dd = ImageDraw.Draw(band)
+        fnt = ImageFont.truetype(FONTB, 104)
+        tw = dd.textlength(fr["over_title"], font=fnt)
+        dd.rounded_rectangle(((W - tw) / 2 - 60, H / 2 - 90, (W + tw) / 2 + 60, H / 2 + 90), 30,
+                             fill=(0, 0, 0, int(170 * fr.get("title_a", 1.0))))
+        dd.text(((W - tw) / 2, H / 2 - 62), fr["over_title"], font=fnt,
+                fill=(255, 255, 255, int(255 * fr.get("title_a", 1.0))))
+        img = Image.alpha_composite(img.convert("RGBA"), band).convert("RGB")
     if HUD:                                       # working aid: the section and the time
         img = img.copy()
         d = ImageDraw.Draw(img)
@@ -396,18 +573,20 @@ for n, fr in enumerate(FRAMES):
         d.text((24, 9), fr.get("head", ""), font=f, fill=(255, 210, 90))
         t = f"{n / FPS:5.2f} s"
         d.text((W - 24 - d.textlength(t, font=f), 9), t, font=f, fill=(255, 210, 90))
-    img.save(os.path.join(tmp, f"{n:05d}.png"))
+    img.save(os.path.join(tmp, f"{n - R0:05d}.png"))
     if n % 150 == 0:
         print(f"frame {n}/{len(FRAMES)}", flush=True)
 if ONLY:
     for n in sorted(ONLY):
-        os.replace(os.path.join(tmp, f"{n:05d}.png"), OUT[:-4] + f"_{n}.png")
+        os.replace(os.path.join(tmp, f"{n - R0:05d}.png"), OUT[:-4] + f"_{n}.png")
+    shutil.rmtree(tmp, ignore_errors=True)
     sys.exit(0)
 total = len(FRAMES) / FPS
+T0 = R0 / FPS                                      # the sound of frames R0..R1 only
 
 # ---- sound ------------------------------------------------------------------------
 SR = 48000
-L = np.zeros(int(total * SR) + SR, np.float32)
+L = np.zeros(int((R1 - R0) / FPS * SR) + SR, np.float32)
 R = np.zeros_like(L)
 
 
@@ -420,7 +599,9 @@ def wav(path):
 
 
 def add(sig, t, pan=0.0, gain=1.0):
-    s0 = int(t * SR)
+    s0 = int((t - T0) * SR)
+    if s0 < 0 or s0 >= len(L):
+        return
     n = min(len(sig), len(L) - s0)
     L[s0:s0 + n] += sig[:n] * gain * math.cos((pan + 1) * math.pi / 4)
     R[s0:s0 + n] += sig[:n] * gain * math.sin((pan + 1) * math.pi / 4)
@@ -442,6 +623,18 @@ for s in SOUNDS:
         add(boom, s["t"])
     elif s["sound"] == "key":
         add(mouse, s["t"], gain=0.8)
+    elif s["sound"] == "file":
+        # a sound file (render/audio/...), resampled to SR; "fade" seconds in and out
+        src, src_sr = wav(os.path.join(RENDER, s["path"]))
+        sig = np.interp(np.arange(0, len(src) - 1, src_sr / SR), np.arange(len(src)), src)
+        if s.get("dur"):
+            sig = sig[:int(s["dur"] * SR)]
+        fd = int(s.get("fade", 0.0) * SR)
+        if fd:
+            ramp = np.linspace(0, 1, min(fd, len(sig) // 2))
+            sig[:len(ramp)] *= ramp
+            sig[len(sig) - len(ramp):] *= ramp[::-1]
+        add(sig, s["t"], pan=s.get("pan", 0.0), gain=s.get("gain", 1.0))
     elif s["sound"] == "type":
         # where the key sits: left/right half pans the sound, the row sets the pitch
         # (a higher row sounds a little brighter), the edge keys a little quieter
@@ -462,3 +655,4 @@ subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-framerate", str(FPS), "-
                 "-i", os.path.join(tmp, "a.wav"), "-c:v", "libx264", "-crf", "20", "-pix_fmt", "yuv420p",
                 "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", OUT], check=True)
 print("wrote", OUT, len(FRAMES), "frames")
+shutil.rmtree(tmp, ignore_errors=True)            # a full run leaves gigabytes of PNG frames

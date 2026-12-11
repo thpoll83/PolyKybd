@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Inbox (4) - alex.demo@gmail.com - Gmail</title>
+<link rel="icon" href="/favicon.svg">
+<style>
+  :root { --bg:#f6f8fc; --ink:#1f1f1f; --mute:#5e5e5e; --line:#e8eaed; --sel:#d3e3fd; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.4 "Inter","Roboto",Arial,sans-serif; background:var(--bg); color:var(--ink); height:100vh; display:flex; flex-direction:column; overflow:hidden; }
+  header { height:64px; display:flex; align-items:center; gap:16px; padding:0 16px 0 12px; }
+  .burger { width:40px; height:40px; display:grid; place-items:center; color:var(--mute); font-size:22px; }
+  .logo { display:flex; align-items:center; gap:8px; width:206px; font-size:22px; color:#444; }
+  .search { flex:1; max-width:720px; height:48px; border-radius:24px; background:#e9eef6; display:flex; align-items:center; gap:14px; padding:0 18px; color:var(--mute); font-size:16px; }
+  .tools { margin-left:auto; display:flex; gap:14px; align-items:center; color:var(--mute); }
+  .avatar { width:32px; height:32px; border-radius:50%; background:#7b5cd6; color:#fff; display:grid; place-items:center; font-weight:600; }
+  main { flex:1; display:flex; min-height:0; }
+  nav { width:256px; padding:8px 0 0 8px; }
+  .compose { display:inline-flex; align-items:center; gap:12px; height:56px; padding:0 22px 0 18px; border-radius:16px; background:#c2e7ff; font-weight:500; margin:0 0 14px 0; font-size:14px; }
+  .nav a { display:flex; justify-content:space-between; height:32px; align-items:center; padding:0 12px 0 26px; border-radius:0 16px 16px 0; color:var(--ink); text-decoration:none; margin-right:8px; }
+  .nav a.on { background:var(--sel); font-weight:700; }
+  .panel { flex:1; background:#fff; border-radius:16px; margin:0 16px 16px 0; display:flex; flex-direction:column; min-width:0; }
+  .bar { height:48px; display:flex; align-items:center; gap:22px; padding:0 18px; color:var(--mute); border-bottom:1px solid var(--line); }
+  .tabs { display:flex; border-bottom:1px solid var(--line); }
+  .tabs div { flex:0 0 250px; height:56px; display:flex; align-items:center; gap:12px; padding:0 16px; color:var(--mute); }
+  .tabs .on { color:#0b57d0; box-shadow:inset 0 -3px 0 #0b57d0; font-weight:500; }
+  .row { display:flex; align-items:center; height:40px; padding:0 16px 0 14px; border-bottom:1px solid var(--line); gap:12px; white-space:nowrap; }
+  .row .chk { width:18px; height:18px; border:2px solid #9aa0a6; border-radius:3px; }
+  .row .star { color:#c4c7c5; font-size:16px; }
+  .row .from { width:190px; overflow:hidden; text-overflow:ellipsis; }
+  .row .subj { flex:1; overflow:hidden; text-overflow:ellipsis; color:var(--mute); }
+  .row .subj b { color:var(--ink); font-weight:600; }
+  .row .when { width:64px; text-align:right; font-size:12px; color:var(--mute); }
+  .row.unread { background:#fff; font-weight:700; }
+  .row.read { background:#f2f6fc; }
+  .row.unread .when { color:var(--ink); font-weight:700; }
+  .row.sel { background:#c2dbff; }
+</style></head>
+<body>
+<header>
+  <div class="burger">&#9776;</div>
+  <div class="logo">
+    <svg width="34" height="26" viewBox="0 0 34 26"><path d="M2 24V6l15 11L32 6v18" fill="none" stroke="#ea4335" stroke-width="4" stroke-linejoin="round"/><path d="M2 24V6" stroke="#4285f4" stroke-width="4"/><path d="M32 24V6" stroke="#34a853" stroke-width="4"/><path d="M2 6l4 3" stroke="#c5221f" stroke-width="4"/><path d="M32 6l-4 3" stroke="#fbbc04" stroke-width="4"/></svg>
+    <span>Gmail</span>
+  </div>
+  <div class="search">&#128269;&nbsp; Search mail</div>
+  <div class="tools"><span>&#63;</span><span>&#9881;</span><span>&#8942;&#8942;&#8942;</span><div class="avatar">A</div></div>
+</header>
+<main>
+  <nav>
+    <div class="compose">&#9998;&nbsp; Compose</div>
+    <div class="nav">
+      <a class="on"><span>&#128229;&nbsp;&nbsp; Inbox</span><span>4</span></a>
+      <a><span>&#9734;&nbsp;&nbsp; Starred</span></a>
+      <a><span>&#128337;&nbsp;&nbsp; Snoozed</span></a>
+      <a><span>&#10148;&nbsp;&nbsp; Sent</span></a>
+      <a><span>&#128462;&nbsp;&nbsp; Drafts</span><span>1</span></a>
+      <a><span>&#8964;&nbsp;&nbsp; More</span></a>
+    </div>
+  </nav>
+  <section class="panel">
+    <div class="bar"><span class="chk" style="width:18px;height:18px;border:2px solid #9aa0a6;border-radius:3px"></span><span>&#10227;</span><span>&#8942;</span><span style="margin-left:auto;font-size:12px">1&ndash;14 of 214</span></div>
+    <div class="tabs"><div class="on">&#128229; Primary</div><div>&#127991; Promotions</div><div>&#128101; Social</div></div>
+    <div id="list"></div>
+  </section>
+</main>
+<script>
+const mails = [
+  [1, "Maya Lindqvist", "Render farm is back up", "the queue picked up the overnight jobs again, ETA 6 pm", "2:41 PM"],
+  [1, "Jonas Weber", "Photos from the ridge walk", "the sunset ones came out great, here is the whole album", "1:58 PM"],
+  [1, "Ravi Menon", "Re: garden plans", "looks good to me, the tomatoes go in next to the fence", "12:16 PM"],
+  [1, "Bike Shop Nord", "Your repair is ready", "you can pick it up any time before 7 pm", "11:03 AM"],
+  [0, "Lena Hoffmann", "Lunch on Thursday?", "the new place by the station has a free table at 12:30", "10:47 AM"],
+  [0, "Tom Okafor", "Slides for Monday", "I added the timeline and the budget page, comments welcome", "9:12 AM"],
+  [0, "City Library", "Your reservation is waiting", "\"The Pragmatic Programmer\" is ready at the front desk", "Dec 6"],
+  [0, "Sara Kim", "Re: soldering session", "bring the hot air station, I have the stencils", "Dec 6"],
+  [0, "Calendar", "Reminder: dentist", "Tuesday 8 Dec, 9:00 AM", "Dec 6"],
+  [0, "Noah Fischer", "Trip to the coast", "train tickets are booked, we leave Friday at 7", "Dec 5"],
+  [0, "Priya Shah", "Board meeting notes", "notes and action items from today, see attached", "Dec 5"],
+  [0, "Open Source Weekly", "This week: 12 new releases", "a new KStars build, GIMP plug-ins and more", "Dec 4"],
+  [0, "Elena Rossi", "Recipe you asked for", "the lemon cake, it needs about 40 minutes", "Dec 4"],
+  [0, "Hiking Club", "Next tour: Sunday 13 Dec", "meet at the parking lot, 8:30 sharp", "Dec 3"],
+];
+document.getElementById("list").innerHTML = mails.map(([u, f, s, p, w], i) =>
+  `<div class="row ${u ? "unread" : "read"}${i === 0 ? " sel" : ""}"><span class="chk"></span><span class="star">&#9734;</span>` +
+  `<span class="from">${f}</span><span class="subj"><b>${s}</b> &ndash; ${p}</span><span class="when">${w}</span></div>`).join("");
+</script>
+</body></html>
