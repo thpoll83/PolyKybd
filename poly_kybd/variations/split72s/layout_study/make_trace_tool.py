@@ -3,6 +3,7 @@
 
     python3 make_trace_tool.py                       # -> plate_trace_tool.html, load the photo in the page
     python3 make_trace_tool.py --image PHOTO --out OUT.html   # embed a photo (keep its licence in mind)
+    python3 make_trace_tool.py --keys layout_e3_keys.json ...  # another layout's plate (default layout E)
 
 The page places the layout E plate on a photo (move, rotate, scale, stretch), shows how
 much of the plate lies on the tablet, traces the strokes (threshold over a blurred
@@ -28,8 +29,10 @@ def main():
     ap.add_argument("--image", help="photo to embed")
     ap.add_argument("--out", default=os.path.join(HERE, "plate_trace_tool.html"))
     ap.add_argument("--settings", help="settings JSON to use as the page defaults")
+    ap.add_argument("--keys", default=os.path.join(HERE, "layout_e_keys.json"),
+                    help="keys JSON from export_layout_e.py (default layout_e_keys.json)")
     a = ap.parse_args()
-    d = json.load(open(os.path.join(HERE, "layout_e_keys.json"), encoding="utf-8"))
+    d = json.load(open(a.keys, encoding="utf-8"))
     layout = {"margin": 5.0, "cut": d["cut"],
               "keys": [{"x": k["x"], "w": k["w"], "row": k["row"], "half": k["half"]} for k in d["keys"]]}
     image = "null"
