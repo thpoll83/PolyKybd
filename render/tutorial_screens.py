@@ -56,6 +56,20 @@ CJK_FONT = "/usr/share/fonts/opentype/ipafont-gothic/ipag.ttf"
 _STATIC_ALIAS = {"KC_ESC": "KC_ESCAPE", "KC_LCTL": "KC_LEFT_CTRL", "KC_LALT": "KC_LEFT_ALT",
                  "KC_RCTL": "KC_RIGHT_CTRL", "KC_RALT": "KC_RIGHT_ALT"}
 _MID = None
+# PK_OS=windows|linux|gnome|kde|android: the OS the board detected. The GUI keys then
+# show kc_os_gui_icon()'s glyph (keycode_helper.c: ICON_OS_<OS> from lang/named_glyphs.h);
+# unset, the board knows no OS and shows the default ❖, as the host's renderer draws it.
+_OS_GLYPH = {"windows": "ICON_OS_WINDOWS", "linux": "ICON_OS_LINUX", "gnome": "ICON_OS_GNOME",
+             "kde": "ICON_OS_KDE", "android": "ICON_OS_ANDROID"}
+
+
+def _os_gui_cp():
+    name = _OS_GLYPH.get(os.environ.get("PK_OS", "").lower())
+    if not name:
+        return None
+    import re
+    m = re.search(r"#define\s+" + name + r'\s+U"\\x([0-9A-Fa-f]+)"', open(_pkf("lang", "named_glyphs.h"), encoding="utf-8").read())
+    return int(m.group(1), 16) if m else None
 
 
 def _mid_word(expr):
@@ -170,6 +184,11 @@ class Screens:
                 word = _mid_word(self.static.get(t) or self.static.get(_STATIC_ALIAS.get(t, "")))
                 if word and mp in self._layers[key]:
                     self._layers[key][mp] = _mid_legend(word)
+            gui = _os_gui_cp()
+            if gui is not None:
+                for mp, t in toks.items():
+                    if t in ("KC_LGUI", "KC_RGUI", "KC_LEFT_GUI", "KC_RIGHT_GUI", "KC_LWIN", "KC_RWIN", "KC_LCMD", "KC_RCMD") and mp in self._layers[key]:
+                        self._layers[key][mp] = _arr(ipd.render_cps(self.R, [gui]))
         return Frame(dict(self._layers[key]))
 
     def lang_menu(self, region, page=0, flash=None):
@@ -230,9 +249,12 @@ class Screens:
             if cell.any() and (modval, KeyCode[tok].value) in no_legend:
                 fr.keys[mp] = cell
             elif cell.any():
-                court = cell.copy()                    # the 3 px square courtyard around the icon
-                for ax in (0, 1):
-                    court = np.maximum.reduce([np.roll(court, d, ax) for d in range(-3, 4)])
+                # the 3 px square courtyard around the icon; padded, not rolled: a roll
+                # wraps an icon at the right edge onto the left columns (the firmware
+                # clips the courtyard at the display edge)
+                court = np.pad(cell, 3)
+                court = np.maximum.reduce([court[3 + dy:3 + dy + OH, 3 + dx:3 + dx + OW]
+                                           for dy in range(-3, 4) for dx in range(-3, 4)])
                 fr.keys[mp] = np.maximum(fr.keys[mp] * (1 - court), cell)
         return fr
 

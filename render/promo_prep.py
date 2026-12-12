@@ -22,6 +22,8 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, HERE)
+# the video's desktop is KDE: the board shows the KDE logo on the GUI keys
+os.environ.setdefault("PK_OS", "kde")
 import keymatch  # noqa: E402
 import tutorial_screens as ts  # noqa: E402
 from fw_anim_sim import FwSim, mp_to_half_idx  # noqa: E402
@@ -77,7 +79,7 @@ L1 = state("L1", S.layer("_L1").keys)
 for a in ("gimp", "blender_object", "blender_edit_mesh", "gmail", "figma_web", "excalidraw", "zeroad"):
     state(a, S.app(a, base="_L1").keys)
 state("zeroad_ctrl", S.app("zeroad", "ctrl", base="_L1").keys)
-for code in ("el-GR", "fr-FR", "ja-JP", "de-DE"):
+for code in ("el-GR", "fr-FR", "ja-JP", "de-DE", "ko-KR", "hi-IN", "mi-NZ"):
     state(code, ts.Screens(code).layer("_L1").keys)
 state("intl_e", S.intl("e", picker=True, base_layer="_L1").keys)
 
@@ -382,7 +384,6 @@ for i, (tok, name, title, cbeats) in enumerate(TOOLS):
     shot(cbeats, card(title, [f"Close on the {name} icon: inactive for a moment, then active."]))
 section("App overlays: Blender")
 # closer board views, framed on where each app's icons sit
-BZ = {"keys": ["7,1", "7,3", "8,2", "8,3", "8,4", "8,5", "8,6"], "pad": 1.3}
 GZ = {"keys": ["1,3", "1,4", "2,1", "2,2", "2,3", "2,4", "3,2", "3,3", "3,4", "3,5", "3,6"], "pad": 1.25}
 EZ = {"keys": ["1,1", "1,2", "1,3", "1,4", "1,5", "2,1", "2,2", "2,3", "2,4", "2,5"], "pad": 1.3}
 ESC_Z = {"keys": [POSOF["KC_ESC"]], "pad": 4.5}
@@ -402,8 +403,10 @@ def flip_fast(state, zoom, caption, before, before_cap):
 
 tap("key_AltTab_gimp", "gimp", "KC_TAB", "Alt+Tab")
 shot(3.2, card("Alt+Tab to Blender", ["From GIMP to Blender; the switcher shows only these two."]))
-esc_swap("key_Esc_gimp", "gimp", "Esc: GIMP", "key_Esc_blender", "blender_object", "Esc: Blender", hold=3.6)
-flip_fast("blender_object", BZ, "Blender", before="gimp", before_cap="GIMP")
+esc_swap("key_Esc_gimp", "gimp", "Esc: GIMP", "key_Esc_blender", "blender_object", "Esc: Blender")
+# the left half first: Tab and the edit keys sit there
+BL = {"keys": ["0,0", "1,0", "1,6", "2,1", "2,5", "3,2", "3,6"], "pad": 1.15}
+flip_fast("blender_object", BL, "Blender", before="gimp", before_cap="GIMP")
 tap("key_Tab_blender", "blender_object", "KC_TAB", "Tab: edit mode")
 shot(1.4, card("Tab in Blender", ["Object mode to edit mode."]))
 # a moment on the object-mode keys before they change to the edit-mode set
@@ -438,15 +441,15 @@ esc_swap("key_Esc_excalidraw", "excalidraw", "Esc: Excalidraw", "key_Esc_zeroad"
 flip_fast("zeroad", ZZ, "0 A.D.", before="excalidraw", before_cap="Excalidraw")
 # the fight with nothing selected: the battle cry, clashes and falls spread over the stereo field
 _rng = np.random.default_rng(3)
-sfx("audio/zeroad/civ_male_attack_10.wav", dt=0.05, gain=0.8, pan=-0.2)
+sfx("audio/zeroad/civ_male_attack_10.wav", dt=0.05, gain=0.5, pan=-0.2)
 _hits = ([f"sword_attack_0{i}" for i in range(1, 7)] + [f"swordhit_1{i}" for i in range(5)]
          + [f"spear_attack_0{i}" for i in range(1, 5)])
 _t = 0.15
 while _t < 2.4:
-    sfx(f"audio/zeroad/{_rng.choice(_hits)}.wav", dt=_t, gain=float(_rng.uniform(0.35, 0.7)), pan=float(_rng.uniform(-0.7, 0.7)))
+    sfx(f"audio/zeroad/{_rng.choice(_hits)}.wav", dt=_t, gain=float(_rng.uniform(0.18, 0.38)), pan=float(_rng.uniform(-0.7, 0.7)))
     _t += float(_rng.uniform(0.09, 0.22))
 for _i, _dt in enumerate((0.8, 1.5)):
-    sfx(f"audio/zeroad/male_death_0{_i + 1}.wav", dt=_dt, gain=0.45, pan=float(_rng.uniform(-0.6, 0.6)))
+    sfx(f"audio/zeroad/male_death_0{_i + 1}.wav", dt=_dt, gain=0.28, pan=float(_rng.uniform(-0.6, 0.6)))
 shot(5, card("0 A.D.: a battle", ["Camera moves over the fight; no units selected."]))
 # 1 alone selects control group 1 (saved earlier with Ctrl+1); its key shows the group
 tap("key_1_zeroad", "zeroad", "KC_1", "1: group 1", pre=0.8)
@@ -464,7 +467,7 @@ shot(4.6, card("Super+V", ["KDE's clipboard history (Klipper) opens."]))
 section("Languages")
 LGZ = {"keys": ["1,1", "1,5", "3,1", "3,5"], "pad": 1.2}    # the letters, close
 shot(2, board(L1, zoom=LGZ, caption="English (US)"))
-for code, cap in (("el-GR", "Ελληνικά"), ("fr-FR", "Français"), ("ja-JP", "日本語"), ("de-DE", "Deutsch")):
+for code, cap in (("el-GR", "Ελληνικά"), ("ja-JP", "日本語"), ("ko-KR", "한국어"), ("hi-IN", "हिन्दी"), ("mi-NZ", "Te reo Māori")):
     shot(2.4, board(code, zoom=LGZ, caption=cap), "hit")
 tap("key_AltTab_gmail", "gmail", "KC_TAB", "Alt+Tab")
 shot(3.2, card("Alt+Tab to the text editor", ["From Gmail to a text editor; the switcher shows only these two."]))
@@ -531,7 +534,7 @@ for name in STATES:
     if name in STATUS or name.startswith("eden_") or name in ("dark", "question"):
         continue
     STATUS[name] = ST_L1
-for code in ("el-GR", "fr-FR", "ja-JP", "de-DE"):
+for code in ("el-GR", "fr-FR", "ja-JP", "de-DE", "ko-KR", "hi-IN", "mi-NZ"):
     STATUS[code] = (_status_png(f"status_left_l1_{code}.png"), _status_png(f"status_right_l1_{code}.png"))
 STATUS["@screens_layer8"] = (_status_png("status_left_l8.png"), _status_png("status_right_l8.png"))
 

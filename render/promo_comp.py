@@ -311,8 +311,15 @@ def caption(f, text):
     if not text:
         return f
     d = ImageDraw.Draw(f)
-    cjk = any(ord(ch) >= 0x2E80 for ch in text)
-    fnt = ImageFont.truetype("/usr/share/fonts/opentype/ipafont-gothic/ipag.ttf" if cjk else FONTB, 40)
+    if any(0x0900 <= ord(ch) < 0x0980 for ch in text):       # Devanagari (shaped by raqm)
+        fp = "/usr/share/fonts/truetype/noto/NotoSansDevanagari-Bold.ttf"
+    elif any(0xAC00 <= ord(ch) < 0xD7B0 or 0x1100 <= ord(ch) < 0x1200 for ch in text):   # Hangul
+        fp = "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc"
+    elif any(ord(ch) >= 0x2E80 for ch in text):
+        fp = "/usr/share/fonts/opentype/ipafont-gothic/ipag.ttf"
+    else:
+        fp = FONTB
+    fnt = ImageFont.truetype(fp, 40)
     tw = d.textlength(text, font=fnt)
     d.rounded_rectangle(((W - tw) / 2 - 24, H - 120, (W + tw) / 2 + 24, H - 52), 12, fill=(0, 0, 0))
     d.text(((W - tw) / 2, H - 114), text, font=fnt, fill=(235, 240, 255))
