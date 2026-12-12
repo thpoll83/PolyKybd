@@ -483,18 +483,18 @@ shot(4, card("Typing in the editor", ["“coffee at the caf”, typed in the tex
 tap("key_IntlE", "intl_e", "KC_2", "Intl held, 2: é", pre=0.8)
 shot(3, card("é lands in the text", ["The editor again: é appears at once."]))
 section("Emoji search")
-q = "rokcet"
+q = "rocket"
 shot(2, board(L1, zoom=(0.26, 0.42, 2.2), caption="Before"))
-# the gaps of a real typed word (audio/keys/README.md, stu556's recording at 137.7 s: a
-# quick burst, a hesitation, the rest), 1.5x slower so each letter can be read
-GAPS = [0.095, 0.095, 0.36, 0.3, 0.165, 0.8]
+# an even typing pace, 1.5x slower so each letter can be read; a longer look after
+# the last letter
+GAPS = [0.11, 0.1, 0.12, 0.1, 0.11, 0.8]
 for i in range(1, len(q) + 1):
     st, _ = search_state(q[:i])
     shot(GAPS[i - 1] * 1.5 / 0.5, board(st, zoom=(0.26, 0.42, 2.2), caption="Emoji search: " + q[:i]),
          "type", POSOF["KC_" + q[i - 1].upper()])
 st, cps = search_state(q)
 rocket = next(mp for mp, (r, n) in S.emj_roles.items() if r == "tab" and n == 0)
-shot(3, board(st, zoom={"keys": [rocket], "pad": 8.0}, caption="Found the rocket, typo and all"), "type", rocket)
+shot(3, board(st, zoom={"keys": [rocket], "pad": 8.0}, caption="Found the rocket"), "type", rocket)
 shot(3, card("The rocket lands in a chat", ["A chat window: 🚀 in the input, then sent."]), "key")
 section("Glyph scripts")
 shot(6, {"kind": "gif"}, "hit")
@@ -513,7 +513,7 @@ shot(4, card("Claude Code in a terminal", ["> Remind me to pick up the kids in a
 shot(3, card("14:00 → 15:00", ["Clock jumps (edit)."]))
 flip("kids", {"keys": ROW1_L + ROW1_R + ROW2_L, "pad": 1.6}, "PICK UP KIDS!", beats=4)
 section("Montage")
-for m in ("gimp", "zeroad", "el-GR", "search_rokcet", "gmail", "ja-JP", "intl_e", "kids", "figma_web",
+for m in ("gimp", "zeroad", "el-GR", "search_rocket", "gmail", "ja-JP", "intl_e", "kids", "figma_web",
           "zeroad_ctrl", "fr-FR", "blender_edit_mesh", eden_state(1200), L1, "gimp", "kids"):
     shot(0.5, board(m), "hit")
 section("End")

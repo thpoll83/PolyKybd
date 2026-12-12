@@ -464,7 +464,7 @@ docker run --rm --user "$(id -u):$(id -g)" -v "$PWD":/work polykybd-render promo
 - `promo_prep.py` (the host's Python) computes every frame's keycap screens from the
   models the docs renders use: layers, app overlays (GIMP, Blender object and edit mode,
   Gmail, Figma, 0 A.D. with its Ctrl layer), four languages, the Intl picker, the emoji
-  search (the firmware's reference search, so "rokcet" finds 🚀), the Win-key hints
+  search (the firmware's reference search, so "rocket" finds 🚀), the Win-key hints
   (os_hints.c with the shipped hint font), Eden (fw_anim_sim) and the "PICK UP KIDS!"
   message an assistant draws with the MCP server's `draw_key`.
 - `promo_comp.py` (Blender's Python) lights them, zooms where the content matters
