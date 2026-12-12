@@ -81,7 +81,9 @@ for a in ("gimp", "blender_object", "blender_edit_mesh", "gmail", "figma_web", "
 state("zeroad_ctrl", S.app("zeroad", "ctrl", base="_L1").keys)
 for code in ("el-GR", "fr-FR", "ja-JP", "de-DE", "ko-KR", "hi-IN", "iu-CA", "mi-NZ"):
     state(code, ts.Screens(code).layer("_L1").keys)
-state("intl_e", S.intl("e", picker=True, base_layer="_L1").keys)
+# Intl held: every letter shows its chosen variation; e has é chosen (the board keeps a
+# pick made once on the picker row), so Intl+E types é
+state("intl_e", S.intl(chosen={"e": 1}, base_layer="_L1").keys)
 
 # emoji search: the reference search the firmware mirrors, English dictionary
 DICT = edict.Dict(edict.build("en"))
@@ -479,8 +481,8 @@ for c_, f_ in zip(TYPED, TYPED_AT):
     SOUNDS.append({"t": round(t_now[0] + f_ / FPS, 3), "sound": "type",
                    "key": POSOF["KC_SPC" if c_ == " " else "KC_" + c_.upper()]})
 shot(4, card("Typing in the editor", ["“coffee at the caf”, typed in the text editor."]))
-# Intl held shows the picker for e on the number row; 2 then types é
-tap("key_IntlE", "intl_e", "KC_2", "Intl held, 2: é", pre=0.8)
+# Intl held: the E key shows é; E then types it
+tap("key_IntlE", "intl_e", "KC_E", "Intl held, E: é", pre=0.8)
 shot(3, card("é lands in the text", ["The editor again: é appears at once."]))
 section("Emoji search")
 q = "rocket"
