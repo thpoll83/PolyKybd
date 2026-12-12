@@ -495,7 +495,7 @@ for i in range(1, len(q) + 1):
 st, cps = search_state(q)
 rocket = next(mp for mp, (r, n) in S.emj_roles.items() if r == "tab" and n == 0)
 shot(3, board(st, zoom={"keys": [rocket], "pad": 8.0}, caption="Found the rocket, typo and all"), "type", rocket)
-shot(2, card("The rocket lands in a chat", ["Any chat window."]), "key")
+shot(3, card("The rocket lands in a chat", ["A chat window: 🚀 in the input, then sent."]), "key")
 section("Glyph scripts")
 shot(6, {"kind": "gif"}, "hit")
 section("MIDI")

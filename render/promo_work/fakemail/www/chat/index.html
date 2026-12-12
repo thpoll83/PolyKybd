@@ -1,0 +1,20 @@
+<!doctype html><meta charset="utf-8"><title>Chat</title>
+<style>
+body{margin:0;font:28px/1.4 "DejaVu Sans",sans-serif;background:#eef1f5;height:100vh;display:flex;flex-direction:column}
+header{background:#2f3d4f;color:#fff;padding:22px 32px;font-weight:600}
+main{flex:1;padding:30px 40px;display:flex;flex-direction:column;gap:18px;justify-content:flex-end}
+.m{max-width:60%;padding:16px 24px;border-radius:22px;background:#fff;box-shadow:0 1px 2px #0002}
+.me{align-self:flex-end;background:#cfe3ff}
+footer{display:flex;gap:16px;padding:20px 40px;background:#fff;border-top:1px solid #d5dae1}
+#t{flex:1;font:inherit;border:1px solid #c3cad3;border-radius:28px;padding:12px 24px;outline:none}
+button{font:inherit;border:0;border-radius:28px;background:#3a7bd5;color:#fff;padding:0 32px}
+.big{font-size:64px;line-height:1.1;padding:10px 24px}
+</style>
+<header>Sam</header>
+<main id="log"><div class="m">Did the launch go well?</div><div class="m me">Yes, on its way!</div></main>
+<footer><input id="t" autofocus><button id="b">Send</button></footer>
+<script>
+const t=document.getElementById('t'), log=document.getElementById('log');
+function send(){ if(!t.value) return; const d=document.createElement('div'); d.className='m me'+(/^\p{Extended_Pictographic}+$/u.test(t.value)?' big':''); d.textContent=t.value; log.appendChild(d); t.value=''; }
+document.getElementById('b').onclick=send; t.addEventListener('keydown',e=>{if(e.key==='Enter')send();});
+</script>

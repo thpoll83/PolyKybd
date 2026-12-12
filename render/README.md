@@ -525,7 +525,7 @@ sharp:
 | `gmail_to_editor` | 2.6 s | Alt+Tab from Firefox (Gmail) to Mousepad (`plans.txt` ending in "After the hike: ", Inter 18, run as the demo user) |
 | `editor_type` | 1.8 s | "coffee at the caf" typed after "After the hike: ", recorded at one key every 0.13 s or so and played at 1.6x (the letters land at frames 1 to 48) |
 | `intl_e` | 1.4 s | é, then a full stop, typed at the end of "coffee at the caf"; é lands 0.1 s in |
-| `chat_rocket` | 1 s | 🚀 lands in a chat |
+| `chat_rocket` | 1.6 s | 🚀 lands in a chat's input (0.1 s in) and is sent (0.7 s in): a second Firefox window on the stand-in page `promo_work/fakemail/www/chat/`, served as mail.google.com/chat |
 | `piano_roll` | 1 s | a piano roll fills with notes as the keys play |
 | `claude_prompt` | 2 s | Claude Code: "Remind me to pick up the kids in an hour", then the reply |
 | `clock_jump` | 1.5 s | the clock from 14:00 to 15:00 (made in the edit) |
