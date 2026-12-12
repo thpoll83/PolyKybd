@@ -523,7 +523,7 @@ sharp:
 | `zeroad_to_ff` | 2.6 s | Alt+Tab from 0 A.D. back to Firefox on Gmail; the game minimizes |
 | `super_v` | 2.3 s | Super+V on the KDE set-up: Klipper's clipboard popup over Firefox, then Down three times (`promo_work/scripts/klipper.sh`) |
 | `gmail_to_editor` | 2.6 s | Alt+Tab from Firefox (Gmail) to Mousepad (`plans.txt` ending in "After the hike: ", Inter 18, run as the demo user) |
-| `editor_type` | 3.1 s | "coffee at the caf" typed after "After the hike: ", one key every 0.13 s or so (the letters land at frames 8 to 82) |
+| `editor_type` | 1.8 s | "coffee at the caf" typed after "After the hike: ", recorded at one key every 0.13 s or so and played at 1.6x (the letters land at frames 1 to 48) |
 | `intl_e` | 1.4 s | é, then a full stop, typed at the end of "coffee at the caf"; é lands 0.1 s in |
 | `chat_rocket` | 1 s | 🚀 lands in a chat |
 | `piano_roll` | 1 s | a piano roll fills with notes as the keys play |

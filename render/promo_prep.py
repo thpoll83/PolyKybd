@@ -357,7 +357,9 @@ def tap(still, st, tok, caption, pre=0.6):
 tap("key_AltTab_l1", L1, "KC_TAB", "Alt+Tab", pre=1)  # Alt held, Tab tapped, then the switch
 shot(3, card("Alt+Tab to GIMP", ["From the file manager to GIMP."]))
 BRUSH = [POSOF[t] for t in ("KC_Y", "KC_P", "KC_N", "KC_K")]
-flip("gimp", {"keys": BRUSH, "pad": 1.45}, "GIMP: the tools on their keys", plain=0.6)   # the keys change as GIMP shows
+# the left half: it carries most of GIMP's icons (20 keys against 11 on the right)
+GIMP_L = {"keys": ["0,0", "0,5", "1,1", "1,5", "2,1", "2,5", "3,2", "3,6"], "pad": 1.15}
+flip("gimp", GIMP_L, "GIMP: the tools on their keys", plain=0.6)   # the keys change as GIMP shows
 # then three tools, no mouse: a close zoom on the first tool's icon in GIMP; for each tool its
 # key close up and pressed (3D close-up renders, PK_STILLS key_<letter>.png /
 # key_<letter>_down.png; the zoomed board without them), then GIMP close on that icon, still
@@ -467,13 +469,13 @@ for code, cap in (("el-GR", "Ελληνικά"), ("fr-FR", "Français"), ("ja-JP
 tap("key_AltTab_gmail", "gmail", "KC_TAB", "Alt+Tab")
 shot(3.2, card("Alt+Tab to the text editor", ["From Gmail to a text editor; the switcher shows only these two."]))
 # typing in the editor up to the accent: a click per letter at the frame it lands in the
-# clip (editor_type: 30 fps, the letters at these frames)
+# clip (editor_type: 30 fps, played at 1.6x, the letters at these frames)
 TYPED = "coffee at the caf"
-TYPED_AT = [8, 12, 17, 22, 26, 31, 36, 41, 45, 50, 56, 61, 64, 68, 74, 78, 82]
+TYPED_AT = [1, 4, 7, 10, 13, 16, 19, 22, 24, 28, 31, 34, 36, 39, 43, 45, 48]
 for c_, f_ in zip(TYPED, TYPED_AT):
     SOUNDS.append({"t": round(t_now[0] + f_ / FPS, 3), "sound": "type",
                    "key": POSOF["KC_SPC" if c_ == " " else "KC_" + c_.upper()]})
-shot(6.1, card("Typing in the editor", ["“coffee at the caf”, typed in the text editor."]))
+shot(4, card("Typing in the editor", ["“coffee at the caf”, typed in the text editor."]))
 # Intl held shows the picker for e on the number row; 2 then types é
 tap("key_IntlE", "intl_e", "KC_2", "Intl held, 2: é", pre=0.8)
 shot(3, card("é lands in the text", ["The editor again: é appears at once."]))
