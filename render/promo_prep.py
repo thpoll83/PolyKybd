@@ -449,7 +449,7 @@ shot(5, card("0 A.D.: a battle", ["Camera moves over the fight; no units selecte
 # 1 alone selects control group 1 (saved earlier with Ctrl+1); its key shows the group
 tap("key_1_zeroad", "zeroad", "KC_1", "1: group 1", pre=0.8)
 sfx("audio/zeroad/civ_male_Asyouwish_1.wav", dt=0.1, gain=0.9)
-shot(4, card("0 A.D.: group 1", ["Group 1, selected in the game."]))
+shot(6, card("0 A.D.: group 1", ["Group 1 selected; the fight goes on."]))
 section("Shortcut hints")
 tap("key_AltTab_zeroad", "zeroad", "KC_TAB", "Alt+Tab")
 shot(3.2, card("Alt+Tab to the browser", ["From the game back to Gmail; the switcher shows only these two."]))
