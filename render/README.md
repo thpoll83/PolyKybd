@@ -514,14 +514,14 @@ sharp:
 | `gimp_on_K_end` | 1.75 s | the same on the Ink icon, 0.35 s inactive, then out to the whole window |
 | `blender_click` | 2 s | Alt+Tab from GIMP to Blender (object mode); the switcher shows only GIMP and Blender |
 | `blender_tab` | 0.6 s | Tab: object mode to edit mode, the change about 0.2 s in |
-| `gmail_tab` | 2 s | Alt+Tab from Blender (edit mode) to Firefox on a Gmail tab; the switcher shows only Blender and Firefox. The inbox is a local stand-in page with made-up mail, served as mail.google.com, so no real account shows |
+| `gmail_tab` | 2 s | Alt+Tab from Blender (edit mode) to Firefox on a Gmail tab; the switcher shows only Blender and Firefox. The inbox is a local stand-in page with made-up mail, served as mail.google.com, so no real account shows; it uses Gmail's dark theme (`promo_work/fakemail`) |
 | `excalidraw_tab` | 1.5 s | the mouse to the Excalidraw tab (excalidraw.com, a small sketch on the canvas) and a click, about 0.3 s in |
 | `zeroad_open` | 1.3 s | Alt+Tab from Firefox (Excalidraw) to 0 A.D.; the switcher shows only these two; it ends on the battle's first frame |
 | `zeroad_battle` | 2 s | a fight with no units selected, the camera moving (see the slow-motion note below) |
 | `zeroad_group` | 1.7 s | a box drag selects the spearmen (no longer in the cut: the scene now presses 1 alone) |
 | `zeroad_selected` | 3.5 s | the game running: the fight with nothing selected, then 1 selects group 1 (0.27 s in) and the units fight on; recorded at 0.04x (`zeroad_sel_raw30.mp4`, the drawn frames at 30 fps), then cropped and pushed in from 1.5x to 1.75x toward the fight, the selection panel in view |
 | `zeroad_to_ff` | 2.6 s | Alt+Tab from 0 A.D. back to Firefox on Gmail; the game minimizes |
-| `super_v` | 2.3 s | Super+V on the KDE set-up: Klipper's clipboard popup over Firefox, then Down three times (`promo_work/scripts/klipper.sh`) |
+| `super_v` | 2.2 s | Super+V on the KDE set-up: Klipper's clipboard popup over the dark inbox, then Down three times (`promo_work/scripts/klipper.sh`); the recording starts 0.4 s in and zooms to 2.6x on the popup as it opens (an eased zoompan over 10 frames) |
 | `gmail_to_editor` | 2.6 s | Alt+Tab from Firefox (Gmail) to Mousepad (`plans.txt` ending in "After the hike: ", Inter 18, run as the demo user) |
 | `editor_type` | 1.8 s | "coffee at the caf" typed after "After the hike: ", recorded at one key every 0.13 s or so and played at 1.6x (the letters land at frames 1 to 48) |
 | `intl_e` | 1.4 s | é, then a full stop, typed at the end of "coffee at the caf"; é lands 0.1 s in |
@@ -543,7 +543,7 @@ second. To get smooth clips there, slow the game and speed the recording up:
 4. A camera move is added afterwards: `zoompan` slowly pushes in on the fight.
 
 The Alt+Tab clips show the game as one of its recorded frames in a full-screen window
-(`promo_work/scripts/gameview.py`, `zb0.jpg` the battle, `zg_last.jpg` the selection):
+(`promo_work/scripts/gameview.py`, `zb0.jpg` the battle, `zg_last.jpg` group 1 selected, the last frame of the 0.04x recording):
 the game itself draws about one frame a second on the virtual desktop.
 
 Units and fights come from the cheats: `salad bowl 40` (spearmen from a selected civic
