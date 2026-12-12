@@ -53,6 +53,41 @@ OW, OH = 72, 40
 SW, SH = 128, 64
 STATUS_FONT = "/usr/share/fonts/truetype/freefont/FreeSansBold.ttf"
 CJK_FONT = "/usr/share/fonts/opentype/ipafont-gothic/ipag.ttf"
+_STATIC_ALIAS = {"KC_ESC": "KC_ESCAPE", "KC_LCTL": "KC_LEFT_CTRL", "KC_LALT": "KC_LEFT_ALT",
+                 "KC_RCTL": "KC_RIGHT_CTRL", "KC_RALT": "KC_RIGHT_ALT"}
+_MID = None
+
+
+def _mid_word(expr):
+    """The word of a `HINT_MID U"word"` static legend, else None."""
+    import re
+    m = re.fullmatch(r'HINT_MID\s+U"([ -~]+)"', (expr or "").strip())
+    return m.group(1) if m else None
+
+
+def _mid_legend(word):
+    """`word` from the firmware's 19px mid face (fonts/util_font.h), as
+    kdisp_write_gfx_text_cy() draws a HINT_MID run: the face is its own fonts[0], so no
+    baseline shift; the cursor starts at the legend origin (BUFFER_X, 23)."""
+    global _MID
+    if _MID is None:
+        import lang_layer_demo as _lld
+        _MID = _lld.load_one_font(_pkf("fonts", "util_font.h"), "NotoSans_Regular_Mid_19px7b")
+    a = np.zeros((40, 72), np.float32)
+    x = 0
+    for ch in word:
+        g = _MID.glyphs[ord(ch) - _MID.first]
+        cb = (g["height"] + 7) // 8
+        for sx in range(g["width"]):
+            for sy in range(g["height"]):
+                if _MID.bitmap[g["bitmapOffset"] + sx * cb + (sy >> 3)] & (1 << (sy & 7)):
+                    px, py = x + g["xOffset"] + sx, 23 + g["yOffset"] + sy
+                    if 0 <= px < 72 and 0 <= py < 40:
+                        a[py, px] = 1.0
+        x += g["xAdvance"]
+    return a
+
+
 def _pkf(*parts):
     """A firmware file or folder, at its place before or after the move into features/,
     keys_com/ and fonts/."""
@@ -129,6 +164,12 @@ class Screens:
             fr = ld.build_frame(self.L, self.R, toks, self.lang, self.static, 0, shift=shift)
             self._layers[key] = {mp: _arr(getattr(c, "_oled", None)) for mp, c in fr.items()
                                  if getattr(c, "_oled", None) is not None and mp not in NO_DISPLAY}
+            # a static legend of the form HINT_MID U"word" (Esc): the host's renderer draws
+            # it at full size; the firmware draws it from the 19px mid face
+            for mp, t in toks.items():
+                word = _mid_word(self.static.get(t) or self.static.get(_STATIC_ALIAS.get(t, "")))
+                if word and mp in self._layers[key]:
+                    self._layers[key][mp] = _mid_legend(word)
         return Frame(dict(self._layers[key]))
 
     def lang_menu(self, region, page=0, flash=None):

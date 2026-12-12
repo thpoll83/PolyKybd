@@ -516,10 +516,10 @@ sharp:
 | `blender_tab` | 0.6 s | Tab: object mode to edit mode, the change about 0.2 s in |
 | `gmail_tab` | 2 s | Alt+Tab from Blender (edit mode) to Firefox on a Gmail tab; the switcher shows only Blender and Firefox. The inbox is a local stand-in page with made-up mail, served as mail.google.com, so no real account shows |
 | `excalidraw_tab` | 1.5 s | the mouse to the Excalidraw tab (excalidraw.com, a small sketch on the canvas) and a click, about 0.3 s in |
-| `zeroad_open` | 1.3 s | Alt+Tab from Firefox (Excalidraw) to 0 A.D.; the switcher shows only these two; it ends on the battle's first frame, so `zeroad_battle` follows without a cut |
-| `zeroad_battle` | 2 s | a fight, the camera moving (see the slow-motion note below) |
-| `zeroad_group` | 1.7 s | a box drag selects the spearmen (Ctrl+1 then shows on the keys) |
-| `zeroad_selected` | 2 s | the selected units after Ctrl+1: the last frame of `zeroad_group`, pushed in slowly |
+| `zeroad_open` | 1.3 s | Alt+Tab from Firefox (Excalidraw) to 0 A.D.; the switcher shows only these two; it ends on the battle's first frame |
+| `zeroad_battle` | 2 s | a fight with no units selected, the camera moving (see the slow-motion note below) |
+| `zeroad_group` | 1.7 s | a box drag selects the spearmen (no longer in the cut: the scene now presses 1 alone) |
+| `zeroad_selected` | 2 s | group 1 selected after the 1 key: the last frame of `zeroad_group`, pushed in slowly |
 | `zeroad_to_ff` | 2.6 s | Alt+Tab from 0 A.D. back to Firefox on Gmail; the game minimizes |
 | `super_v` | 2.3 s | Super+V on the KDE set-up: Klipper's clipboard popup over Firefox, then Down three times (`promo_work/scripts/klipper.sh`) |
 | `gmail_to_editor` | 2.6 s | Alt+Tab from Firefox (Gmail) to Mousepad (`plans.txt`, Inter 18, run as the demo user) |

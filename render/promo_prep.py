@@ -287,7 +287,7 @@ def board(st, rgb=0.5, zoom=None, ring=None, caption=None):
     return {"kind": "board", "state": st, "rgb": rgb, "zoom": zoom, "ring": ring, "caption": caption}
 
 
-CLIP_IDS = {'Alt+Tab to GIMP': 'gimp_switch', 'GIMP: zoom to the Paintbrush': 'gimp_z_P', 'GIMP: the Paintbrush turns active': 'gimp_on_P', 'GIMP: the Airbrush turns active': 'gimp_on_A', 'GIMP: Ink turns active': 'gimp_on_K_end', 'Alt+Tab to Blender': 'blender_click', 'Tab in Blender': 'blender_tab', 'Alt+Tab to the browser: Gmail': 'gmail_tab', 'Browser tab: Excalidraw': 'excalidraw_tab', 'Alt+Tab to 0 A.D.': 'zeroad_open', '0 A.D.: select units': 'zeroad_group', '0 A.D.: a battle': 'zeroad_battle', '0 A.D.: group 1': 'zeroad_selected', 'Alt+Tab to the browser': 'zeroad_to_ff', 'Alt+Tab to the text editor': 'gmail_to_editor', 'Super+V': 'super_v', 'é lands in the text': 'intl_e', 'The rocket lands in a chat': 'chat_rocket', 'A piano roll': 'piano_roll', 'Claude Code in a terminal': 'claude_prompt', '14:00 → 15:00': 'clock_jump', "GIMP's toolbox": 'gimp_tools'}
+CLIP_IDS = {'Alt+Tab to GIMP': 'gimp_switch', 'GIMP: zoom to the Paintbrush': 'gimp_z_P', 'GIMP: the Paintbrush turns active': 'gimp_on_P', 'GIMP: the Airbrush turns active': 'gimp_on_A', 'GIMP: Ink turns active': 'gimp_on_K_end', 'Alt+Tab to Blender': 'blender_click', 'Tab in Blender': 'blender_tab', 'Alt+Tab to the browser: Gmail': 'gmail_tab', 'Browser tab: Excalidraw': 'excalidraw_tab', 'Alt+Tab to 0 A.D.': 'zeroad_open', '0 A.D.: a battle': 'zeroad_battle', '0 A.D.: group 1': 'zeroad_selected', 'Alt+Tab to the browser': 'zeroad_to_ff', 'Alt+Tab to the text editor': 'gmail_to_editor', 'Super+V': 'super_v', 'é lands in the text': 'intl_e', 'The rocket lands in a chat': 'chat_rocket', 'A piano roll': 'piano_roll', 'Claude Code in a terminal': 'claude_prompt', '14:00 → 15:00': 'clock_jump', "GIMP's toolbox": 'gimp_tools'}
 
 
 def card(title, lines):
@@ -429,9 +429,12 @@ ZZ = {"keys": ["0,1", "0,2", "0,3", "0,4", "0,5", "0,6", "1,1", "1,2", "1,3", "1
 tap("key_AltTab_excalidraw", "excalidraw", "KC_TAB", "Alt+Tab")
 # the switch lands in the battle (zeroad_open ends on the battle's first frame)
 shot(2.5, card("Alt+Tab to 0 A.D.", ["From the browser to the game; the switcher shows only these two."]))
-# the game's own sounds (audio/zeroad, CC BY-SA 3.0): daytime ambience under the scene,
-# the battle cry, clashes and falls spread over the stereo field
-sfx("audio/zeroad/day_temperate_gen_01.wav", dt=0.0, gain=0.45, dur=14.0, fade=0.8)
+# the game's own sounds (audio/zeroad, CC BY-SA 3.0): daytime ambience from the switch on
+sfx("audio/zeroad/day_temperate_gen_01.wav", dt=0.0, gain=0.45, dur=22.0, fade=0.8)
+# the ESC mark changes with the switch, then the other keys
+esc_swap("key_Esc_excalidraw", "excalidraw", "Esc: Excalidraw", "key_Esc_zeroad", "zeroad", "Esc: 0 A.D.")
+flip_fast("zeroad", ZZ, "0 A.D.", before="excalidraw", before_cap="Excalidraw")
+# the fight with nothing selected: the battle cry, clashes and falls spread over the stereo field
 _rng = np.random.default_rng(3)
 sfx("audio/zeroad/civ_male_attack_10.wav", dt=0.05, gain=0.8, pan=-0.2)
 _hits = ([f"sword_attack_0{i}" for i in range(1, 7)] + [f"swordhit_1{i}" for i in range(5)]
@@ -442,15 +445,11 @@ while _t < 2.4:
     _t += float(_rng.uniform(0.09, 0.22))
 for _i, _dt in enumerate((0.8, 1.5)):
     sfx(f"audio/zeroad/male_death_0{_i + 1}.wav", dt=_dt, gain=0.45, pan=float(_rng.uniform(-0.6, 0.6)))
-shot(5, card("0 A.D.: a battle", ["Camera moves over the fight."]))
-esc_swap("key_Esc_excalidraw", "excalidraw", "Esc: Excalidraw", "key_Esc_zeroad", "zeroad", "Esc: 0 A.D.")
-flip_fast("zeroad", ZZ, "0 A.D.", before="excalidraw", before_cap="Excalidraw")
-sfx("audio/zeroad/civ_male_yes_1.wav", dt=1.0, gain=0.9)
-shot(3.4, card("0 A.D.: select units", ["A box around the spearmen selects them."]))
-# Ctrl held shows the save-group keys; 1 saves the selection as group 1
-tap("key_Ctrl1_zeroad", "zeroad_ctrl", "KC_1", "Ctrl+1: group 1")
+shot(5, card("0 A.D.: a battle", ["Camera moves over the fight; no units selected."]))
+# 1 alone selects control group 1 (saved earlier with Ctrl+1); its key shows the group
+tap("key_1_zeroad", "zeroad", "KC_1", "1: group 1", pre=0.8)
 sfx("audio/zeroad/civ_male_Asyouwish_1.wav", dt=0.1, gain=0.9)
-shot(4, card("0 A.D.: group 1", ["The saved units, selected in the game."]))
+shot(4, card("0 A.D.: group 1", ["Group 1, selected in the game."]))
 section("Shortcut hints")
 tap("key_AltTab_zeroad", "zeroad", "KC_TAB", "Alt+Tab")
 shot(3.2, card("Alt+Tab to the browser", ["From the game back to Gmail; the switcher shows only these two."]))
