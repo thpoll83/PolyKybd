@@ -475,7 +475,7 @@ docker run --rm --user "$(id -u):$(id -g)" -v "$PWD":/work polykybd-render promo
 - The status panels and the MIDI layer come from `textures/promo/`, exported from the
   host's editor preview (it needs PyQt5, which the container does not have). Re-export
   after a status or MIDI layer change, with board files from `board_layer.py _L1` and
-  `_ML`: `PK_STATUS_LANGS=en-US,el-GR,fr-FR,ja-JP,de-DE,ko-KR,hi-IN,mi-NZ ... export_screens.py <host>
+  `_ML`: `PK_STATUS_LANGS=en-US,el-GR,fr-FR,ja-JP,de-DE,ko-KR,hi-IN,iu-CA,mi-NZ ... export_screens.py <host>
   board_L1.json 1`, and `export_screens.py <host> board_L8.json 8` (then copy
   `screens_layer8.*` and `status_*_l8.png` into `textures/promo/`). The emoji search's
   status screen is drawn in `promo_prep.py` from `status_oled.c`'s layout.

@@ -313,6 +313,8 @@ def caption(f, text):
     d = ImageDraw.Draw(f)
     if any(0x0900 <= ord(ch) < 0x0980 for ch in text):       # Devanagari (shaped by raqm)
         fp = "/usr/share/fonts/truetype/noto/NotoSansDevanagari-Bold.ttf"
+    elif any(0x1400 <= ord(ch) < 0x1680 for ch in text):       # Canadian syllabics (Inuktitut)
+        fp = "/usr/share/fonts/truetype/noto/NotoSansCanadianAboriginal-Bold.ttf"
     elif any(0xAC00 <= ord(ch) < 0xD7B0 or 0x1100 <= ord(ch) < 0x1200 for ch in text):   # Hangul
         fp = "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc"
     elif any(ord(ch) >= 0x2E80 for ch in text):

@@ -79,7 +79,7 @@ L1 = state("L1", S.layer("_L1").keys)
 for a in ("gimp", "blender_object", "blender_edit_mesh", "gmail", "figma_web", "excalidraw", "zeroad"):
     state(a, S.app(a, base="_L1").keys)
 state("zeroad_ctrl", S.app("zeroad", "ctrl", base="_L1").keys)
-for code in ("el-GR", "fr-FR", "ja-JP", "de-DE", "ko-KR", "hi-IN", "mi-NZ"):
+for code in ("el-GR", "fr-FR", "ja-JP", "de-DE", "ko-KR", "hi-IN", "iu-CA", "mi-NZ"):
     state(code, ts.Screens(code).layer("_L1").keys)
 state("intl_e", S.intl("e", picker=True, base_layer="_L1").keys)
 
@@ -467,7 +467,7 @@ shot(4.6, card("Super+V", ["KDE's clipboard history (Klipper) opens."]))
 section("Languages")
 LGZ = {"keys": ["1,1", "1,5", "3,1", "3,5"], "pad": 1.2}    # the letters, close
 shot(2, board(L1, zoom=LGZ, caption="English (US)"))
-for code, cap in (("el-GR", "Ελληνικά"), ("ja-JP", "日本語"), ("ko-KR", "한국어"), ("hi-IN", "हिन्दी"), ("mi-NZ", "Te reo Māori")):
+for code, cap in (("el-GR", "Ελληνικά"), ("ja-JP", "日本語"), ("ko-KR", "한국어"), ("hi-IN", "हिन्दी"), ("iu-CA", "ᐃᓄᒃᑎᑐᑦ"), ("mi-NZ", "Te reo Māori")):
     shot(2.4, board(code, zoom=LGZ, caption=cap), "hit")
 tap("key_AltTab_gmail", "gmail", "KC_TAB", "Alt+Tab")
 shot(3.2, card("Alt+Tab to the text editor", ["From Gmail to a text editor; the switcher shows only these two."]))
@@ -534,7 +534,7 @@ for name in STATES:
     if name in STATUS or name.startswith("eden_") or name in ("dark", "question"):
         continue
     STATUS[name] = ST_L1
-for code in ("el-GR", "fr-FR", "ja-JP", "de-DE", "ko-KR", "hi-IN", "mi-NZ"):
+for code in ("el-GR", "fr-FR", "ja-JP", "de-DE", "ko-KR", "hi-IN", "iu-CA", "mi-NZ"):
     STATUS[code] = (_status_png(f"status_left_l1_{code}.png"), _status_png(f"status_right_l1_{code}.png"))
 STATUS["@screens_layer8"] = (_status_png("status_left_l8.png"), _status_png("status_right_l8.png"))
 
