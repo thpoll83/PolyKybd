@@ -287,7 +287,7 @@ def board(st, rgb=0.5, zoom=None, ring=None, caption=None):
     return {"kind": "board", "state": st, "rgb": rgb, "zoom": zoom, "ring": ring, "caption": caption}
 
 
-CLIP_IDS = {'Alt+Tab to GIMP': 'gimp_switch', 'GIMP: zoom to the Paintbrush': 'gimp_z_P', 'GIMP: the Paintbrush turns active': 'gimp_on_P', 'GIMP: the Airbrush turns active': 'gimp_on_A', 'GIMP: Ink turns active': 'gimp_on_K_end', 'Alt+Tab to Blender': 'blender_click', 'Tab in Blender': 'blender_tab', 'Alt+Tab to the browser: Gmail': 'gmail_tab', 'Browser tab: Excalidraw': 'excalidraw_tab', 'Alt+Tab to 0 A.D.': 'zeroad_open', '0 A.D.: a battle': 'zeroad_battle', '0 A.D.: group 1': 'zeroad_selected', 'Alt+Tab to the browser': 'zeroad_to_ff', 'Alt+Tab to the text editor': 'gmail_to_editor', 'Super+V': 'super_v', 'é lands in the text': 'intl_e', 'The rocket lands in a chat': 'chat_rocket', 'A piano roll': 'piano_roll', 'Claude Code in a terminal': 'claude_prompt', '14:00 → 15:00': 'clock_jump', "GIMP's toolbox": 'gimp_tools'}
+CLIP_IDS = {'Alt+Tab to GIMP': 'gimp_switch', 'GIMP: zoom to the Paintbrush': 'gimp_z_P', 'GIMP: the Paintbrush turns active': 'gimp_on_P', 'GIMP: the Airbrush turns active': 'gimp_on_A', 'GIMP: Ink turns active': 'gimp_on_K_end', 'Alt+Tab to Blender': 'blender_click', 'Tab in Blender': 'blender_tab', 'Alt+Tab to the browser: Gmail': 'gmail_tab', 'Browser tab: Excalidraw': 'excalidraw_tab', 'Alt+Tab to 0 A.D.': 'zeroad_open', '0 A.D.: a battle': 'zeroad_battle', '0 A.D.: group 1': 'zeroad_selected', 'Alt+Tab to the browser': 'zeroad_to_ff', 'Alt+Tab to the text editor': 'gmail_to_editor', 'Typing in the editor': 'editor_type', 'Super+V': 'super_v', 'é lands in the text': 'intl_e', 'The rocket lands in a chat': 'chat_rocket', 'A piano roll': 'piano_roll', 'Claude Code in a terminal': 'claude_prompt', '14:00 → 15:00': 'clock_jump', "GIMP's toolbox": 'gimp_tools'}
 
 
 def card(title, lines):
@@ -362,7 +362,7 @@ flip("gimp", {"keys": BRUSH, "pad": 1.45}, "GIMP: the tools on their keys", plai
 # key close up and pressed (3D close-up renders, PK_STILLS key_<letter>.png /
 # key_<letter>_down.png; the zoomed board without them), then GIMP close on that icon, still
 # inactive for a moment, then active. The next key follows straight away.
-shot(3, card("GIMP: zoom to the Paintbrush", ["Close on the Paintbrush icon in the toolbox."]))
+shot(1.8, card("GIMP: zoom to the Paintbrush", ["Close on the Paintbrush icon in the toolbox."]))   # the zoom at 1.5x
 TOOLS = (("KC_P", "Paintbrush", "GIMP: the Paintbrush turns active", 3),
          ("KC_A", "Airbrush", "GIMP: the Airbrush turns active", 2),
          ("KC_K", "Ink", "GIMP: Ink turns active", 3.5))
@@ -466,9 +466,17 @@ for code, cap in (("el-GR", "Ελληνικά"), ("fr-FR", "Français"), ("ja-JP
     shot(2.4, board(code, zoom=LGZ, caption=cap), "hit")
 tap("key_AltTab_gmail", "gmail", "KC_TAB", "Alt+Tab")
 shot(3.2, card("Alt+Tab to the text editor", ["From Gmail to a text editor; the switcher shows only these two."]))
+# typing in the editor up to the accent: a click per letter at the frame it lands in the
+# clip (editor_type: 30 fps, the letters at these frames)
+TYPED = "coffee at the caf"
+TYPED_AT = [8, 12, 17, 22, 26, 31, 36, 41, 45, 50, 56, 61, 64, 68, 74, 78, 82]
+for c_, f_ in zip(TYPED, TYPED_AT):
+    SOUNDS.append({"t": round(t_now[0] + f_ / FPS, 3), "sound": "type",
+                   "key": POSOF["KC_SPC" if c_ == " " else "KC_" + c_.upper()]})
+shot(6.1, card("Typing in the editor", ["“coffee at the caf”, typed in the text editor."]))
 # Intl held shows the picker for e on the number row; 2 then types é
 tap("key_IntlE", "intl_e", "KC_2", "Intl held, 2: é", pre=0.8)
-shot(3, card("é lands in the text", ["A text editor; the accented letter appears."]))
+shot(3, card("é lands in the text", ["The editor again: é appears at once."]))
 section("Emoji search")
 q = "rokcet"
 shot(2, board(L1, zoom=(0.26, 0.42, 2.2), caption="Before"))

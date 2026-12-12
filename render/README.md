@@ -508,7 +508,7 @@ sharp:
 | id | length | what to record |
 |---|---|---|
 | `gimp_switch` | 1.5 s | Alt+Tab from a text editor: the switcher with window previews, then GIMP |
-| `gimp_z_P` | 1.5 s | the GIMP window, a fast zoom close onto the Paintbrush icon (Crop still active) |
+| `gimp_z_P` | 0.9 s | the GIMP window, a fast zoom close onto the Paintbrush icon (Crop still active); gimpzoom.py's output without its first 6 frames, at 1.5x |
 | `gimp_on_P` | 1.5 s | close on the Paintbrush icon: 0.5 s inactive, then active |
 | `gimp_on_A` | 1 s | the same on the Airbrush icon, 0.35 s inactive |
 | `gimp_on_K_end` | 1.75 s | the same on the Ink icon, 0.35 s inactive, then out to the whole window |
@@ -522,8 +522,9 @@ sharp:
 | `zeroad_selected` | 2 s | group 1 selected after the 1 key: the last frame of `zeroad_group`, pushed in slowly |
 | `zeroad_to_ff` | 2.6 s | Alt+Tab from 0 A.D. back to Firefox on Gmail; the game minimizes |
 | `super_v` | 2.3 s | Super+V on the KDE set-up: Klipper's clipboard popup over Firefox, then Down three times (`promo_work/scripts/klipper.sh`) |
-| `gmail_to_editor` | 2.6 s | Alt+Tab from Firefox (Gmail) to Mousepad (`plans.txt`, Inter 18, run as the demo user) |
-| `intl_e` | 1.6 s | é, then a full stop, typed at the end of "coffee at the caf" |
+| `gmail_to_editor` | 2.6 s | Alt+Tab from Firefox (Gmail) to Mousepad (`plans.txt` ending in "After the hike: ", Inter 18, run as the demo user) |
+| `editor_type` | 3.1 s | "coffee at the caf" typed after "After the hike: ", one key every 0.13 s or so (the letters land at frames 8 to 82) |
+| `intl_e` | 1.4 s | é, then a full stop, typed at the end of "coffee at the caf"; é lands 0.1 s in |
 | `chat_rocket` | 1 s | 🚀 lands in a chat |
 | `piano_roll` | 1 s | a piano roll fills with notes as the keys play |
 | `claude_prompt` | 2 s | Claude Code: "Remind me to pick up the kids in an hour", then the reply |
