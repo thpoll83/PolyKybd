@@ -153,8 +153,14 @@ class Screens:
         tiny = lld.load_one_font(_pkf("base", "fonts", "nano_font.h"),
                                  "NotoSans_Regular_Nano_10px7b")
         cur = self.L.langs.index(lang) if lang in self.L.langs else -1
+        # the faces the menu's region tabs and flag keys use (lang_layer_demo's context:
+        # render_lang_region_tab's small face, the flag glyph per language)
+        _fd = os.path.dirname(_pkf("base", "fonts", "nano_font.h"))
+        small = lld.Renderer([lld.load_one_font(os.path.join(_fd, "NotoSans_Medium_Base_8pt.h"),
+                                                "NotoSans_Regular_Small_15px7b")])
+        flags = lld.load_flag_glyphs(_fd, len(self.L.langs))
         self.ll_ctx = (dict(zip(MATRICES, roles)), off, langs, labels, spp, nreg, self.L, self.R,
-                       self.fonts, tiny, op.Renderer([tiny]), self.static, cur)
+                       self.fonts, tiny, op.Renderer([tiny]), small, flags, self.static, cur)
         self.nreg = nreg
         # the emoji menu, pixel-exact
         self.emj_roles = dict(zip(MATRICES, ed.parse_emj_layer_roles(KEYMAP)))

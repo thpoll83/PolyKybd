@@ -84,6 +84,10 @@ for code in ("el-GR", "fr-FR", "ja-JP", "de-DE", "ko-KR", "hi-IN", "iu-CA", "mi-
 # Intl held: every letter shows its chosen variation; e has é chosen (the board keeps a
 # pick made once on the picker row), so Intl+E types é
 state("intl_e", S.intl("e", picker=True, chosen={"e": 1}, base_layer="_L1").keys)
+# the language menu (KC_LANG): region tabs on the top row, the region's flags below;
+# America first (English selected), then Asia, where Korea's flag is LSLOT 14 (2,3)
+state("menu_am", S.lang_menu(0).keys)
+state("menu_asia", S.lang_menu(4).keys)
 
 # the MIDI layer: the cells of textures/promo/screens_layer8 (export_screens.py, layer 8);
 # a played key shows its display inverted
@@ -193,26 +197,42 @@ sys.path.insert(0, os.path.join(ROOT, "PolyKybdHost"))
 from polyhost.services import key_drawing  # noqa: E402
 
 
-def big_letters(text, mps, invert=False):
-    """Bold: the largest text draw_key allows (40), stamped at four 1 px offsets.
+def big_letters(text, mps, invert=False, weight=1):
+    """Bold: the largest text draw_key allows (40), stamped at offsets 0..weight px each
+    way (weight 1: four 1 px offsets; 2: a heavier 3 x 3 spread).
     invert: a lit screen with the letters cut out ("erase")."""
+    offs = [(-dx, dy) for dx in range(weight + 1) for dy in range(weight + 1)]
     def shapes(ch):
         base = [{"rect": [0, 0, 72, 40], "fill": True}] if invert else []
         return base + [{"text": ch, "at": [36 + dx, 20 + dy], "size": 40, "align": "center",
                         "valign": "middle", **({"erase": True} if invert else {})}
-                       for dx, dy in ((-1, 0), (0, 0), (-1, 1), (0, 1))]
+                       for dx, dy in offs]
     return {mp: key_drawing.render(shapes(ch))[0] for mp, ch in zip(mps, text)}
 
 
 ROW1_L = [POSOF[t] for t in ("KC_Q", "KC_W", "KC_E", "KC_R")]
 ROW1_R = [POSOF[t] for t in ("KC_S", "KC_D")]
 ROW2_L = [POSOF[t] for t in ("KC_Z", "KC_X", "KC_C", "KC_V", "KC_B")]
+CAKE_KEYS = ["1,1", "1,2", "1,3", "1,4", "1,5", "1,6", "2,1", "2,2", "2,3", "2,4", "2,5", "2,6"]   # 🎂CAKE🎂 over ✓DONE✓
 msg = dict(STATES[L1])
-for mp in ROW1_L + ROW1_R + ROW2_L:
+for mp in CAKE_KEYS:
     msg.pop(mp, None)
-# the reminder is drawn inverted: each key's screen lit, the bold letters cut out
-msg.update(big_letters("PICKUPKIDS!", ROW1_L + ROW1_R + ROW2_L, invert=True))
-STATES["kids"] = msg
+# the reminder, two-tone (draw_key shapes, as the MCP server draws them): row 1 lit with
+# the bold capitals cut out and the firmware's cake glyph at both ends; row 2 dark with
+# white capitals between two check marks
+_cake_cell = np.asarray(ts._arr(ts.ipd.render_cps(S.R, [0x1F382])), float) > 0.5
+_check = key_drawing.render([{"line": [22, 21, 32, 31], "width": 5},
+                             {"line": [32, 31, 52, 9], "width": 5}])[0].astype(bool)
+for mp_, ch_ in zip(CAKE_KEYS, ["🎂", "C", "A", "K", "E", "🎂", "✓", "D", "O", "N", "E", "✓"]):
+    if ch_ == "🎂":
+        msg[mp_] = ~_cake_cell
+    elif ch_ == "✓":
+        msg[mp_] = _check
+    else:
+        msg.update(big_letters(ch_, [mp_], invert=mp_.startswith("1,"), weight=2))
+STATES["cake"] = msg
+# the same message with both lines inverted, for the blink
+STATES["cake_inv"] = {**msg, **{mp_: ~np.asarray(msg[mp_], bool) for mp_ in CAKE_KEYS}}
 # Win held: the firmware's own hint table (features/hints/os_hints.c, the Windows
 # Super branch), drawn with the shipped hint font over the legend, with the 3 px
 # courtyard the firmware clears around an overlay
@@ -319,7 +339,7 @@ def board(st, rgb=0.5, zoom=None, ring=None, caption=None):
     return {"kind": "board", "state": st, "rgb": rgb, "zoom": zoom, "ring": ring, "caption": caption}
 
 
-CLIP_IDS = {'Alt+Tab to GIMP': 'gimp_switch', 'GIMP: zoom to the Paintbrush': 'gimp_z_P', 'GIMP: the Paintbrush turns active': 'gimp_on_P', 'GIMP: the Airbrush turns active': 'gimp_on_A', 'GIMP: Ink turns active': 'gimp_on_K_end', 'Alt+Tab to Blender': 'blender_click', 'Tab in Blender': 'blender_tab', 'Blender: scale': 'blender_scale', 'Blender: extrude': 'blender_extrude', 'Alt+Tab to the browser: Gmail': 'gmail_tab', 'Browser tab: Excalidraw': 'excalidraw_tab', 'Alt+Tab to 0 A.D.': 'zeroad_open', '0 A.D.: a battle': 'zeroad_battle', '0 A.D.: group 1': 'zeroad_selected', 'Alt+Tab to the browser': 'zeroad_to_ff', 'Alt+Tab to the text editor': 'gmail_to_editor', 'Typing in the editor': 'editor_type', 'Super+V': 'super_v', 'é lands in the text': 'intl_e', 'The rocket lands in a chat': 'chat_rocket', 'A piano roll': 'piano_roll', 'Claude Code in a terminal': 'claude_prompt', '14:00 → 15:00': 'clock_jump', "GIMP's toolbox": 'gimp_tools'}
+CLIP_IDS = {'Alt+Tab to GIMP': 'gimp_switch', 'GIMP: zoom to the Paintbrush': 'gimp_z_P', 'GIMP: the Paintbrush turns active': 'gimp_on_P', 'GIMP: the Airbrush turns active': 'gimp_on_A', 'GIMP: Ink turns active': 'gimp_on_K_end', 'Alt+Tab to Blender': 'blender_click', 'Tab in Blender': 'blender_tab', 'Blender: scale': 'blender_scale', 'Blender: extrude': 'blender_extrude', 'Alt+Tab to the browser: Gmail': 'gmail_tab', 'Browser tab: Excalidraw': 'excalidraw_tab', 'Alt+Tab to 0 A.D.': 'zeroad_open', '0 A.D.: a battle': 'zeroad_battle', '0 A.D.: group 1': 'zeroad_selected', 'Alt+Tab to the browser': 'zeroad_to_ff', 'Alt+Tab to the text editor': 'gmail_to_editor', 'Alt+Tab from 0 A.D. to the text editor': 'zeroad_to_editor', 'Typing in the editor': 'editor_type', 'Super+V': 'super_v', 'Gmail: the guesthouse mail': 'gmail_open', 'Gmail: Reply': 'gmail_reply', 'Typing Korean': 'korean_typing', 'Gmail: the search field': 'gmail_search_click', 'é lands in the text': 'intl_e', 'The rocket lands in a chat': 'chat_rocket', 'A piano roll': 'piano_roll', 'Claude Code in a terminal': 'claude_prompt', '14:00 → 15:00': 'clock_jump', "GIMP's toolbox": 'gimp_tools'}
 
 
 def card(title, lines):
@@ -398,7 +418,6 @@ flip("gimp", GIMP_L, "GIMP: the tools on their keys", plain=0.6)   # the keys ch
 # inactive for a moment, then active. The next key follows straight away.
 shot(1.8, card("GIMP: zoom to the Paintbrush", ["Close on the Paintbrush icon in the toolbox."]))   # the zoom at 1.5x
 TOOLS = (("KC_P", "Paintbrush", "GIMP: the Paintbrush turns active", 3),
-         ("KC_A", "Airbrush", "GIMP: the Airbrush turns active", 2),
          ("KC_K", "Ink", "GIMP: Ink turns active", 3.5))
 for i, (tok, name, title, cbeats) in enumerate(TOOLS):
     zoom_ = {"keys": [POSOF[tok]], "pad": 4.5}
@@ -419,6 +438,17 @@ EZ = {"keys": ["1,1", "1,2", "1,3", "1,4", "1,5", "2,1", "2,2", "2,3", "2,4", "2
 ESC_Z = {"keys": [POSOF["KC_ESC"]], "pad": 4.5}
 
 
+def key_run(steps, rate=1.0):
+    """Key close-ups in a row (PK_STILLS), one push-in over all of them: each step is
+    (beats, still, state, zoom, caption, sound, key); the push grows with the time from the
+    first step, so a cut between stills of the same framing does not jump."""
+    t_run = 0.0
+    for beats, still, st, zoom_, cap, snd, at in steps:
+        shot(beats, lambda t, still=still, st=st, zoom_=zoom_, cap=cap, t_run=t_run: {
+            **board(st, zoom=zoom_, caption=cap), "still": still, "push": rate * (t_run + t)}, snd, at)
+        t_run += beats * BEAT
+
+
 def esc_swap(before_still, before_st, before_cap, still, st, cap, hold=2.4):
     """ESC carries the program mark: the old one for a moment, then the new one
     (PK_STILLS key_Esc_*.png)."""
@@ -433,20 +463,25 @@ def flip_fast(state, zoom, caption, before, before_cap):
 
 tap("key_AltTab_gimp", "gimp", "KC_TAB", "Alt+Tab")
 shot(3.2, card("Alt+Tab to Blender", ["From GIMP to Blender; the switcher shows only these two."]))
-esc_swap("key_Esc_gimp", "gimp", "Esc: GIMP", "key_Esc_blender", "blender_object", "Esc: Blender")
-# the overlay changes around S, the key used next (a little wider than its close-up)
-flip_fast("blender_object", {"keys": ["2,2"], "pad": 3.2}, "Blender", before="gimp", before_cap="GIMP")
-# S scales the selection: the key, then the head growing in Blender
-tap("key_S_blender", "blender_object", "KC_S", "S: scale")
-shot(2, card("Blender: scale", ["S, then the mouse: the head grows."]))
+esc_swap("key_Esc_gimp", "gimp", "Esc: GIMP", "key_Esc_blender", "blender_object", "Esc: Blender", hold=2.0)
+# S, the key used next, close up: GIMP's overlay, then Blender's (key_S_gimp, key_S_blender at
+# the same framing), then pressed: S scales the selection
+SZ = {"keys": ["2,2"], "pad": 4.5}
+key_run([(0.8, "key_S_gimp", "gimp", SZ, "GIMP", None, None),
+         (1.0, "key_S_blender", "blender_object", SZ, "S: scale", "hit", None),
+         (0.5, "key_S_blender_down", "blender_object", SZ, "S: scale", "type", POSOF["KC_S"]),
+         (0.5, "key_S_blender", "blender_object", SZ, "S: scale", None, None)])
+shot(1.6, card("Blender: scale", ["S, then the mouse: the head grows."]))
 tap("key_Tab_blender", "blender_object", "KC_TAB", "Tab: edit mode")
 shot(1.4, card("Tab in Blender", ["Object mode to edit mode."]))
-# the mode change on E, the key used next
-flip_fast("blender_edit_mesh", {"keys": ["1,3"], "pad": 3.2}, "Blender: edit mode", before="blender_object",
-          before_cap="Blender: object mode")
-# edit mode's everyday tool: E extrudes the selected face
-tap("key_E_blendedit", "blender_edit_mesh", "KC_E", "E: extrude")
-shot(3, card("Blender: extrude", ["A face on top of the head, E, then the mouse: it rises."]))
+# E, the key used next, close up: object mode's overlay, then edit mode's, then pressed:
+# edit mode's everyday tool, E extrudes the selected face
+EZK = {"keys": ["1,3"], "pad": 4.5}
+key_run([(0.8, "key_E_blender", "blender_object", EZK, "Blender: object mode", None, None),
+         (1.0, "key_E_blendedit", "blender_edit_mesh", EZK, "E: extrude", "hit", None),
+         (0.5, "key_E_blendedit_down", "blender_edit_mesh", EZK, "E: extrude", "type", POSOF["KC_E"]),
+         (0.5, "key_E_blendedit", "blender_edit_mesh", EZK, "E: extrude", None, None)])
+shot(24 / FPS / BEAT, card("Blender: extrude", ["A face on top of the head, E, then the mouse: it rises."]))
 section("App overlays: websites")
 tap("key_AltTab_blendedit", "blender_edit_mesh", "KC_TAB", "Alt+Tab")
 shot(3.2, card("Alt+Tab to the browser: Gmail", ["From Blender to Gmail; the switcher shows only these two."]))
@@ -454,6 +489,41 @@ esc_swap("key_Esc_blendedit", "blender_edit_mesh", "Esc: Blender", "key_Esc_gmai
 # the left side, close around A, S and X
 GL = {"keys": ["2,1", "2,2", "3,3"], "pad": 1.8}
 flip_fast("gmail", GL, "Gmail", before="blender_edit_mesh", before_cap="Blender")
+# On the KDE desktop: Super (Meta) held shows the OS hints, among them the clipboard
+# popup on V (features/hints/os_hints.c); Meta+V opens KDE's clipboard history (Klipper)
+# a believable use: the mouse into Gmail's search field and a click, then Super+V picks
+# "Trip to Korea" from the clipboard history: one match, the guesthouse's mail; Reply
+shot(34 / FPS / BEAT, card("Gmail: the search field", ["The mouse moves to the search field and clicks."]))
+tap("key_SuperV", "kde_hints", "KC_V", "Super held: hints; V: clipboard", pre=1.0)
+shot(74 / FPS / BEAT, card("Super+V", ["Klipper's history: Trip to Korea, pasted into the search."]))
+shot(26 / FPS / BEAT, card("Gmail: the guesthouse mail", ["One match; a click opens it."]))
+shot(34 / FPS / BEAT, card("Gmail: Reply", ["Reply opens a box under the mail."]))
+# the answer in Korean: the language key opens the language menu (America first, English
+# selected), Asia, then Korea's flag; the board is Korean. The first two keys on the
+# board (ㅇ, ㅏ), then the reply as the OS's Korean input method composes it (ibus-hangul)
+tap("key_lang", L1, "KC_LANG", "The language key", pre=0.3)
+MZL = {"keys": ["0,1", "0,6", "3,1", "3,6"], "pad": 1.1}
+key_run([(0.5, "key_menu_am", "menu_am", MZL, "Language menu: America", None, None),
+         (0.3, "key_menu_am_down", "menu_am", MZL, "Asia", "type", "0,5"),
+         (0.5, "key_menu_asia", "menu_asia", MZL, "Asia", None, None),
+         (0.3, "key_menu_asia_down", "menu_asia", MZL, "한국어", "type", "2,3"),
+         (0.2, "key_menu_asia", "menu_asia", MZL, "한국어", None, None)])
+key_run([(0.3, "key_ko_d", "ko-KR", {"keys": ["2,3"], "pad": 3.0}, "한국어: ㅇ", None, None),
+         (0.3, "key_ko_d_down", "ko-KR", {"keys": ["2,3"], "pad": 3.0}, "한국어: ㅇ", "type", POSOF["KC_D"])])
+key_run([(0.25, "key_ko_k", "ko-KR", {"keys": ["7,3"], "pad": 3.0}, "한국어: ㅏ", None, None),
+         (0.25, "key_ko_k_down", "ko-KR", {"keys": ["7,3"], "pad": 3.0}, "한국어: ㅏ", "type", POSOF["KC_K"])])
+# the rest of 안녕하세요!, a click per key at its frame in korean_typing (2-set layout keys)
+for k_, f_ in (("S", 4.5), ("S", 14.6), ("U", 19.8), ("D", 25.2), ("G", 33.3), ("K", 38.8),
+               ("T", 47.8), ("P", 52.4), ("D", 61.0), ("Y", 66.8), ("1", 75.5)):
+    SOUNDS.append({"t": round(t_now[0] + f_ / 2.0 / FPS, 3), "sound": "type", "key": POSOF["KC_" + k_]})
+shot(54 / FPS / BEAT, card("Typing Korean", ["안녕하세요! composed by the input method."]))
+# then the other languages, one 3D close-up each, the halves in turn
+# a sideways move towards the board's middle: left for the right half, right for the left half
+for still_, code, cap, dx in (("key_lang_el", "el-GR", "Ελληνικά", -1), ("key_lang_ja", "ja-JP", "日本語", 1),
+                              ("key_lang_hi", "hi-IN", "हिन्दी", -1), ("key_lang_mi", "mi-NZ", "Te reo Māori", 1),
+                              ("key_lang_iu", "iu-CA", "ᐃᓄᒃᑎᑐᑦ", -1), ("key_lang_en", L1, "English (US)", 1)):
+    shot(1.8, lambda t, still_=still_, code=code, cap=cap, dx=dx: {
+        **board(code, caption=cap), "still": still_, "drift": dx, "u": t / (1.8 * BEAT)}, "hit")
 TAB_CARD = card("Browser tab: Excalidraw", ["Click the Excalidraw tab."])
 shot(0.66, TAB_CARD)                   # the mouse on its way; the click lands 0.33 s into the clip
 shot(1.6, TAB_CARD, "key")
@@ -486,27 +556,14 @@ while _t < 2.4:
     _t += float(_rng.uniform(0.09, 0.22))
 for _i, _dt in enumerate((0.8, 1.5)):
     sfx(f"audio/zeroad/male_death_0{_i + 1}.wav", dt=_dt, gain=0.28, pan=float(_rng.uniform(-0.6, 0.6)))
-shot(5, card("0 A.D.: a battle", ["Camera moves over the fight; no units selected."]))
+shot(3.5, card("0 A.D.: a battle", ["Camera moves over the fight; no units selected."]))
 # 1 alone selects control group 1 (saved earlier with Ctrl+1); its key shows the group
 tap("key_1_zeroad", "zeroad", "KC_1", "1: group 1", pre=0.8)
 sfx("audio/zeroad/civ_male_Asyouwish_1.wav", dt=0.1, gain=0.9)
-shot(6, card("0 A.D.: group 1", ["Group 1 selected; the fight goes on."]))
-section("Shortcut hints")
+shot(2.5, card("0 A.D.: group 1", ["Group 1 selected; the fight goes on."]))
+section("Text editor")
 tap("key_AltTab_zeroad", "zeroad", "KC_TAB", "Alt+Tab")
-shot(3.2, card("Alt+Tab to the browser", ["From the game back to Gmail; the switcher shows only these two."]))
-# On the KDE desktop: Super (Meta) held shows the OS hints, among them the clipboard
-# popup on V (features/hints/os_hints.c); Meta+V opens KDE's clipboard history (Klipper)
-tap("key_SuperV", "kde_hints", "KC_V", "Super held: hints; V: clipboard", pre=1.0)
-shot(4.6, card("Super+V", ["KDE's clipboard history (Klipper) opens."]))
-section("Languages")
-LGZ = {"keys": ["1,1", "1,5", "3,1", "3,5"], "pad": 1.2}    # the letters, close
-RGZ = {"keys": ["6,1", "6,5", "8,2", "8,6"], "pad": 1.2}    # the same letters on the right half
-shot(2, board(L1, zoom=LGZ, caption="English (US)"))
-for k_, (code, cap) in enumerate((("el-GR", "Ελληνικά"), ("ja-JP", "日本語"), ("ko-KR", "한국어"), ("hi-IN", "हिन्दी"),
-                                  ("iu-CA", "ᐃᓄᒃᑎᑐᑦ"), ("mi-NZ", "Te reo Māori"))):
-    shot(2.4, board(code, zoom=RGZ if k_ % 2 == 0 else LGZ, caption=cap), "hit")
-tap("key_AltTab_gmail", "gmail", "KC_TAB", "Alt+Tab")
-shot(3.2, card("Alt+Tab to the text editor", ["From Gmail to a text editor; the switcher shows only these two."]))
+shot(3.2, card("Alt+Tab from 0 A.D. to the text editor", ["From the game to a text editor; the switcher shows only these two."]))
 # typing in the editor up to the accent: a click per letter at the frame it lands in the
 # clip (editor_type: 30 fps, played at 1.6x, the letters at these frames)
 TYPED = "coffee at the caf"
@@ -575,18 +632,25 @@ for i_, m_ in enumerate(ELISE):
 shot(10 * SLOT / BEAT, lambda t: midi_frame(t / SLOT, t))
 shot(11 * SLOT / BEAT, card("A piano roll", ["LMMS plays on: the notes from the keys."]))
 shot(9 * SLOT / BEAT + 1.4, lambda t: midi_frame(21 + t / SLOT, t))
-section("Idle")
-# the idle loop's own timeline (idle_gif.py): legends to 2.5 s, fade to 4.5 s, Eden from
-# 4.6 s, a key press at 14.3 s; it starts in Eden (no legends, no fade) and jump-cuts over
-# its middle to the key press
-shot(5, lambda t: {"kind": "idle", "t": 5.0 + t, "caption": "No key pressed: Eden, the screensaver that keeps the OLEDs from burning in"})
-shot(3, lambda t: {"kind": "idle", "t": 13.6 + t, "caption": "A key press wakes it"}, "key")
 section("AI reminder")
-shot(6, card("Claude Code in a terminal", ["> Remind me to pick up the kids in an hour"]), "key")
+# a keystroke per character as the prompt appears in claude_prompt (about one a frame,
+# frames 5-52, found by frame differences), then Enter
+_PROMPT = "Remind me to get the cake out of the oven in an hour"
+for i_, ch_ in enumerate(_PROMPT):
+    tok_ = "KC_SPC" if ch_ == " " else "KC_" + ch_.upper()
+    SOUNDS.append({"t": round(t_now[0] + (5 + i_ * 47 / (len(_PROMPT) - 1)) / FPS, 3), "sound": "type",
+                   "key": POSOF.get(tok_)})
+SOUNDS.append({"t": round(t_now[0] + 56 / FPS, 3), "sound": "type", "key": POSOF.get("KC_ENTER")})
+shot(6, card("Claude Code in a terminal", ["> Remind me to get the cake out of the oven in an hour"]), "key")
 shot(3.6, card("14:00 → 15:00", ["The taskbar clock turns 15:00."]))
-flip("kids", {"keys": ROW1_L + ROW1_R + ROW2_L, "pad": 1.6}, "PICK UP KIDS!", beats=4)
+CZ = {"keys": CAKE_KEYS, "pad": 1.35}
+flip("cake", CZ, "Cake !done!", beats=1.2)
+for st_ in ("cake_inv", "cake", "cake_inv", "cake"):          # both lines invert twice
+    shot(1.0, board(st_, zoom=CZ))
+shot(1.4, board("cake", zoom=CZ))
 section("End")
-shot(2, board("dark", rgb=0.0))
+# the whole board idles (Eden, the screensaver), then a key press brings up the mark
+shot(5, lambda t: eden(6000 + t * 1000, look="day"))
 # the PolyKybd mark alone, centred on the ESC display
 shot(4, lambda t: {**board("logo", rgb=0.0, zoom={"keys": ["0,0"], "pad": 10.0}), "still": "key_logo", "push": 0.5 * t},
      "key", "0,0")   # a 3D close-up (keys_logo.sh), the mark in the middle of the frame
@@ -624,7 +688,40 @@ for name, keys in STATES.items():
 for name, (left, right) in STATUS.items():
     arr["status:" + name] = np.packbits(np.stack([left, right]), axis=-1)
 np.savez_compressed(os.path.join(OUT, "states.npz"), **arr)
+# on-screen text, advert style: the scene's own captions (kept above for the working
+# view) replaced here; None hides one. Languages: the name in its own script · in English
+SAY = {"GIMP: the tools on their keys": "Your tools, right on the keys",
+       "Tab: edit mode": "Follows program modes",
+       "Super held: hints; V: clipboard": "Also OS shortcuts…",
+       "The language key": "Write to anyone",
+       "Language menu: America": "No matter which language", "Asia": "No matter which language",
+       "한국어": "한국어 · Korean", "한국어: ㅇ": "한국어 · Korean", "한국어: ㅏ": "한국어 · Korean",
+       "Ελληνικά": "Ελληνικά · Greek", "日本語": "日本語 · Japanese", "हिन्दी": "हिन्दी · Hindi",
+       "Te reo Māori": "Te reo Māori · Māori", "ᐃᓄᒃᑎᑐᑦ": "ᐃᓄᒃᑎᑐᑦ · Inuktitut", "English (US)": "English",
+       "1: group 1": "Full game control",
+       "Intl held, E: é": "Need an é? Effortless.",
+       "MIDI layer: Für Elise": "A keyboard that plays music"}
+for fr_ in PLAN:
+    c_ = fr_.get("caption")
+    if c_ == "Esc: Blender" and fr_.get("still") == "key_Esc_blender":
+        new_ = "Switch apps. The keys follow."
+    elif c_ == "Esc: Excalidraw":
+        new_ = "Even per browser tab"
+    elif c_ and c_.startswith("Emoji search"):
+        new_ = "Get your emoji"
+    elif fr_.get("state") in ("cake", "cake_inv"):
+        new_ = "Adjustable to your needs via MCP"
+    elif fr_.get("kind") == "gif":
+        new_ = "Fonts for fun"
+    elif fr_.get("kind") == "eden" and fr_.get("head") == "End":
+        new_ = "Every key is a screen"
+    else:
+        new_ = SAY.get(c_)
+    fr_["caption"] = new_
 json.dump({"labels": labels, "fps": FPS, "frames": PLAN,
            "kle": {k: v for k, v in KLE.items()}}, open(os.path.join(OUT, "plan.json"), "w"))
+# the background music: run audio/music/make_bed.py on this sounds.json after prep, so
+# its cues (the 0 A.D. fight, Für Elise) follow the plan
+SOUNDS.append({"t": 0.0, "sound": "music", "path": "audio/music/bed.wav", "gain": 0.45})
 json.dump(SOUNDS, open(os.path.join(OUT, "sounds.json"), "w"))
 print(f"{len(PLAN)} frames ({len(PLAN) / FPS:.1f} s), {len(STATES)} screen states")

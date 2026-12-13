@@ -77,5 +77,6 @@ if os.environ.get("GZ_SLIDE"):
 # after each key: the icon inactive for a moment, then active
 write("gimp_on_P", seg(S[0], 0.25, HOLD(close("P"))) + seg(S[1], 1.25, HOLD(close("P"))))
 write("gimp_on_A", seg(S[1], 0.25, HOLD(close("A"))) + seg(S[2], 0.75, HOLD(close("A"))))
-write("gimp_on_K_end", seg(S[2], 0.25, HOLD(close("K"))) + seg(S[3], 0.85, HOLD(close("K")))
+# two tools in the cut (Paintbrush, then Ink): Ink follows the Paintbrush state
+write("gimp_on_K_end", seg(S[1], 0.25, HOLD(close("K"))) + seg(S[3], 0.85, HOLD(close("K")))
       + seg(S[3], 0.65, lambda s: zoom(close("K"), FULL, smoother(s), ICON["K"])))

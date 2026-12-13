@@ -517,23 +517,28 @@ sharp:
 | `gimp_on_A` | 1 s | the same on the Airbrush icon, 0.35 s inactive |
 | `gimp_on_K_end` | 1.75 s | the same on the Ink icon, 0.35 s inactive, then out to the whole window |
 | `blender_click` | 2 s | Alt+Tab from GIMP to Blender (object mode); the switcher shows only GIMP and Blender |
-| `blender_scale` | 0.9 s | S then the mouse: Suzanne grows to about 1.3x in object mode. Blender draws a few frames a second on the virtual desktop, so the mouse moved slowly over 6 s and only the drawn frames are kept, then played at 1.6x |
+| `blender_scale` | 0.7 s | S then the mouse: Suzanne grows to about 1.3x in object mode. Blender draws a few frames a second on the virtual desktop, so the mouse moved slowly over 6 s and only the drawn frames are kept, then played at 2.2x |
 | `blender_tab` | 0.6 s | Tab: object mode to edit mode, the change about 0.2 s in |
-| `blender_extrude` | 1.4 s | edit mode, face select: a face on top of the head, E, then the mouse lifts it into a short column (drawn frames kept, as `blender_scale`, at 1.6x) |
+| `blender_extrude` | 1.0 s | edit mode, face select: a face on top of the head, E, then the mouse lifts it into a short column (drawn frames kept, as `blender_scale`, at 2.2x) |
 | `gmail_tab` | 2 s | Alt+Tab from Blender (edit mode) to Firefox on a Gmail tab; the switcher shows only Blender and Firefox. The inbox is a local stand-in page with made-up mail, served as mail.google.com, so no real account shows; it uses Gmail's dark theme (`promo_work/fakemail`) |
-| `excalidraw_tab` | 1.5 s | the mouse to the Excalidraw tab (excalidraw.com, a small sketch on the canvas) and a click, about 0.3 s in |
+| `excalidraw_tab` | 1.5 s | from the search field ("train tickets" in it, as `super_v` leaves it) the mouse to the Excalidraw tab (excalidraw.com, a small sketch on the canvas) and a click, about 0.3 s in |
 | `zeroad_open` | 1.1 s | Alt+Tab from Firefox (Excalidraw) to 0 A.D.; the switcher shows only these two; it ends as the switcher closes, before the game shows still |
 | `zeroad_battle` | 2 s | a fight with no units selected, the camera moving (see the slow-motion note below) |
 | `zeroad_group` | 1.7 s | a box drag selects the spearmen (no longer in the cut: the scene now presses 1 alone) |
 | `zeroad_selected` | 3.5 s | the game running: the fight with nothing selected, then 1 selects group 1 (0.27 s in) and the units fight on; recorded at 0.04x (`zeroad_sel_raw30.mp4`, the drawn frames at 30 fps), then cropped and pushed in from 1.5x to 1.75x toward the fight, the selection panel in view |
 | `zeroad_to_ff` | 2.6 s | Alt+Tab from 0 A.D. back to Firefox on Gmail; the game minimizes |
-| `super_v` | 2.2 s | Super+V on the KDE set-up: Klipper's clipboard popup over the dark inbox, then Down three times (`promo_work/scripts/klipper.sh`); the recording starts 0.4 s in and zooms to 2.6x on the popup as it opens (an eased zoompan over 10 frames) |
+| `gmail_search_click` | 1.1 s | the mouse moves into the stand-in Gmail's search field (a real input that filters the list) and clicks |
+| `super_v` | 2.8 s | Super+V on the KDE set-up: Klipper's popup at the search field (`promo_work/scripts/klipper.sh`, with "Trip to Korea" third in the history), Down twice, Enter, then Ctrl+V: "Trip to Korea" in the search, the list narrowed to the one matching mail (the guesthouse, at the end of the inbox so the earlier clips do not show it); zoomed 1.6x |
+| `gmail_open` | 1.6 s | the mouse to that mail and a click: the stand-in page's reading view |
+| `gmail_reply` | 2.1 s | the mouse to Reply and a click: a reply box under the mail |
+| `korean_typing` | 3.3 s | 안녕하세요! typed through ibus-hangul (`promo_work/scripts/ime_up.sh`: ibus with the Hangul engine, Firefox started with GTK_IM_MODULE=ibus), keys d k s, s u d, g k, t p, d y, Shift+1 at a natural rhythm; it starts after the first two keys (아 composing); zoomed 2.4x on the reply |
 | `gmail_to_editor` | 2.6 s | Alt+Tab from Firefox (Gmail) to Mousepad (`plans.txt` ending in "After the hike: ", Inter 18, run as the demo user) |
+| `zeroad_to_editor` | 2.6 s | Alt+Tab from 0 A.D. (the stand-in window on the running game's last frame) to Mousepad (`plans.txt` ending in "After the hike: "); the switcher shows only these two |
 | `editor_type` | 1.8 s | "coffee at the caf" typed after "After the hike: ", recorded at one key every 0.13 s or so and played at 1.6x (the letters land at frames 1 to 48); it zooms to 2x on the text in its first 8 frames |
 | `intl_e` | 1.4 s | é, then a full stop, typed at the end of "coffee at the caf"; é lands 0.1 s in; held at the same 2x framing as `editor_type` |
 | `chat_rocket` | 1.6 s | 🚀 lands in a chat's input (0.1 s in) and is sent (0.7 s in): a second Firefox window on the stand-in page `promo_work/fakemail/www/chat/`, served as mail.google.com/chat |
 | `piano_roll` | 2.3 s | LMMS's piano roll playing Für Elise on (`promo_work/scripts/elise.mmp`), slots 10 to 20 of the phrase at about 71 bpm (0.21 s a sixteenth). LMMS cannot keep time on the virtual desktop, so the project plays at 20 bpm, the playhead's position is read from each recorded frame, and each output frame takes the recorded frame at the right position |
-| `claude_prompt` | 3.2 s | an AI assistant with the keyboard's tools in xterm (`promo_work/scripts/term.sh`): "Remind me to pick up the kids in an hour", then the reply; zoomed 1.6x on the text, the taskbar at 14:00 |
+| `claude_prompt` | 3.6 s | an AI assistant with the keyboard's tools in xterm (`promo_work/scripts/term.sh`): "Remind me to get the cake out of the oven in an hour", then the reply; zoomed 1.6x on the text, the taskbar at 14:00 |
 | `clock_jump` | 1.9 s | the taskbar clock from 14:59 to 15:00 (0.97 s in), cropped close and scaled up |
 
 0 A.D. in software rendering (no GPU, as on the virtual desktop) draws about one frame a

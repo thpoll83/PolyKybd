@@ -26,7 +26,7 @@ import wave
 import numpy as np
 import OpenImageIO as oiio
 import PyOpenColorIO as ocio
-from PIL import Image, ImageDraw, ImageFont, ImageSequence
+from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageSequence
 
 PREP, LAYERS, OUT = sys.argv[1], sys.argv[2], os.path.abspath(sys.argv[3])
 RENDER = os.path.dirname(os.path.abspath(__file__))
@@ -307,25 +307,49 @@ def fit(im, zoom=None, day=False):
     return f
 
 
+def _caption_font(text):
+    if any(0x0900 <= ord(ch) < 0x0980 for ch in text):       # Devanagari (shaped by raqm)
+        return "/usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf"
+    if any(0x1400 <= ord(ch) < 0x1680 for ch in text):       # Canadian syllabics (Inuktitut)
+        return "/usr/share/fonts/truetype/noto/NotoSansCanadianAboriginal-Regular.ttf"
+    if any(0xAC00 <= ord(ch) < 0xD7B0 or 0x1100 <= ord(ch) < 0x1200 for ch in text):   # Hangul
+        return "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc"
+    if any(ord(ch) >= 0x2E80 for ch in text):
+        return "/usr/share/fonts/opentype/ipafont-gothic/ipag.ttf"
+    return FONT
+
+
 def caption(f, text):
+    """Plain white text at the bottom: a soft shadow and a thin, half-transparent outline;
+    "native · English" lines draw each part in its own font."""
     if not text:
         return f
-    d = ImageDraw.Draw(f)
-    if any(0x0900 <= ord(ch) < 0x0980 for ch in text):       # Devanagari (shaped by raqm)
-        fp = "/usr/share/fonts/truetype/noto/NotoSansDevanagari-Bold.ttf"
-    elif any(0x1400 <= ord(ch) < 0x1680 for ch in text):       # Canadian syllabics (Inuktitut)
-        fp = "/usr/share/fonts/truetype/noto/NotoSansCanadianAboriginal-Bold.ttf"
-    elif any(0xAC00 <= ord(ch) < 0xD7B0 or 0x1100 <= ord(ch) < 0x1200 for ch in text):   # Hangul
-        fp = "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc"
-    elif any(ord(ch) >= 0x2E80 for ch in text):
-        fp = "/usr/share/fonts/opentype/ipafont-gothic/ipag.ttf"
-    else:
-        fp = FONTB
-    fnt = ImageFont.truetype(fp, 40)
-    tw = d.textlength(text, font=fnt)
-    d.rounded_rectangle(((W - tw) / 2 - 24, H - 120, (W + tw) / 2 + 24, H - 52), 12, fill=(0, 0, 0))
-    d.text(((W - tw) / 2, H - 114), text, font=fnt, fill=(235, 240, 255))
-    return f
+    parts = text.split(" · ")
+    segs = [(parts[0], _caption_font(parts[0]))] + [(" · " + p_, FONT) for p_ in parts[1:]]
+    segs = [(t_, ImageFont.truetype(fp_ if os.path.exists(fp_) else FONT, 64)) for t_, fp_ in segs]
+    layer = Image.new("RGBA", f.size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    tw = sum(d.textlength(t_, font=f_) for t_, f_ in segs)
+    # a soft blurred shadow under it, then the thin outline
+    sh = Image.new("L", f.size, 0)
+    ds = ImageDraw.Draw(sh)
+    x = (W - tw) / 2
+    for t_, f_ in segs:
+        ds.text((x + 2, H - 140), t_, font=f_, fill=255)
+        x += d.textlength(t_, font=f_)
+    f = f.copy()
+    sh = sh.filter(ImageFilter.GaussianBlur(5)).point(lambda v: min(255, v * 1.6))
+    f.paste((0, 0, 0), (0, 0), sh)
+    x = (W - tw) / 2
+    for t_, f_ in segs:
+        d.text((x, H - 142), t_, font=f_, fill=(0, 0, 0, 0), stroke_width=2, stroke_fill=(0, 0, 0, 215))
+        x += d.textlength(t_, font=f_)
+    x = (W - tw) / 2
+    top = ImageDraw.Draw(layer)
+    for t_, f_ in segs:
+        top.text((x, H - 142), t_, font=f_, fill=(255, 255, 255, 255))
+        x += d.textlength(t_, font=f_)
+    return Image.alpha_composite(f.convert("RGBA"), layer).convert("RGB")
 
 
 SCREEN_LOOK = os.environ.get("PK_SCREEN_LOOK", "1") == "1"
@@ -449,6 +473,11 @@ GIF = [g.convert("RGB") for g in ImageSequence.Iterator(Image.open(GIF_PATH))] i
 IDLE_SRC = os.environ.get("PK_IDLE", os.path.join(DOCS_IMG, "idle-loop.gif"))
 CLIPS = os.environ.get("PK_CLIPS", os.path.join(RENDER, "promo_clips"))
 tmp = tempfile.mkdtemp()
+# a stopped build (SIGTERM, Ctrl+C) removes its frames too; a full build's frames take
+# about 3 GB and stopped builds used to leave them behind until the disk was full
+import atexit, signal  # noqa: E402
+atexit.register(shutil.rmtree, tmp, True)
+signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))
 
 
 def frames_of(src, prefix):
@@ -462,6 +491,32 @@ def frames_of(src, prefix):
 
 IDLE = frames_of(IDLE_SRC, "idle")
 CLIP_FRAMES = {}
+# the product name at the top: from 1 s it types itself in, a letter at a time with a
+# short fade per letter, holds, and fades out as the intro ends
+TITLE_TOP = "PolyKybd Split72"
+INTRO_END = next((i for i, f in enumerate(FRAMES) if f.get("head") != "Intro"), 0)
+
+
+def draw_title(img, n):
+    """Typed like a terminal: one letter every 0.08 s, no fade, a block cursor ▌ after
+    the last letter that blinks once the line is complete; all of it fades with the intro."""
+    t = (n - 30) / FPS
+    fnt = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf", 64)
+    k = min(len(TITLE_TOP), int(t / 0.08) + 1)
+    done = k == len(TITLE_TOP) and t > len(TITLE_TOP) * 0.08
+    cursor = not done or int((t - len(TITLE_TOP) * 0.08) / 0.4) % 2 == 0
+    text = TITLE_TOP[:k] + ("▌" if cursor else "")
+    out_a = min(1.0, max(0.0, (INTRO_END - n) / (0.6 * FPS)))
+    layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    x = (W - d.textlength(TITLE_TOP + "▌", font=fnt)) / 2       # the full line stays put
+    d.text((x, 84), text, font=fnt, fill=(255, 255, 255, int(255 * out_a)))
+    sh = layer.getchannel("A").filter(ImageFilter.GaussianBlur(6)).point(lambda v: v * 0.7)
+    img = img.convert("RGBA")
+    img.paste((0, 0, 0, 255), (2, 3), sh)
+    return Image.alpha_composite(img, layer).convert("RGB")
+
+
 
 
 def atlas_stack(name):
@@ -492,7 +547,10 @@ ONLY = {int(v) for v in os.environ.get("PK_ONLY", "").split(",") if v}
 # to look at on its own)
 R0, R1 = (int(v) for v in os.environ["PK_RANGE"].split(",")) if os.environ.get("PK_RANGE") else (0, len(FRAMES))
 R1 = min(R1, len(FRAMES))
-for n, fr in enumerate(FRAMES):
+# PK_AUDIO_ONLY=<a finished video>: no pictures, only the sound mixed again and put on
+# that video's pictures (minutes instead of a full build, for music and sound changes)
+AUDIO_ONLY = os.environ.get("PK_AUDIO_ONLY")
+for n, fr in ([] if AUDIO_ONLY else enumerate(FRAMES)):
     if (ONLY and n not in ONLY) or not R0 <= n < R1:
         continue
     kind = fr["kind"]
@@ -527,8 +585,12 @@ for n, fr in enumerate(FRAMES):
         if fr["still"] not in STILL_IMG:
             STILL_IMG[fr["still"]] = Image.open(still_path(fr["still"])).convert("RGB")
         im_ = STILL_IMG[fr["still"]]
-        z_ = 1.0 + 0.06 * float(fr.get("push", 0.0))
-        img = caption(fit(im_, (0.5, 0.5, z_)), fr.get("caption"))
+        if "drift" in fr:     # a sideways move at a fixed zoom, u 0..1 over the shot
+            cx_ = 0.5 + 0.11 * float(fr["drift"]) * (float(fr.get("u", 0.0)) - 0.5)
+            img = caption(fit(im_, (cx_, 0.5, 1.15)), fr.get("caption"))
+        else:
+            z_ = 1.0 + 0.06 * float(fr.get("push", 0.0))
+            img = caption(fit(im_, (0.5, 0.5, z_)), fr.get("caption"))
     elif kind in ("board", "atlas"):
         key = json.dumps(fr, sort_keys=True)
         if key not in memo:
@@ -561,7 +623,7 @@ for n, fr in enumerate(FRAMES):
     elif kind == "idle":
         img = fit(Image.open(IDLE[min(int(fr["t"] * FPS), len(IDLE) - 1)]).convert("RGB")) if IDLE \
             else card("Idle", ["PK_IDLE: the idle loop is missing."])
-    if kind == "idle" and fr.get("caption"):
+    if kind in ("idle", "gif", "eden") and fr.get("caption"):
         img = caption(img.copy(), fr["caption"])
     if fr.get("over_title"):                      # a title over the picture, on a soft dark band
         img = img.copy()
@@ -574,6 +636,8 @@ for n, fr in enumerate(FRAMES):
         dd.text(((W - tw) / 2, H / 2 - 62), fr["over_title"], font=fnt,
                 fill=(255, 255, 255, int(255 * fr.get("title_a", 1.0))))
         img = Image.alpha_composite(img.convert("RGBA"), band).convert("RGB")
+    if INTRO_END and 30 <= n < INTRO_END:         # PolyKybd Split72 types itself in at the top
+        img = draw_title(img, n)
     if HUD:                                       # working aid: the section and the time
         img = img.copy()
         d = ImageDraw.Draw(img)
@@ -644,6 +708,12 @@ for s in SOUNDS:
             sig[:len(ramp)] *= ramp
             sig[len(sig) - len(ramp):] *= ramp[::-1]
         add(sig, s["t"], pan=s.get("pan", 0.0), gain=s.get("gain", 1.0))
+    elif s["sound"] == "music":
+        # the background music (audio/music/make_bed.py), stereo, from t on
+        with wave.open(os.path.join(RENDER, s["path"])) as f_:
+            m_ = np.frombuffer(f_.readframes(f_.getnframes()), np.int16).astype(np.float32).reshape(-1, 2) / 32768
+        add(m_[:, 0], s["t"], pan=-1.0, gain=s.get("gain", 1.0))
+        add(m_[:, 1], s["t"], pan=1.0, gain=s.get("gain", 1.0))
     elif s["sound"] == "type":
         # where the key sits: left/right half pans the sound, the row sets the pitch
         # (a higher row sounds a little brighter), the edge keys a little quieter
@@ -660,6 +730,12 @@ st = (np.stack([L, R], 1) / max(peak, 1.0) * 32767).astype(np.int16)
 with wave.open(os.path.join(tmp, "a.wav"), "w") as f:
     f.setnchannels(2); f.setsampwidth(2); f.setframerate(SR)
     f.writeframes(st.tobytes())
+if AUDIO_ONLY:
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", AUDIO_ONLY, "-i", os.path.join(tmp, "a.wav"),
+                    "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest",
+                    "-movflags", "+faststart", OUT], check=True)
+    print("wrote", OUT, "(sound only)")
+    sys.exit(0)
 subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-framerate", str(FPS), "-i", os.path.join(tmp, "%05d.png"),
                 "-i", os.path.join(tmp, "a.wav"), "-c:v", "libx264", "-crf", "20", "-pix_fmt", "yuv420p",
                 "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", OUT], check=True)

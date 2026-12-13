@@ -33,6 +33,18 @@
   .row.read { background:#f2f6fc; }
   .row.unread .when { color:var(--ink); font-weight:700; }
   .row.sel { background:#c2dbff; }
+  .search input { flex:1; height:100%; border:0; outline:none; background:transparent; color:inherit; font:inherit; }
+  .search input::placeholder { color:inherit; }
+  .row { cursor:default; }
+  #view { padding:18px 28px; }
+  #view h2 { font-size:22px; font-weight:400; margin:6px 0 18px; }
+  #view .who { display:flex; gap:12px; align-items:center; margin-bottom:18px; }
+  #view .pic { width:40px; height:40px; border-radius:50%; background:#00796b; color:#fff; display:grid; place-items:center; font-weight:600; }
+  #view .body { line-height:1.6; margin:0 0 24px 52px; }
+  #view .btn { display:inline-block; border:1px solid #5f6368; border-radius:18px; padding:8px 22px; margin-left:52px; }
+  #view .reply { margin:8px 0 0 52px; border:1px solid #444; border-radius:12px; padding:12px 16px; }
+  #view .reply .to { color:var(--mute); margin-bottom:8px; }
+  #view textarea { width:100%; height:150px; background:transparent; color:inherit; border:0; outline:none; font:16px/1.5 "Inter","Roboto",Arial,sans-serif; resize:none; }
 </style>
 <style id="dark">
   /* Gmail's dark theme: the stand-in inbox reads on the dark desktop, and KDE's
@@ -56,7 +68,7 @@
     <svg width="34" height="26" viewBox="0 0 34 26"><path d="M2 24V6l15 11L32 6v18" fill="none" stroke="#ea4335" stroke-width="4" stroke-linejoin="round"/><path d="M2 24V6" stroke="#4285f4" stroke-width="4"/><path d="M32 24V6" stroke="#34a853" stroke-width="4"/><path d="M2 6l4 3" stroke="#c5221f" stroke-width="4"/><path d="M32 6l-4 3" stroke="#fbbc04" stroke-width="4"/></svg>
     <span>Gmail</span>
   </div>
-  <div class="search">&#128269;&nbsp; Search mail</div>
+  <div class="search">&#128269;<input id="q" placeholder="Search mail" autocomplete="off" spellcheck="false"></div>
   <div class="tools"><span>&#63;</span><span>&#9881;</span><span>&#8942;&#8942;&#8942;</span><div class="avatar">A</div></div>
 </header>
 <main>
@@ -72,9 +84,10 @@
     </div>
   </nav>
   <section class="panel">
-    <div class="bar"><span class="chk" style="width:18px;height:18px;border:2px solid #9aa0a6;border-radius:3px"></span><span>&#10227;</span><span>&#8942;</span><span style="margin-left:auto;font-size:12px">1&ndash;14 of 214</span></div>
+    <div class="bar"><span class="chk" style="width:18px;height:18px;border:2px solid #9aa0a6;border-radius:3px"></span><span>&#10227;</span><span>&#8942;</span><span id="count" style="margin-left:auto;font-size:12px">1&ndash;14 of 214</span></div>
     <div class="tabs"><div class="on">&#128229; Primary</div><div>&#127991; Promotions</div><div>&#128101; Social</div></div>
     <div id="list"></div>
+    <div id="view" style="display:none"></div>
   </section>
 </main>
 <script>
@@ -93,9 +106,33 @@ const mails = [
   [0, "Open Source Weekly", "This week: 12 new releases", "a new KStars build, GIMP plug-ins and more", "Dec 4"],
   [0, "Elena Rossi", "Recipe you asked for", "the lemon cake, it needs about 40 minutes", "Dec 4"],
   [0, "Hiking Club", "Next tour: Sunday 13 Dec", "meet at the parking lot, 8:30 sharp", "Dec 3"],
+  [0, "Korean Guesthouse", "Trip to Korea: your booking", "your room in Seoul is ready for three nights, check-in from 15:00", "Dec 2"],
 ];
-document.getElementById("list").innerHTML = mails.map(([u, f, s, p, w], i) =>
-  `<div class="row ${u ? "unread" : "read"}${i === 0 ? " sel" : ""}"><span class="chk"></span><span class="star">&#9734;</span>` +
-  `<span class="from">${f}</span><span class="subj"><b>${s}</b> &ndash; ${p}</span><span class="when">${w}</span></div>`).join("");
+// the search field filters the list as Gmail's search would, on sender, subject and snippet
+function show(q) {
+  q = (q || "").trim().toLowerCase();
+  const hit = mails.filter(([u, f, s, p]) => !q || (f + " " + s + " " + p).toLowerCase().includes(q));
+  document.getElementById("count").innerHTML = q ? `1&ndash;${hit.length} of ${hit.length}` : "1&ndash;14 of 214";
+  document.getElementById("list").innerHTML = hit.map(([u, f, s, p, w], i) =>
+    `<div class="row ${u ? "unread" : "read"}${i === 0 && !q ? " sel" : ""}"><span class="chk"></span><span class="star">&#9734;</span>` +
+    `<span class="from">${f}</span><span class="subj"><b>${s}</b> &ndash; ${p}</span><span class="when">${w}</span></div>`).join("");
+}
+show("");
+document.getElementById("q").addEventListener("input", e => show(e.target.value));
+// a click on a mail opens it; Reply opens a reply box under it
+const BODY = {"Korean Guesthouse": "Hello! Thank you for your booking. Your room in Seoul is ready for three nights, check-in from 15:00. We look forward to your visit."};
+document.getElementById("list").addEventListener("click", e => {
+  const row = e.target.closest(".row"); if (!row) return;
+  const f = row.querySelector(".from").textContent, m = mails.find(x => x[1] === f);
+  document.getElementById("list").style.display = "none";
+  document.querySelector(".tabs").style.display = "none";
+  const v = document.getElementById("view"); v.style.display = "block";
+  v.innerHTML = `<h2>${m[2]}</h2><div class="who"><div class="pic">${f[0]}</div><div><b>${f}</b><div style="color:var(--mute);font-size:12px">to me</div></div><div style="margin-left:auto;color:var(--mute);font-size:12px">${m[4]}</div></div>` +
+    `<div class="body">${BODY[f] || m[3]}</div><span class="btn" id="rb">&#8617;&nbsp; Reply</span>`;
+  document.getElementById("rb").addEventListener("click", () => {
+    document.getElementById("rb").outerHTML = `<div class="reply"><div class="to">&#8617;&nbsp; ${f}</div><textarea id="ta"></textarea></div>`;
+    document.getElementById("ta").focus();
+  });
+});
 </script>
 </body></html>
