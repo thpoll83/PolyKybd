@@ -59,7 +59,8 @@
   .row .star { color:#5f6368; }
   .row.unread { background:#1e1e1e; }
   .row.read { background:#161616; }
-  .row.sel { background:#3b4a5e; }
+  .row.sel { background:#3b4a5e; box-shadow: inset 4px 0 0 #8ab4f8; }
+  .row .star.on { color:#fdd663; }
 </style></head>
 <body>
 <header>
@@ -108,13 +109,24 @@ const mails = [
   [0, "Hiking Club", "Next tour: Sunday 13 Dec", "meet at the parking lot, 8:30 sharp", "Dec 3"],
   [0, "Korean Guesthouse", "Trip to Korea: your booking", "your room in Seoul is ready for three nights, check-in from 15:00", "Dec 2"],
 ];
+// Gmail's keyboard shortcut s stars the selected mail (the row with the cursor bar)
+const STARRED = new Set();
+document.addEventListener("keydown", e => {
+  if (e.key !== "s" || e.ctrlKey || e.altKey || e.metaKey || /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) return;
+  const row = document.querySelector(".row.sel"); if (!row) return;
+  const f = row.querySelector(".from").textContent;
+  STARRED.has(f) ? STARRED.delete(f) : STARRED.add(f);
+  show(document.getElementById("q").value);
+  e.preventDefault();
+});
 // the search field filters the list as Gmail's search would, on sender, subject and snippet
 function show(q) {
   q = (q || "").trim().toLowerCase();
   const hit = mails.filter(([u, f, s, p]) => !q || (f + " " + s + " " + p).toLowerCase().includes(q));
   document.getElementById("count").innerHTML = q ? `1&ndash;${hit.length} of ${hit.length}` : "1&ndash;14 of 214";
   document.getElementById("list").innerHTML = hit.map(([u, f, s, p, w], i) =>
-    `<div class="row ${u ? "unread" : "read"}${i === 0 && !q ? " sel" : ""}"><span class="chk"></span><span class="star">&#9734;</span>` +
+    `<div class="row ${u ? "unread" : "read"}${i === 0 && !q ? " sel" : ""}"><span class="chk"></span>` +
+    (STARRED.has(f) ? `<span class="star on">&#9733;</span>` : `<span class="star">&#9734;</span>`) +
     `<span class="from">${f}</span><span class="subj"><b>${s}</b> &ndash; ${p}</span><span class="when">${w}</span></div>`).join("");
 }
 show("");

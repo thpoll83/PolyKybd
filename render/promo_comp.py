@@ -319,6 +319,10 @@ def _caption_font(text):
     return FONT
 
 
+CAPBAR = int(os.environ.get("PK_CAPBAR", "160"))   # the caption bar's height (0: none)
+CAP_Y = H - 120 if CAPBAR else H - 155               # the caption's top: centred in the bar
+
+
 def caption(f, text):
     """Plain white text at the bottom: a soft shadow and a thin, half-transparent outline;
     "native · English" lines draw each part in its own font."""
@@ -326,7 +330,7 @@ def caption(f, text):
         return f
     parts = text.split(" · ")
     segs = [(parts[0], _caption_font(parts[0]))] + [(" · " + p_, FONT) for p_ in parts[1:]]
-    segs = [(t_, ImageFont.truetype(fp_ if os.path.exists(fp_) else FONT, 64)) for t_, fp_ in segs]
+    segs = [(t_, ImageFont.truetype(fp_ if os.path.exists(fp_) else FONT, 77)) for t_, fp_ in segs]
     layer = Image.new("RGBA", f.size, (0, 0, 0, 0))
     d = ImageDraw.Draw(layer)
     tw = sum(d.textlength(t_, font=f_) for t_, f_ in segs)
@@ -335,19 +339,19 @@ def caption(f, text):
     ds = ImageDraw.Draw(sh)
     x = (W - tw) / 2
     for t_, f_ in segs:
-        ds.text((x + 2, H - 140), t_, font=f_, fill=255)
+        ds.text((x + 2, CAP_Y + 3), t_, font=f_, fill=255)
         x += d.textlength(t_, font=f_)
     f = f.copy()
-    sh = sh.filter(ImageFilter.GaussianBlur(5)).point(lambda v: min(255, v * 1.6))
+    sh = sh.filter(ImageFilter.GaussianBlur(7)).point(lambda v: min(255, v * 2.6))
     f.paste((0, 0, 0), (0, 0), sh)
     x = (W - tw) / 2
     for t_, f_ in segs:
-        d.text((x, H - 142), t_, font=f_, fill=(0, 0, 0, 0), stroke_width=2, stroke_fill=(0, 0, 0, 215))
+        d.text((x, CAP_Y), t_, font=f_, fill=(0, 0, 0, 0), stroke_width=3, stroke_fill=(0, 0, 0, 255))
         x += d.textlength(t_, font=f_)
     x = (W - tw) / 2
     top = ImageDraw.Draw(layer)
     for t_, f_ in segs:
-        top.text((x, H - 142), t_, font=f_, fill=(255, 255, 255, 255))
+        top.text((x, CAP_Y), t_, font=f_, fill=(255, 255, 255, 255))
         x += d.textlength(t_, font=f_)
     return Image.alpha_composite(f.convert("RGBA"), layer).convert("RGB")
 
@@ -501,7 +505,7 @@ def draw_title(img, n):
     """Typed like a terminal: one letter every 0.08 s, no fade, a block cursor ▌ after
     the last letter that blinks once the line is complete; all of it fades with the intro."""
     t = (n - 30) / FPS
-    fnt = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf", 64)
+    fnt = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf", 83)
     k = min(len(TITLE_TOP), int(t / 0.08) + 1)
     done = k == len(TITLE_TOP) and t > len(TITLE_TOP) * 0.08
     cursor = not done or int((t - len(TITLE_TOP) * 0.08) / 0.4) % 2 == 0
@@ -510,7 +514,7 @@ def draw_title(img, n):
     layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(layer)
     x = (W - d.textlength(TITLE_TOP + "▌", font=fnt)) / 2       # the full line stays put
-    d.text((x, 84), text, font=fnt, fill=(255, 255, 255, int(255 * out_a)))
+    d.text((x, 130), text, font=fnt, fill=(255, 255, 255, int(255 * out_a)))   # half a line lower
     sh = layer.getchannel("A").filter(ImageFilter.GaussianBlur(6)).point(lambda v: v * 0.7)
     img = img.convert("RGBA")
     img.paste((0, 0, 0, 255), (2, 3), sh)
@@ -636,6 +640,11 @@ for n, fr in ([] if AUDIO_ONLY else enumerate(FRAMES)):
         dd.text(((W - tw) / 2, H / 2 - 62), fr["over_title"], font=fnt,
                 fill=(255, 255, 255, int(255 * fr.get("title_a", 1.0))))
         img = Image.alpha_composite(img.convert("RGBA"), band).convert("RGB")
+    if CAPBAR and fr.get("caption"):              # the black bar the caption sits in, at the very bottom
+        img = img.copy()
+        ImageDraw.Draw(img).rectangle((0, H - CAPBAR, W, H), fill=(0, 0, 0))
+        if fr.get("caption"):
+            img = caption(img, fr["caption"])
     if INTRO_END and 30 <= n < INTRO_END:         # PolyKybd Split72 types itself in at the top
         img = draw_title(img, n)
     if HUD:                                       # working aid: the section and the time
@@ -686,14 +695,19 @@ n_type = 0
 mouse, _ = wav(os.path.join(RENDER, "audio", "keys", "tactile_1.wav"))
 tick = np.sin(2 * np.pi * 1000 * np.arange(int(0.02 * SR)) / SR) * np.exp(-np.arange(int(0.02 * SR)) / 200) * 0.12
 boom = np.sin(2 * np.pi * 55 * np.arange(int(0.3 * SR)) / SR) * np.exp(-np.arange(int(0.3 * SR)) / 3500) * 0.7
-for b in np.arange(0, total, 0.5):
-    add(tick, b)
+# the beat ticks only at the start, until the music is in (PK_TICK_UNTIL s, the last 1.5 s
+# fading); PK_TICK=1 ticks all through
+TICK_UNTIL = total if os.environ.get("PK_TICK", "0") == "1" else float(os.environ.get("PK_TICK_UNTIL", "9.5"))
+for b in np.arange(0, min(total, TICK_UNTIL), 0.5):
+    add(tick, b, gain=min(1.0, (TICK_UNTIL - b) / 1.5))
+BOOM = os.environ.get("PK_BOOM", "0") == "1"      # the low boom on each scene change: off
 xs = [v[0] for v in KLE.values()]
 ys = [v[1] for v in KLE.values()]
 xmid, xhalf = (min(xs) + max(xs)) / 2, (max(xs) - min(xs)) / 2
 for s in SOUNDS:
     if s["sound"] == "hit":
-        add(boom, s["t"])
+        if BOOM:
+            add(boom, s["t"])
     elif s["sound"] == "key":
         add(mouse, s["t"], gain=0.8)
     elif s["sound"] == "file":

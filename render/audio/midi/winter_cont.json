@@ -1,0 +1,8 @@
+{"about": "The MIDI scene's phrase: it takes over from the Winter recording (Vivaldi, The Four Seasons, Winter, 1st mvt, USAF Band) on the beat at 129.48 s of the recording, in its eighth-note pulse (0.375 s, about 160 a minute), and goes on down its circle of fifths in Winter's repeated eighths: E flat, A flat, D flat, C, then F minor. [midi note, eighth slots]; the strings hold each chord.",
+ "slot": 0.375,
+ "notes": [[75, 1], [70, 1], [75, 1], [70, 1],
+           [75, 1], [72, 1], [68, 1], [72, 1],
+           [77, 1], [73, 1], [68, 1], [73, 1],
+           [76, 1], [72, 1], [76, 1], [72, 1],
+           [77, 1], [72, 1], [68, 1], [77, 3]],
+ "chords": [[[51, 63, 67, 70], 4], [[44, 60, 63, 68], 4], [[49, 61, 65, 68], 4], [[48, 60, 64, 67], 4], [[41, 60, 65, 68], 6]]}

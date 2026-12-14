@@ -318,6 +318,38 @@ def eden_state(ms):
     return name
 
 
+IDLE_DRIFT_MS = 7000           # EDEN_LEGEND_DRIFT_MS in key_render_helpers.c
+
+
+def eden_idle_state(ms):
+    """The idle screensaver (sa_render_idle_frame: SIM with idle set), each key's legend
+    over it as eden_idle_erase_legend draws it: at a random spot inside its free space,
+    every other row lit, both rolled again every IDLE_DRIFT_MS (as render/idle_gif.py)."""
+    name = f"eden_idle_{ms}"
+    if name not in STATES:
+        SIM.idle = True
+        keys = {}
+        base = STATES[L1]
+        epoch = (ms + 3000) // IDLE_DRIFT_MS
+        for lab, hx in HALF.items():
+            b = SIM.panel(hx[0], hx[1], ms)
+            b = np.zeros((40, 72), bool) if b is None else np.asarray(b, bool)
+            g = np.asarray(base.get(lab, np.zeros((40, 72), bool)), bool)
+            if g.any():
+                ys, xs = np.nonzero(g)
+                rng_ = np.random.default_rng((epoch * 2654435761 + sum(map(ord, lab)) * 97) % 2**32)
+                dx = int(rng_.integers(-xs.min(), 72 - xs.max()))
+                dy = int(rng_.integers(-ys.min(), 40 - ys.max()))
+                moved = np.zeros((40, 72), bool)
+                moved[ys + dy, xs + dx] = True
+                moved[(np.arange(40) + int(rng_.integers(0, 2))) % 2 == 1] = False
+                b = b | moved
+            keys[lab] = b
+        SIM.idle = False
+        STATES[name] = keys
+    return name
+
+
 # ---- the shot list ---------------------------------------------------------------
 # board: (beats, {"board": state, "rgb": level, "zoom": (cx, cy, k) or None, "ring": {mp: rgb}})
 PLAN, SOUNDS = [], []
@@ -339,7 +371,7 @@ def board(st, rgb=0.5, zoom=None, ring=None, caption=None):
     return {"kind": "board", "state": st, "rgb": rgb, "zoom": zoom, "ring": ring, "caption": caption}
 
 
-CLIP_IDS = {'Alt+Tab to GIMP': 'gimp_switch', 'GIMP: zoom to the Paintbrush': 'gimp_z_P', 'GIMP: the Paintbrush turns active': 'gimp_on_P', 'GIMP: the Airbrush turns active': 'gimp_on_A', 'GIMP: Ink turns active': 'gimp_on_K_end', 'Alt+Tab to Blender': 'blender_click', 'Tab in Blender': 'blender_tab', 'Blender: scale': 'blender_scale', 'Blender: extrude': 'blender_extrude', 'Alt+Tab to the browser: Gmail': 'gmail_tab', 'Browser tab: Excalidraw': 'excalidraw_tab', 'Alt+Tab to 0 A.D.': 'zeroad_open', '0 A.D.: a battle': 'zeroad_battle', '0 A.D.: group 1': 'zeroad_selected', 'Alt+Tab to the browser': 'zeroad_to_ff', 'Alt+Tab to the text editor': 'gmail_to_editor', 'Alt+Tab from 0 A.D. to the text editor': 'zeroad_to_editor', 'Typing in the editor': 'editor_type', 'Super+V': 'super_v', 'Gmail: the guesthouse mail': 'gmail_open', 'Gmail: Reply': 'gmail_reply', 'Typing Korean': 'korean_typing', 'Gmail: the search field': 'gmail_search_click', 'é lands in the text': 'intl_e', 'The rocket lands in a chat': 'chat_rocket', 'A piano roll': 'piano_roll', 'Claude Code in a terminal': 'claude_prompt', '14:00 → 15:00': 'clock_jump', "GIMP's toolbox": 'gimp_tools'}
+CLIP_IDS = {'Gmail: star': 'gmail_star', 'Alt+Tab to GIMP': 'gimp_switch', 'GIMP: zoom to the Paintbrush': 'gimp_z_P', 'GIMP: the Paintbrush turns active': 'gimp_on_P', 'GIMP: the Airbrush turns active': 'gimp_on_A', 'GIMP: Ink turns active': 'gimp_on_K_end', 'Alt+Tab to Blender': 'blender_click', 'Tab in Blender': 'blender_tab', 'Blender: scale': 'blender_scale', 'Blender: extrude': 'blender_extrude', 'Alt+Tab to the browser: Gmail': 'gmail_tab', 'Browser tab: Excalidraw': 'excalidraw_tab', 'Alt+Tab to 0 A.D.': 'zeroad_open', '0 A.D.: a battle': 'zeroad_battle', '0 A.D.: group 1': 'zeroad_selected', 'Alt+Tab to the browser': 'zeroad_to_ff', 'Alt+Tab to the text editor': 'gmail_to_editor', 'Alt+Tab from 0 A.D. to the text editor': 'zeroad_to_editor', 'Typing in the editor': 'editor_type', 'Super+V': 'super_v', 'Gmail: the guesthouse mail': 'gmail_open', 'Gmail: Reply': 'gmail_reply', 'Typing Korean': 'korean_typing', 'Gmail: the search field': 'gmail_search_click', 'é lands in the text': 'intl_e', 'The rocket lands in a chat': 'chat_rocket', 'A piano roll': 'piano_roll', 'Claude Code in a terminal': 'claude_prompt', '14:00 → 15:00': 'clock_jump', "GIMP's toolbox": 'gimp_tools'}
 
 
 def card(title, lines):
@@ -481,20 +513,33 @@ key_run([(0.8, "key_E_blender", "blender_object", EZK, "Blender: object mode", N
          (1.0, "key_E_blendedit", "blender_edit_mesh", EZK, "E: extrude", "hit", None),
          (0.5, "key_E_blendedit_down", "blender_edit_mesh", EZK, "E: extrude", "type", POSOF["KC_E"]),
          (0.5, "key_E_blendedit", "blender_edit_mesh", EZK, "E: extrude", None, None)])
-shot(24 / FPS / BEAT, card("Blender: extrude", ["A face on top of the head, E, then the mouse: it rises."]))
+shot((22 + 4) / FPS / BEAT, card("Blender: extrude", ["Three faces on top of the head, E, then the mouse: they rise."]))
 section("App overlays: websites")
 tap("key_AltTab_blendedit", "blender_edit_mesh", "KC_TAB", "Alt+Tab")
 shot(3.2, card("Alt+Tab to the browser: Gmail", ["From Blender to Gmail; the switcher shows only these two."]))
 esc_swap("key_Esc_blendedit", "blender_edit_mesh", "Esc: Blender", "key_Esc_gmail", "gmail", "Esc: Gmail")
 # the left side, close around A, S and X
 GL = {"keys": ["2,1", "2,2", "3,3"], "pad": 1.8}
-flip_fast("gmail", GL, "Gmail", before="blender_edit_mesh", before_cap="Blender")
+flip("gmail", GL, "Gmail", plain=1.2, beats=1.4, before="blender_edit_mesh", before_cap="Blender")
+# S stars the selected mail (Gmail's shortcut, the star on S under the overlay): pressed
+# right in the overlay shot (its display inverted), then the mail getting its star
+# (gmail_star, from the same take as the search click and Super+V, so the star stays)
+STATES["gmail_sdown"] = {**STATES["gmail"], POSOF["KC_S"]: ~np.asarray(STATES["gmail"][POSOF["KC_S"]], bool)}
+shot(0.4, board("gmail_sdown", zoom=GL, caption="Gmail"), "type", POSOF["KC_S"])
+shot(0.3, board("gmail", zoom=GL, caption="Gmail"))
+shot(26 / FPS / BEAT, card("Gmail: star", ["s stars the selected mail."]))
 # On the KDE desktop: Super (Meta) held shows the OS hints, among them the clipboard
 # popup on V (features/hints/os_hints.c); Meta+V opens KDE's clipboard history (Klipper)
 # a believable use: the mouse into Gmail's search field and a click, then Super+V picks
 # "Trip to Korea" from the clipboard history: one match, the guesthouse's mail; Reply
 shot(34 / FPS / BEAT, card("Gmail: the search field", ["The mouse moves to the search field and clicks."]))
-tap("key_SuperV", "kde_hints", "KC_V", "Super held: hints; V: clipboard", pre=1.0)
+# the OS key first (the normal layer), then held: the hints show (V: the clipboard), then V
+SVZ = {"keys": [POSOF["KC_V"]], "pad": 4.5}
+SVC = "Super held: hints; V: clipboard"
+key_run([(0.7, "key_Super_up", L1, SVZ, SVC, None, None),
+         (0.9, "key_SuperV", "kde_hints", SVZ, SVC, "type", "4,1"),
+         (0.5, "key_SuperV_down", "kde_hints", SVZ, SVC, "type", POSOF["KC_V"]),
+         (0.5, "key_SuperV", "kde_hints", SVZ, SVC, None, None)])
 shot(74 / FPS / BEAT, card("Super+V", ["Klipper's history: Trip to Korea, pasted into the search."]))
 shot(26 / FPS / BEAT, card("Gmail: the guesthouse mail", ["One match; a click opens it."]))
 shot(34 / FPS / BEAT, card("Gmail: Reply", ["Reply opens a box under the mail."]))
@@ -503,9 +548,8 @@ shot(34 / FPS / BEAT, card("Gmail: Reply", ["Reply opens a box under the mail."]
 # board (ㅇ, ㅏ), then the reply as the OS's Korean input method composes it (ibus-hangul)
 tap("key_lang", L1, "KC_LANG", "The language key", pre=0.3)
 MZL = {"keys": ["0,1", "0,6", "3,1", "3,6"], "pad": 1.1}
-key_run([(0.5, "key_menu_am", "menu_am", MZL, "Language menu: America", None, None),
-         (0.3, "key_menu_am_down", "menu_am", MZL, "Asia", "type", "0,5"),
-         (0.5, "key_menu_asia", "menu_asia", MZL, "Asia", None, None),
+# the menu straight on Asia (no tab press shown), then the Korean flag pressed
+key_run([(0.6, "key_menu_asia", "menu_asia", MZL, "Asia", None, None),
          (0.3, "key_menu_asia_down", "menu_asia", MZL, "한국어", "type", "2,3"),
          (0.2, "key_menu_asia", "menu_asia", MZL, "한국어", None, None)])
 key_run([(0.3, "key_ko_d", "ko-KR", {"keys": ["2,3"], "pad": 3.0}, "한국어: ㅇ", None, None),
@@ -532,8 +576,13 @@ flip_fast("excalidraw", EZ, "Excalidraw", before="gmail", before_cap="Gmail")
 section("Games: 0 A.D.")
 
 
+GAME_GAIN = 0.6      # the 0 A.D. sounds (ambience, fight, voices) a little in the background
+
+
 def sfx(path, dt=0.0, gain=1.0, **kw):
     """A sound file (render/audio/...) dt seconds after the current time."""
+    if "audio/zeroad/" in path:
+        gain *= GAME_GAIN
     SOUNDS.append({"t": round(t_now[0] + dt, 3), "sound": "file", "path": path, "gain": gain, **kw})
 
 
@@ -578,13 +627,14 @@ SOUNDS.append({"t": round(t_now[0] + 11 / FPS, 3), "sound": "type", "key": POSOF
 shot(3, card("é lands in the text", ["The editor again: é appears at once."]))
 section("Emoji search")
 q = "rocket"
-shot(2, board(L1, zoom=(0.26, 0.42, 2.2), caption="Before"))
+EMZ = (0.25, 0.40, 2.5)                 # close on the number row (the results) and the letters
+shot(2, board(L1, zoom=EMZ, caption="Before"))
 # an even typing pace, 1.5x slower so each letter can be read; a pause after "ro" to see the
 # number row fill with other results, a short look after the last letter
 GAPS = [0.11, 0.6, 0.12, 0.1, 0.11, 0.3]
 for i in range(1, len(q) + 1):
     st, _ = search_state(q[:i])
-    shot(GAPS[i - 1] * 1.5 / 0.5, board(st, zoom=(0.26, 0.42, 2.2), caption="Emoji search: " + q[:i]),
+    shot(GAPS[i - 1] * 1.5 / 0.5, board(st, zoom=EMZ, caption="Emoji search: " + q[:i]),
          "type", POSOF["KC_" + q[i - 1].upper()])
 st, cps = search_state(q)
 rocket = next(mp for mp, (r, n) in S.emj_roles.items() if r == "tab" and n == 0)
@@ -598,50 +648,53 @@ shot(3, card("The rocket lands in a chat", ["A chat window: 🚀 in the input, t
 section("Glyph scripts")
 shot(6, {"kind": "gif"}, "hit")
 section("MIDI")
-# Für Elise: the opening phrase on the MIDI keys (each key inverted while it sounds), on in
-# the app (LMMS's piano roll, promo_work/scripts/elise.mmp, the same notes), and back on the
-# keys for the repeat. One slot is a sixteenth at 100 bpm; the tones are audio/piano/.
-ELISE = [76, 75, 76, 75, 76, 71, 74, 72, 69, None, 60, 64, 69, 71, None, 64, 68, 71, 72, None,
-         64, 76, 75, 76, 75, 76, 71, 74, 72, 69]
-SLOT = 0.21                    # a sixteenth at about 71 bpm
+# The MIDI keys take over from the Winter recording on its beat and go on in its pulse and
+# key (audio/midi/winter_cont.json: notes and lengths in eighth slots, the strings' chords),
+# each key inverted while its note sounds; the sound is that phrase, rendered by
+# audio/midi/make_phrase_sf.py (violin, strings and cello from the FluidR3 GM soundfont).
+# audio/midi/spring_a.json is the earlier choice (Spring's opening theme, in A major).
+PHRASE = json.load(open(os.path.join(HERE, "audio", "midi", "winter_cont.json")))
+SLOT = PHRASE["slot"]
+PH_T = []                      # (start s, length s, midi note)
+_a = 0.0
+for m_, sl_ in PHRASE["notes"]:
+    PH_T.append((_a, sl_ * SLOT, m_))
+    _a += sl_ * SLOT
+PH_LEN = _a
 # the keys: 3D close-ups of the right half (PK_STILLS key_midi.png at rest,
 # key_midi_<row>_<col>.png with that key pressed); the board view without them
 MZ = {"keys": ["6,2", "6,6", "7,2", "7,6"], "pad": 1.7}
 
 
-def midi_at(s):
-    i = int(s)
-    if 0 <= i < len(ELISE) and ELISE[i] and s - i < 0.75:
-        return MIDI_KEY[ELISE[i]]
+def midi_at(x):
+    for a_, d_, m_ in PH_T:
+        if a_ <= x < a_ + max(0.75 * d_, min(d_, 0.15)):
+            return MIDI_KEY[m_]
     return None
 
 
-def midi_frame(s, t):
-    lab = midi_at(s)
+def midi_frame(x, t):
+    lab = midi_at(x)
     return {**board("midi_" + lab if lab else "midi", zoom=MZ, caption="MIDI layer: Für Elise"),
             "still": "key_midi" + ("_" + lab.replace(",", "_") if lab else ""), "push": 0.3 * t}
 
 
-_mt = (len(ELISE) + 1) * SLOT + 1.4          # the scene's length: 31 slots of the phrase and the hold
-for i_, m_ in enumerate(ELISE):
-    if m_:
-        t_ = i_ * SLOT
-        env = min(1.0, 0.15 + 0.85 * t_ / 3.0, 0.15 + 0.85 * (_mt - t_) / 3.0)   # 3 s in, 3 s out
-        last = i_ == len(ELISE) - 1
-        sfx(f"audio/piano/{m_}.wav", dt=t_, gain=round(0.55 * env, 3), fade=1.2 if last else 0.3, dur=1.6 if last else 0.6)
-shot(10 * SLOT / BEAT, lambda t: midi_frame(t / SLOT, t))
-shot(11 * SLOT / BEAT, card("A piano roll", ["LMMS plays on: the notes from the keys."]))
-shot(9 * SLOT / BEAT + 1.4, lambda t: midi_frame(21 + t / SLOT, t))
+SOUNDS.append({"t": round(t_now[0], 3), "sound": "music", "path": "audio/midi/winter_cont.wav", "gain": 0.4,
+               "dur": round(PH_LEN + 1.6, 3), "midi_phrase": True})
+shot(PH_LEN / BEAT + 1.4 / BEAT, lambda t: midi_frame(t, t))
 section("AI reminder")
 # a keystroke per character as the prompt appears in claude_prompt (about one a frame,
 # frames 5-52, found by frame differences), then Enter
 _PROMPT = "Remind me to get the cake out of the oven in an hour"
+PROMPT_CUT = 24                        # claude_prompt starts this many frames in: 40% typed
 for i_, ch_ in enumerate(_PROMPT):
+    f_ = 5 + i_ * 47 / (len(_PROMPT) - 1) - PROMPT_CUT
+    if f_ < 0 or i_ % 3 == 2:          # every third keystroke silent: fewer clicks at once
+        continue
     tok_ = "KC_SPC" if ch_ == " " else "KC_" + ch_.upper()
-    SOUNDS.append({"t": round(t_now[0] + (5 + i_ * 47 / (len(_PROMPT) - 1)) / FPS, 3), "sound": "type",
-                   "key": POSOF.get(tok_)})
-SOUNDS.append({"t": round(t_now[0] + 56 / FPS, 3), "sound": "type", "key": POSOF.get("KC_ENTER")})
-shot(6, card("Claude Code in a terminal", ["> Remind me to get the cake out of the oven in an hour"]), "key")
+    SOUNDS.append({"t": round(t_now[0] + f_ / FPS, 3), "sound": "type", "key": POSOF.get(tok_)})
+SOUNDS.append({"t": round(t_now[0] + (56 - PROMPT_CUT) / FPS, 3), "sound": "type", "key": POSOF.get("KC_ENTER")})
+shot((90 - PROMPT_CUT) / FPS / BEAT, card("Claude Code in a terminal", ["> Remind me to get the cake out of the oven in an hour"]), "key")
 shot(3.6, card("14:00 → 15:00", ["The taskbar clock turns 15:00."]))
 CZ = {"keys": CAKE_KEYS, "pad": 1.35}
 flip("cake", CZ, "Cake !done!", beats=1.2)
@@ -650,7 +703,9 @@ for st_ in ("cake_inv", "cake", "cake_inv", "cake"):          # both lines inver
 shot(1.4, board("cake", zoom=CZ))
 section("End")
 # the whole board idles (Eden, the screensaver), then a key press brings up the mark
-shot(5, lambda t: eden(6000 + t * 1000, look="day"))
+# the idle screensaver itself (not the start-up animation), at night so the screens glow
+shot(5, lambda t: {"kind": "eden", "state": eden_idle_state(int(20000 + t * 1000)), "ms": int(20000 + t * 1000),
+                   "look": "night"})
 # the PolyKybd mark alone, centred on the ESC display
 shot(4, lambda t: {**board("logo", rgb=0.0, zoom={"keys": ["0,0"], "pad": 10.0}), "still": "key_logo", "push": 0.5 * t},
      "key", "0,0")   # a 3D close-up (keys_logo.sh), the mark in the middle of the frame
@@ -690,21 +745,21 @@ for name, (left, right) in STATUS.items():
 np.savez_compressed(os.path.join(OUT, "states.npz"), **arr)
 # on-screen text, advert style: the scene's own captions (kept above for the working
 # view) replaced here; None hides one. Languages: the name in its own script · in English
-SAY = {"GIMP: the tools on their keys": "Your tools, right on the keys",
+SAY = {"P: Paintbrush": "Your tools, right on the keys",
        "Tab: edit mode": "Follows program modes",
        "Super held: hints; V: clipboard": "Also OS shortcuts…",
        "The language key": "Write to anyone",
        "Language menu: America": "No matter which language", "Asia": "No matter which language",
        "한국어": "한국어 · Korean", "한국어: ㅇ": "한국어 · Korean", "한국어: ㅏ": "한국어 · Korean",
        "Ελληνικά": "Ελληνικά · Greek", "日本語": "日本語 · Japanese", "हिन्दी": "हिन्दी · Hindi",
-       "Te reo Māori": "Te reo Māori · Māori", "ᐃᓄᒃᑎᑐᑦ": "ᐃᓄᒃᑎᑐᑦ · Inuktitut", "English (US)": "English",
+       "Te reo Māori": "Te reo Māori · Māori", "ᐃᓄᒃᑎᑐᑦ": "ᐃᓄᒃᑎᑐᑦ · Inuktitut", "English (US)": "English and many more…",
        "1: group 1": "Full game control",
        "Intl held, E: é": "Need an é? Effortless.",
        "MIDI layer: Für Elise": "A keyboard that plays music"}
 for fr_ in PLAN:
     c_ = fr_.get("caption")
-    if c_ == "Esc: Blender" and fr_.get("still") == "key_Esc_blender":
-        new_ = "Switch apps. The keys follow."
+    if fr_.get("still") in ("key_S_gimp", "key_S_blender", "key_S_blender_down"):
+        new_ = "Switch apps. The keys follow."         # on S: GIMP's overlay turns Blender's
     elif c_ == "Esc: Excalidraw":
         new_ = "Even per browser tab"
     elif c_ and c_.startswith("Emoji search"):

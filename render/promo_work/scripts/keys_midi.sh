@@ -1,6 +1,6 @@
 #!/bin/bash
 # The MIDI close-ups: the right half on the MIDI layer (screens_layer8), at rest and with
-# each note key of the Für Elise phrase pressed (its display inverted, the key down)
+# each note key of the Für Elise and Spring phrases pressed (its display inverted, the key down)
 O=${O:-/tmp/claude-0/s/228906983877/scratchpad/story/keys_midi}
 mkdir -p $O
 CAMM=${CAMM:-"promo/screens_layer8 0.5 0.45 0.42 58 0 105"}
@@ -13,5 +13,6 @@ r() {  # r <out> [press]
   echo "done $1 $(date +%T)"
 }
 r key_midi
-for k in 7,6 6,6 7,3 7,5 7,4 7,2; do r key_midi_${k/,/_} "$k:3.5"; done
+# 6,5 (C#5): the Spring phrase in A major; 6,2 6,3 7,7 (A♭4 B♭4 F5): the Winter continuation
+for k in 7,6 6,6 7,3 7,5 7,4 7,2 6,5 6,2 6,3 7,7; do r key_midi_${k/,/_} "$k:3.5"; done
 echo all done
