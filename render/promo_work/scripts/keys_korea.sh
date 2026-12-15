@@ -27,6 +27,7 @@ r key_lang_el "promo/screens_el_GR $L" 7,3
 r key_lang_ja "promo/screens_ja_JP $L" 2,3
 r key_lang_hi "promo/screens_hi_IN $L" 7,3
 r key_lang_mi "promo/screens_mi_NZ $L" 2,2
+r key_lang_th "promo/screens_th_TH $L" 2,2
 r key_lang_iu "promo/screens_iu_CA $L" 7,3
 r key_lang_en "promo/screens_l1 $L" 2,2
 echo all done

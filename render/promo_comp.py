@@ -110,20 +110,34 @@ DAY = os.environ.get("PK_DAY")
 DAY_RGB = np.array([float(v) for v in os.environ.get("PK_DAY_RGB", "0.25,0.62,1.0").split(",")], np.float32)
 
 
-def centroids(masks, lw, lh):
+def centroids(masks, lw, lh, ss=2):
     out = {}
     for lab, (m, _) in masks.items():
         yy, xx = np.nonzero(m)
-        out[lab] = (xx.mean() / 2 / lw, yy.mean() / 2 / lh)
+        out[lab] = (xx.mean() / ss / lw, yy.mean() / ss / lh)
     return out
 
 
-if DAY:
-    _uv = np.asarray(oiio.ImageBuf(os.path.join(DAY, "uv.exr")).get_pixels(oiio.FLOAT))[..., :3]
-    _id = np.asarray(oiio.ImageBuf(os.path.join(DAY, "id.exr")).get_pixels(oiio.FLOAT))[..., :3]
-    DLH, DLW = _uv.shape[0] // 2, _uv.shape[1] // 2
-    D_OFF = np.asarray(Image.open(os.path.join(DAY, "off.png")).convert("RGB").resize((DLW, DLH), Image.LANCZOS),
-                       np.float32) / 255
+DAY_NAMES = ("DS", "DLH", "DLW", "D_OFF", "d_seen", "d_raw", "d_cell", "d_px", "d_py", "d_spx", "d_spy", "d_trans",
+             "D_MASKS", "D_SMASK", "D_CEN")
+
+
+def load_day(path):
+    """A day view's passes (off.png, uv.exr, id.exr) into the module's D_* names; returns
+    them as a dict, so another view (PK_DAY_PRESS) can be swapped in for a frame."""
+    global DS, DLH, DLW, D_OFF, d_seen, d_raw, d_cell, d_px, d_py, d_spx, d_spy, d_trans, D_MASKS, D_SMASK, D_CEN
+    _uv = np.asarray(oiio.ImageBuf(os.path.join(path, "uv.exr")).get_pixels(oiio.FLOAT))[..., :3]
+    _id = np.asarray(oiio.ImageBuf(os.path.join(path, "id.exr")).get_pixels(oiio.FLOAT))[..., :3]
+    _off = Image.open(os.path.join(path, "off.png")).convert("RGB")
+    # maps larger than this view needs (sun_hi_S: 10240 px maps under a 5120 px image):
+    # every other map pixel, so the view's per-key masks stay the size of the main view's
+    # (full-size masks of 72 keys at 10240 px take about 4 GB)
+    _k = _uv.shape[1] // (_off.width * DS_ENV)
+    if _k > 1:
+        _uv, _id = _uv[::_k, ::_k], _id[::_k, ::_k]
+    DS = DS_ENV
+    DLH, DLW = _uv.shape[0] // DS, _uv.shape[1] // DS
+    D_OFF = np.asarray(_off.resize((DLW, DLH), Image.LANCZOS), np.float32) / 255
     d_seen = _id[..., 2] > 0.05
     d_raw = np.floor(_id[..., 0] / np.maximum(_id[..., 2], 1e-6) * 128).astype(int)
     d_cell = np.clip(d_raw, 0, len(cells) - 1)
@@ -138,8 +152,23 @@ if DAY:
         if m.any() and lab in LABELS:
             D_MASKS[lab] = (m, LABELS.index(lab))
     D_SMASK = {side: d_seen & (d_raw == k) for k, side in ((126, 0), (127, 1)) if (d_seen & (d_raw == k)).any()}
-    del _uv, _id
-    N_CEN, D_CEN = centroids(MASKS, LW, LH), centroids(D_MASKS, DLW, DLH)
+    D_CEN = centroids(D_MASKS, DLW, DLH, DS)
+    return {k: globals()[k] for k in DAY_NAMES}
+
+
+# PK_DAY_SS: map pixels per view pixel along each side (2: the maps are sampled 2x2 per
+# pixel; 1: the view at the maps' own size, for a sharper view in the close overlay shots,
+# with an off.png rendered at that size)
+DS_ENV = DS = int(os.environ.get("PK_DAY_SS", "2"))
+# PK_DAY_PRESS="2,2=<folder>": the same day view rendered with that key held down
+# (scripts/sun_hi_S.sh); a frame whose "press" lists the key is drawn on it
+DAY_PRESS = dict(kv.split("=", 1) for kv in os.environ.get("PK_DAY_PRESS", "").split(";") if "=" in kv)
+DAY_VIEWS = {}
+if DAY:
+    N_CEN = centroids(MASKS, LW, LH)
+    for _lab, _dir in DAY_PRESS.items():
+        DAY_VIEWS[_lab] = load_day(_dir)
+    DAY_VIEWS[None] = load_day(DAY)
     print(f"day view {DLW}x{DLH}, {len(D_MASKS)} screens and {len(D_SMASK)} status panels")
 
 
@@ -158,10 +187,36 @@ def day_glow(ring):
             for l_ in labs:
                 if l_ in D_MASKS:
                     m[D_MASKS[l_][0]] = 1
-            m = m.reshape(DLH, 2, DLW, 2).mean((1, 3))
+            m = m.reshape(DLH, DS, DLW, DS).mean((1, 3))
             D_GLOW[key] = np.clip(blur(m, max(2, DLW // 110)) * 2.2, 0, 1)
         out += D_GLOW[key][..., None] * np.array(col, np.float32)
     return np.clip(out, 0, 1)
+
+
+def day_press(img, labs):
+    """Keys pressed in the day view: each cap (its screen's box, widened to the cap's rim)
+    moves down a little and darkens, as a cap does when it travels."""
+    a = np.asarray(img).astype(np.float32)
+    for lab in labs:
+        if lab not in D_MASKS:
+            continue
+        ys, xs = np.nonzero(D_MASKS[lab][0])
+        y0, y1, x0, x1 = ys.min() / DS, ys.max() / DS, xs.min() / DS, xs.max() / DS
+        w, h = x1 - x0, y1 - y0
+        X0, X1 = int(x0 - 0.22 * w), int(x1 + 0.22 * w)
+        Y0, Y1 = int(y0 - 0.30 * h), int(y1 + 0.45 * h)
+        dy = max(2, int(round(0.10 * h)))
+        cap = a[Y0:Y1, X0:X1].copy()
+        yy, xx = np.mgrid[Y0:Y1, X0:X1]
+        # a soft-edged cap mask, so the moved block has no hard seam
+        ex = np.minimum((xx - X0) / (0.12 * w), (X1 - xx) / (0.12 * w))
+        ey = np.minimum((yy - Y0) / (0.12 * h), (Y1 - yy) / (0.12 * h))
+        m = np.clip(np.minimum(ex, ey), 0, 1)[..., None]
+        moved = np.empty_like(cap)
+        moved[dy:] = cap[:-dy]
+        moved[:dy] = cap[:1]
+        a[Y0:Y1, X0:X1] = cap * (1 - m) + moved * 0.8 * m
+    return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
 
 
 def day_board(scr_stack, status=None, ring=None):
@@ -171,7 +226,7 @@ def day_board(scr_stack, status=None, ring=None):
     if status is not None:
         for side, m in D_SMASK.items():
             lit[m] = status[side][d_spy[m], d_spx[m]]
-    scr = (lit * d_trans).reshape(DLH, 2, DLW, 2).mean((1, 3))
+    scr = (lit * d_trans).reshape(DLH, DS, DLW, DS).mean((1, 3))
     scr = scr + 0.12 * blur(scr, max(1, DLW // 400))
     out = 1 - (1 - D_OFF) * (1 - np.clip(scr[..., None] * DAY_RGB, 0, 1))   # screen blend: light on dark glass
     if ring:
@@ -279,25 +334,34 @@ def lit_board(scr_stack, k, ring=None, status=None):
 def key_zoom(keys, pad=1.5, day=False):
     """A zoom that frames these keys' screens, from where the render put them."""
     ys, xs = [], []
-    masks, lw, lh = (D_MASKS, DLW, DLH) if day else (MASKS, LW, LH)
+    masks, lw, lh, ss = (D_MASKS, DLW, DLH, DS) if day else (MASKS, LW, LH, 2)
     for lab in keys:
         if lab in masks:
             yy, xx = np.nonzero(masks[lab][0])
-            ys += [yy.min() / 2, yy.max() / 2]
-            xs += [xx.min() / 2, xx.max() / 2]
+            ys += [yy.min() / ss, yy.max() / ss]
+            xs += [xx.min() / ss, xx.max() / ss]
     x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys)
     z = min(lw / ((x1 - x0) * pad), lh / ((y1 - y0) * pad))
     return ((x0 + x1) / 2 / lw, (y0 + y1) / 2 / lh, max(1.0, z))
 
 
-def fit(im, zoom=None, day=False):
+def lift_of(fr):
+    """Half the caption bar, for a frame whose view should sit centred above it."""
+    return CAPBAR / 2 if CAPBAR and fr.get("lift") and fr.get("caption") else 0
+
+
+def fit(im, zoom=None, day=False, lift=0):
+    """lift: move the view up by this many output pixels (to centre it above the caption
+    bar); at a zoom with no room to move, the zoom grows just enough."""
     if isinstance(zoom, dict):
         zoom = key_zoom(zoom["keys"], zoom.get("pad", 1.5), day)
     if zoom:
         cx, cy, z = zoom
+        if lift:
+            z = max(z, im.width * H / W / im.height * (1 + 2 * lift / H))
         cw, ch = im.width / z, im.width / z * H / W
         x0 = min(max(cx * im.width - cw / 2, 0), im.width - cw)
-        y0 = min(max(cy * im.height - ch / 2, 0), im.height - ch)
+        y0 = min(max(cy * im.height - ch / 2 + lift * ch / H, 0), im.height - ch)
         # a sub-pixel box, so a slow camera move does not step a whole pixel at a time
         return im.resize((W, H), Image.LANCZOS, box=(x0, y0, x0 + cw, y0 + ch))
     s = W / im.width
@@ -310,6 +374,8 @@ def fit(im, zoom=None, day=False):
 def _caption_font(text):
     if any(0x0900 <= ord(ch) < 0x0980 for ch in text):       # Devanagari (shaped by raqm)
         return "/usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf"
+    if any(0x0E00 <= ord(ch) < 0x0E80 for ch in text):       # Thai
+        return "/usr/share/fonts/truetype/noto/NotoSansThai-Regular.ttf"
     if any(0x1400 <= ord(ch) < 0x1680 for ch in text):       # Canadian syllabics (Inuktitut)
         return "/usr/share/fonts/truetype/noto/NotoSansCanadianAboriginal-Regular.ttf"
     if any(0xAC00 <= ord(ch) < 0xD7B0 or 0x1100 <= ord(ch) < 0x1200 for ch in text):   # Hangul
@@ -594,17 +660,30 @@ for n, fr in ([] if AUDIO_ONLY else enumerate(FRAMES)):
             img = caption(fit(im_, (cx_, 0.5, 1.15)), fr.get("caption"))
         else:
             z_ = 1.0 + 0.06 * float(fr.get("push", 0.0))
-            img = caption(fit(im_, (0.5, 0.5, z_)), fr.get("caption"))
+            img = caption(fit(im_, (0.5, 0.5, z_), lift=lift_of(fr)), fr.get("caption"))
     elif kind in ("board", "atlas"):
         key = json.dumps(fr, sort_keys=True)
         if key not in memo:
             st = screens(fr["state"]) if kind == "board" else atlas_stack(fr["atlas"])
             stat = status_of(fr["state"] if kind == "board" else fr.get("status"))
             if DAY and kind == "board":           # the MIDI atlas stays a night shot
-                memo[key] = caption(fit(day_board(st, stat, fr.get("ring")), day_zoom(fr.get("zoom")), day=True),
+                _dz = day_zoom(fr.get("zoom"))
+                if isinstance(_dz, dict):          # framed on the keys where they rest
+                    _dz = key_zoom(_dz["keys"], _dz.get("pad", 1.5), True)
+                _held = [k_ for k_ in fr.get("press") or [] if k_ in DAY_VIEWS]
+                if _held:                          # the view rendered with that key down
+                    globals().update(DAY_VIEWS[_held[0]])
+                _db = day_board(st, stat, fr.get("ring"))
+                if _held:
+                    globals().update(DAY_VIEWS[None])
+                elif fr.get("press"):              # no such render: the 2D stand-in
+                    _db = day_press(_db, fr["press"])
+                memo[key] = caption(fit(_db, _dz, day=True,
+                                        lift=lift_of(fr)),
                                     fr.get("caption"))
             else:
-                memo[key] = caption(fit(lit_board(st, K_STATIC * fr["rgb"], fr.get("ring"), stat), fr.get("zoom")),
+                memo[key] = caption(fit(lit_board(st, K_STATIC * fr["rgb"], fr.get("ring"), stat), fr.get("zoom"),
+                                        lift=lift_of(fr)),
                                     fr.get("caption"))
         img = memo[key]
     elif kind == "card":
@@ -697,7 +776,7 @@ tick = np.sin(2 * np.pi * 1000 * np.arange(int(0.02 * SR)) / SR) * np.exp(-np.ar
 boom = np.sin(2 * np.pi * 55 * np.arange(int(0.3 * SR)) / SR) * np.exp(-np.arange(int(0.3 * SR)) / 3500) * 0.7
 # the beat ticks only at the start, until the music is in (PK_TICK_UNTIL s, the last 1.5 s
 # fading); PK_TICK=1 ticks all through
-TICK_UNTIL = total if os.environ.get("PK_TICK", "0") == "1" else float(os.environ.get("PK_TICK_UNTIL", "9.5"))
+TICK_UNTIL = total if os.environ.get("PK_TICK", "0") == "1" else float(os.environ.get("PK_TICK_UNTIL", "6.5"))
 for b in np.arange(0, min(total, TICK_UNTIL), 0.5):
     add(tick, b, gain=min(1.0, (TICK_UNTIL - b) / 1.5))
 BOOM = os.environ.get("PK_BOOM", "0") == "1"      # the low boom on each scene change: off

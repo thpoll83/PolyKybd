@@ -132,7 +132,7 @@ function show(q) {
 show("");
 document.getElementById("q").addEventListener("input", e => show(e.target.value));
 // a click on a mail opens it; Reply opens a reply box under it
-const BODY = {"Korean Guesthouse": "Hello! Thank you for your booking. Your room in Seoul is ready for three nights, check-in from 15:00. We look forward to your visit."};
+const BODY = {"Korean Guesthouse": "안녕하세요! 예약해 주셔서 감사합니다. 서울의 객실이 3박 동안 준비되어 있으며, 체크인은 15:00부터입니다. 방문을 기다리겠습니다.<br><br>Hello! Thank you for your booking. Your room in Seoul is ready for three nights, check-in from 15:00. We look forward to your visit."};
 document.getElementById("list").addEventListener("click", e => {
   const row = e.target.closest(".row"); if (!row) return;
   const f = row.querySelector(".from").textContent, m = mails.find(x => x[1] === f);

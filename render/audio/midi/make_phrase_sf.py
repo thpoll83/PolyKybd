@@ -13,21 +13,29 @@ import mido
 import numpy as np
 
 ph = json.load(open(sys.argv[1]))
+# PK_PHRASE_SF2 / PK_VIOLIN_BANK: another soundfont and bank for the violin (and the strings),
+# e.g. MuseScore General (MIT, Debian musescore-general-soundfont-lossless), bank 0
+SF2 = os.environ.get("PK_PHRASE_SF2", "/usr/share/sounds/sf2/FluidR3_GM.sf2")
+VBANK = int(os.environ.get("PK_VIOLIN_BANK", "0"))
+VPROG = int(os.environ.get("PK_VIOLIN_PROG", "40"))
 SLOT = ph["slot"]
 TPB = 960                      # 120 BPM: 1 s = 1920 ticks
 mid = mido.MidiFile(ticks_per_beat=TPB)
 tr = mido.MidiTrack()
 mid.tracks.append(tr)
-for ch, prog, vol, pan in ((0, 40, 115, 70), (1, 48, 70, 54), (2, 42, 70, 44)):
-    tr += [mido.Message("program_change", channel=ch, program=prog, time=0),
+for ch, prog, vol, pan in ((0, VPROG, 115, 70), (1, 48, 70, 54), (2, 42, 70, 44)):
+    tr += [mido.Message("control_change", channel=ch, control=0, value=VBANK if ch == 0 else 0, time=0),
+           mido.Message("control_change", channel=ch, control=11, value=127, time=0),
+           mido.Message("program_change", channel=ch, program=prog, time=0),
            mido.Message("control_change", channel=ch, control=7, value=vol, time=0),
            mido.Message("control_change", channel=ch, control=10, value=pan, time=0),
            mido.Message("control_change", channel=ch, control=91, value=60, time=0)]
 ev = []
 at = 0.0
+SHIFT = ph.get("shift", 0)      # the octave the player selected on the keyboard
 for m, slots in ph["notes"]:
     d = slots * SLOT
-    ev.append((at, at + d * 0.95, 0, m, 100 if slots >= 2 else 85))
+    ev.append((at, at + d * 0.95, 0, m + SHIFT, 100 if slots >= 2 else 85))
     at += d
 total = at
 if "chords" in ph:              # the strings hold each chord, its lowest note on the cello
@@ -56,7 +64,7 @@ d = tempfile.mkdtemp()
 mp, wp = os.path.join(d, "p.mid"), os.path.join(d, "p.wav")
 mid.save(mp)
 subprocess.run(["fluidsynth", "-ni", "-g", "0.7", "-r", "48000", "-R", "1", "-C", "0", "-F", wp,
-                "/usr/share/sounds/sf2/FluidR3_GM.sf2", mp], check=True, stdout=subprocess.DEVNULL,
+                SF2, mp], check=True, stdout=subprocess.DEVNULL,
                stderr=subprocess.DEVNULL)
 with wave.open(wp) as f:
     a = np.frombuffer(f.readframes(f.getnframes()), np.int16).astype(np.float64).reshape(-1, 2) / 32768

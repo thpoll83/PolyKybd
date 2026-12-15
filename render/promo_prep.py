@@ -79,7 +79,7 @@ L1 = state("L1", S.layer("_L1").keys)
 for a in ("gimp", "blender_object", "blender_edit_mesh", "gmail", "figma_web", "excalidraw", "zeroad"):
     state(a, S.app(a, base="_L1").keys)
 state("zeroad_ctrl", S.app("zeroad", "ctrl", base="_L1").keys)
-for code in ("el-GR", "fr-FR", "ja-JP", "de-DE", "ko-KR", "hi-IN", "iu-CA", "mi-NZ"):
+for code in ("el-GR", "fr-FR", "ja-JP", "de-DE", "ko-KR", "hi-IN", "iu-CA", "mi-NZ", "th-TH"):
     state(code, ts.Screens(code).layer("_L1").keys)
 # Intl held: every letter shows its chosen variation; e has é chosen (the board keeps a
 # pick made once on the picker row), so Intl+E types é
@@ -100,12 +100,26 @@ def _atlas_cells(name):
 
 MIDI_CELLS = _atlas_cells("screens_layer8")
 state("midi", MIDI_CELLS)
+# after OCT 5 (MI_OC4, matrix 8,5): the firmware's MIDI legends at octave index 6, every
+# note key naming its note an octave higher (export_screens.py with the MIDI legend word
+# midi_cfg_pack(6, 0, 127, 0); promo_work/scripts/keys_midi_oct5.sh renders its close-ups)
+# and after OCT 2 (MI_OC1, matrix 8,2): octave index 3, two octaves down, for the
+# contrabass (midi_cfg_pack(3, 0, 127, 0); keys_midi_oct2.sh)
+# {"shift" of the phrase: (state/still prefix, atlas, the octave key)}
+OCTAVES = {12: ("o5", "screens_layer8_oct5", "8,5"), -24: ("o2", "screens_layer8_oct2", "8,2")}
+OCT_CELLS = {}
+for _pre, _atlas, _key in OCTAVES.values():
+    OCT_CELLS[_pre] = _atlas_cells(_atlas)
+    state("midi_" + _pre, OCT_CELLS[_pre])
+    state("midi_" + _pre + "_" + _key, {**OCT_CELLS[_pre], _key: ~OCT_CELLS[_pre][_key]})
 # the note keys (keymap _ML): C..G on the left, G# to F one octave up on the right
 MIDI_KEY = {60: "2,1", 61: "1,2", 62: "2,2", 63: "1,3", 64: "2,3", 65: "2,4", 66: "1,5", 67: "2,5",
             68: "6,2", 69: "7,2", 70: "6,3", 71: "7,3", 72: "7,4", 73: "6,5", 74: "7,5", 75: "6,6",
             76: "7,6", 77: "7,7"}
 for lab_ in set(MIDI_KEY.values()):
     state("midi_" + lab_, {**MIDI_CELLS, lab_: ~MIDI_CELLS[lab_]})
+    for _pre, _c in OCT_CELLS.items():
+        state("midi_" + _pre + "_" + lab_, {**_c, lab_: ~_c[lab_]})
 
 # emoji search: the reference search the firmware mirrors, English dictionary
 DICT = edict.Dict(edict.build("en"))
@@ -213,26 +227,47 @@ def big_letters(text, mps, invert=False, weight=1):
 ROW1_L = [POSOF[t] for t in ("KC_Q", "KC_W", "KC_E", "KC_R")]
 ROW1_R = [POSOF[t] for t in ("KC_S", "KC_D")]
 ROW2_L = [POSOF[t] for t in ("KC_Z", "KC_X", "KC_C", "KC_V", "KC_B")]
-CAKE_KEYS = ["1,1", "1,2", "1,3", "1,4", "1,5", "1,6", "2,1", "2,2", "2,3", "2,4", "2,5", "2,6"]   # 🎂CAKE🎂 over ✓DONE✓
-msg = dict(STATES[L1])
-for mp in CAKE_KEYS:
-    msg.pop(mp, None)
-# the reminder, two-tone (draw_key shapes, as the MCP server draws them): row 1 lit with
-# the bold capitals cut out and the firmware's cake glyph at both ends; row 2 dark with
-# white capitals between two check marks
-_cake_cell = np.asarray(ts._arr(ts.ipd.render_cps(S.R, [0x1F382])), float) > 0.5
-_check = key_drawing.render([{"line": [22, 21, 32, 31], "width": 5},
-                             {"line": [32, 31, 52, 9], "width": 5}])[0].astype(bool)
-for mp_, ch_ in zip(CAKE_KEYS, ["🎂", "C", "A", "K", "E", "🎂", "✓", "D", "O", "N", "E", "✓"]):
-    if ch_ == "🎂":
-        msg[mp_] = ~_cake_cell
-    elif ch_ == "✓":
-        msg[mp_] = _check
-    else:
-        msg.update(big_letters(ch_, [mp_], invert=mp_.startswith("1,"), weight=2))
-STATES["cake"] = msg
-# the same message with both lines inverted, for the blink
-STATES["cake_inv"] = {**msg, **{mp_: ~np.asarray(msg[mp_], bool) for mp_ in CAKE_KEYS}}
+# the reminder: a cake built from 24 key tiles on the left half (rows 0-3, keys 1-6), each
+# key drawn with the MCP server's draw_key shapes (services/key_drawing.py): a striped
+# candle with its flame on the number row, frosting with drips, the cake with CAKE cut out
+# of it, and the plate with !DONE!; the flames flicker (cake / cake_f)
+CAKE_ROWS = 4
+CAKE_KEYS = [f"{r},{c}" for r in range(CAKE_ROWS) for c in range(1, 7)]
+
+
+def cake_tile(r, k, flick):
+    if r == 0:
+        cx = 36 + (k % 2) * 6 - 3
+        fy = 2 + (2 if (k + flick) % 2 else 0)
+        return ([{"rect": [cx - 4, 18, 9, 22], "fill": True}]
+                + [{"line": [cx - 4, 22 + s_, cx + 4, 18 + s_], "width": 2, "erase": True} for s_ in (0, 8, 16)]
+                + [{"polygon": [[cx, fy], [cx - 6, fy + 10], [cx, fy + 15], [cx + 6, fy + 10]], "fill": True}])
+    if r == 1:
+        return ([{"rect": [0, 14, 72, 26], "fill": True}]
+                + [{"ellipse": [2 + j * 18, 8, 14, 14], "fill": True} for j in range(4)]
+                + [{"ellipse": [6 + j * 18, 30, 6, 16], "fill": True, "erase": True} for j in range(4)])
+    if r == 2:
+        sh = [{"rect": [0, 0, 72, 40], "fill": True}, {"line": [0, 6, 71, 6], "width": 2, "erase": True}]
+        if 1 <= k <= 4:                    # bold: the letter stamped at a 3 x 3 spread of 1 px
+            sh += [{"text": "CAKE"[k - 1], "at": [35 + dx, 22 + dy], "size": 32, "align": "center",
+                    "valign": "middle", "erase": True} for dx in range(3) for dy in range(3)]
+        return sh
+    if k in (0, 5):                        # "!" as a bar and a dot (stamped, the gap fills)
+        return [{"rect": [0, 0, 72, 6], "fill": True}, {"rect": [33, 11, 6, 17], "fill": True},
+                {"rect": [33, 31, 6, 6], "fill": True}]
+    return [{"rect": [0, 0, 72, 6], "fill": True}] + [
+        {"text": "!DONE!"[k], "at": [35 + dx, 23 + dy], "size": 30, "align": "center", "valign": "middle"}
+        for dx in range(3) for dy in range(3)]
+
+
+for _f, _name in ((0, "cake"), (1, "cake_f")):
+    msg = dict(STATES[L1])
+    for _r in range(CAKE_ROWS):
+        for _k in range(6):
+            mp_ = f"{_r},{_k + 1}"
+            assert mp_ in msg, f"no screen at {mp_}"
+            msg[mp_] = key_drawing.render(cake_tile(_r, _k, _f))[0].astype(bool)
+    STATES[_name] = msg
 # Win held: the firmware's own hint table (features/hints/os_hints.c, the Windows
 # Super branch), drawn with the shipped hint font over the legend, with the 3 px
 # courtyard the firmware clears around an overlay
@@ -525,7 +560,7 @@ flip("gmail", GL, "Gmail", plain=1.2, beats=1.4, before="blender_edit_mesh", bef
 # right in the overlay shot (its display inverted), then the mail getting its star
 # (gmail_star, from the same take as the search click and Super+V, so the star stays)
 STATES["gmail_sdown"] = {**STATES["gmail"], POSOF["KC_S"]: ~np.asarray(STATES["gmail"][POSOF["KC_S"]], bool)}
-shot(0.4, board("gmail_sdown", zoom=GL, caption="Gmail"), "type", POSOF["KC_S"])
+shot(0.4, {**board("gmail_sdown", zoom=GL, caption="Gmail"), "press": [POSOF["KC_S"]]}, "type", POSOF["KC_S"])
 shot(0.3, board("gmail", zoom=GL, caption="Gmail"))
 shot(26 / FPS / BEAT, card("Gmail: star", ["s stars the selected mail."]))
 # On the KDE desktop: Super (Meta) held shows the OS hints, among them the clipboard
@@ -557,14 +592,15 @@ key_run([(0.3, "key_ko_d", "ko-KR", {"keys": ["2,3"], "pad": 3.0}, "한국어: �
 key_run([(0.25, "key_ko_k", "ko-KR", {"keys": ["7,3"], "pad": 3.0}, "한국어: ㅏ", None, None),
          (0.25, "key_ko_k_down", "ko-KR", {"keys": ["7,3"], "pad": 3.0}, "한국어: ㅏ", "type", POSOF["KC_K"])])
 # the rest of 안녕하세요!, a click per key at its frame in korean_typing (2-set layout keys)
-for k_, f_ in (("S", 4.5), ("S", 14.6), ("U", 19.8), ("D", 25.2), ("G", 33.3), ("K", 38.8),
-               ("T", 47.8), ("P", 52.4), ("D", 61.0), ("Y", 66.8), ("1", 75.5)):
+# (frames of the take, gmail_korea2_raw, from 157; the clip plays it at twice the speed)
+for k_, f_ in (("S", 4.5), ("S", 14.5), ("U", 19.5), ("D", 25.5), ("G", 33.5), ("K", 39.5),
+               ("T", 48.5), ("P", 53.5), ("D", 61.5), ("Y", 67.5), ("1", 76.5)):
     SOUNDS.append({"t": round(t_now[0] + f_ / 2.0 / FPS, 3), "sound": "type", "key": POSOF["KC_" + k_]})
 shot(54 / FPS / BEAT, card("Typing Korean", ["안녕하세요! composed by the input method."]))
 # then the other languages, one 3D close-up each, the halves in turn
 # a sideways move towards the board's middle: left for the right half, right for the left half
 for still_, code, cap, dx in (("key_lang_el", "el-GR", "Ελληνικά", -1), ("key_lang_ja", "ja-JP", "日本語", 1),
-                              ("key_lang_hi", "hi-IN", "हिन्दी", -1), ("key_lang_mi", "mi-NZ", "Te reo Māori", 1),
+                              ("key_lang_hi", "hi-IN", "हिन्दी", -1), ("key_lang_th", "th-TH", "ภาษาไทย", 1),
                               ("key_lang_iu", "iu-CA", "ᐃᓄᒃᑎᑐᑦ", -1), ("key_lang_en", L1, "English (US)", 1)):
     shot(1.8, lambda t, still_=still_, code=code, cap=cap, dx=dx: {
         **board(code, caption=cap), "still": still_, "drift": dx, "u": t / (1.8 * BEAT)}, "hit")
@@ -673,34 +709,44 @@ def midi_at(x):
     return None
 
 
-def midi_frame(x, t):
-    lab = midi_at(x)
-    return {**board("midi_" + lab if lab else "midi", zoom=MZ, caption="MIDI layer: Für Elise"),
-            "still": "key_midi" + ("_" + lab.replace(",", "_") if lab else ""), "push": 0.3 * t}
+PRE, _, OCT_KEY = OCTAVES.get(PHRASE.get("shift", 0), ("", None, None))   # the octave the player selected
 
 
+def midi_frame(x, t, lab=None, pre=PRE):
+    lab = midi_at(x) if lab is None else lab
+    st_ = "midi" + ("_" + pre if pre else "")
+    return {**board(st_ + ("_" + lab if lab else ""), zoom=MZ, caption="MIDI layer: Für Elise"),
+            "still": "key_midi" + ("_" + pre if pre else "") + ("_" + lab.replace(",", "_") if lab else ""),
+            "push": 0.3 * t}
+
+
+if PRE:
+    # first the player presses the octave key (OCT 5 or OCT 2): the legends move with it
+    # one slow push-in over the rest, the octave press and the phrase (t in beats)
+    shot(0.3 / BEAT, lambda t: midi_frame(0, t, lab="", pre=""))
+    shot(0.3 / BEAT, lambda t: midi_frame(0, 0.3 / BEAT + t, lab=OCT_KEY), "type", OCT_KEY)
+PUSH0 = 0.6 / BEAT if PRE else 0.0
 SOUNDS.append({"t": round(t_now[0], 3), "sound": "music", "path": "audio/midi/winter_cont.wav", "gain": 0.4,
                "dur": round(PH_LEN + 1.6, 3), "midi_phrase": True})
-shot(PH_LEN / BEAT + 1.4 / BEAT, lambda t: midi_frame(t, t))
+shot(PH_LEN / BEAT + 1.4 / BEAT, lambda t: midi_frame(t, PUSH0 + t))
 section("AI reminder")
 # a keystroke per character as the prompt appears in claude_prompt (about one a frame,
 # frames 5-52, found by frame differences), then Enter
-_PROMPT = "Remind me to get the cake out of the oven in an hour"
+_PROMPT = "Remind me to get the cake out of the oven in an hour."
 PROMPT_CUT = 24                        # claude_prompt starts this many frames in: 40% typed
 for i_, ch_ in enumerate(_PROMPT):
     f_ = 5 + i_ * 47 / (len(_PROMPT) - 1) - PROMPT_CUT
     if f_ < 0 or i_ % 3 == 2:          # every third keystroke silent: fewer clicks at once
         continue
-    tok_ = "KC_SPC" if ch_ == " " else "KC_" + ch_.upper()
+    tok_ = "KC_SPC" if ch_ == " " else "KC_DOT" if ch_ == "." else "KC_" + ch_.upper()
     SOUNDS.append({"t": round(t_now[0] + f_ / FPS, 3), "sound": "type", "key": POSOF.get(tok_)})
 SOUNDS.append({"t": round(t_now[0] + (56 - PROMPT_CUT) / FPS, 3), "sound": "type", "key": POSOF.get("KC_ENTER")})
-shot((90 - PROMPT_CUT) / FPS / BEAT, card("Claude Code in a terminal", ["> Remind me to get the cake out of the oven in an hour"]), "key")
+shot((90 - PROMPT_CUT) / FPS / BEAT, card("Claude Code in a terminal", ["> Remind me to get the cake out of the oven in an hour."]), "key")
 shot(3.6, card("14:00 → 15:00", ["The taskbar clock turns 15:00."]))
 CZ = {"keys": CAKE_KEYS, "pad": 1.35}
-flip("cake", CZ, "Cake !done!", beats=1.2)
-for st_ in ("cake_inv", "cake", "cake_inv", "cake"):          # both lines invert twice
-    shot(1.0, board(st_, zoom=CZ))
-shot(1.4, board("cake", zoom=CZ))
+flip("cake", CZ, "Cake !done!", beats=1.6)
+for _n in range(10):                      # the flames flicker
+    shot(0.5, board("cake_f" if _n % 2 == 0 else "cake", zoom=CZ))
 section("End")
 # the whole board idles (Eden, the screensaver), then a key press brings up the mark
 # the idle screensaver itself (not the start-up animation), at night so the screens glow
@@ -724,9 +770,18 @@ for name in STATES:
     if name in STATUS or name.startswith("eden_") or name in ("dark", "question", "logo"):
         continue
     STATUS[name] = ST_L1
-for code in ("el-GR", "fr-FR", "ja-JP", "de-DE", "ko-KR", "hi-IN", "iu-CA", "mi-NZ"):
+for code in ("el-GR", "fr-FR", "ja-JP", "de-DE", "ko-KR", "hi-IN", "iu-CA", "mi-NZ", "th-TH"):
     STATUS[code] = (_status_png(f"status_left_l1_{code}.png"), _status_png(f"status_right_l1_{code}.png"))
 STATUS["@screens_layer8"] = (_status_png("status_left_l8.png"), _status_png("status_right_l8.png"))
+# the idle screensaver's status panels: status_idle.c (status_idle_sim.py), in its own
+# 150 ms frame steps; the end shot starts STATUS_IDLE_AT ms into the idle session, while
+# "Poly Kybd" is being typed
+import status_idle_sim as _sis  # noqa: E402
+STATUS_IDLE_AT = 6500
+for name in list(STATES):
+    if name.startswith("eden_idle_"):
+        _ms = int(name.rsplit("_", 1)[1]) - 20000 + STATUS_IDLE_AT
+        STATUS[name] = _sis.frame(_ms // 150 * 150)
 for name in STATES:
     if name == "midi" or name.startswith("midi_"):
         STATUS[name] = STATUS["@screens_layer8"]
@@ -752,7 +807,7 @@ SAY = {"P: Paintbrush": "Your tools, right on the keys",
        "Language menu: America": "No matter which language", "Asia": "No matter which language",
        "한국어": "한국어 · Korean", "한국어: ㅇ": "한국어 · Korean", "한국어: ㅏ": "한국어 · Korean",
        "Ελληνικά": "Ελληνικά · Greek", "日本語": "日本語 · Japanese", "हिन्दी": "हिन्दी · Hindi",
-       "Te reo Māori": "Te reo Māori · Māori", "ᐃᓄᒃᑎᑐᑦ": "ᐃᓄᒃᑎᑐᑦ · Inuktitut", "English (US)": "English and many more…",
+       "Te reo Māori": "Te reo Māori · Māori", "ภาษาไทย": "ภาษาไทย · Thai", "ᐃᓄᒃᑎᑐᑦ": "ᐃᓄᒃᑎᑐᑦ · Inuktitut", "English (US)": "English and 160+ more layouts",
        "1: group 1": "Full game control",
        "Intl held, E: é": "Need an é? Effortless.",
        "MIDI layer: Für Elise": "A keyboard that plays music"}
@@ -764,7 +819,7 @@ for fr_ in PLAN:
         new_ = "Even per browser tab"
     elif c_ and c_.startswith("Emoji search"):
         new_ = "Get your emoji"
-    elif fr_.get("state") in ("cake", "cake_inv"):
+    elif str(fr_.get("state")).startswith("cake"):
         new_ = "Adjustable to your needs via MCP"
     elif fr_.get("kind") == "gif":
         new_ = "Fonts for fun"
@@ -773,6 +828,12 @@ for fr_ in PLAN:
     else:
         new_ = SAY.get(c_)
     fr_["caption"] = new_
+# the language menu, the Korean keys and the emoji search: their view sits in the picture
+# above the caption bar, not in the whole frame (promo_comp.py moves it up by half the bar)
+for fr_ in PLAN:
+    if (str(fr_.get("still") or "").startswith(("key_menu", "key_ko_"))
+            or fr_.get("head") == "Emoji search" and fr_.get("kind") == "board"):
+        fr_["lift"] = 1
 json.dump({"labels": labels, "fps": FPS, "frames": PLAN,
            "kle": {k: v for k, v in KLE.items()}}, open(os.path.join(OUT, "plan.json"), "w"))
 # the background music: run audio/music/make_bed.py on this sounds.json after prep, so
