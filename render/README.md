@@ -576,6 +576,37 @@ Games, CC BY-SA 3.0.
 0 A.D. is by Wildfire Games, its art CC BY-SA 3.0: the description and the end card
 credit it. The Gmail and Figma clips must not show real mail or files.
 
+#### Sharp zoomed shots: render the region, not a bigger frame
+
+The day view is one 5120 px render looked up through 5120 px maps. A shot zoomed 2-3x on
+a few keys scaled that up and looked soft, and its displays showed no pixel grid. A
+10240 px whole frame was no way out: its maps at 20480 px ran out of memory. What works
+is a render of only the region each zoomed shot shows (`promo_work/scripts/day_tiles.sh`,
+`PK_BORDER`): at a full-frame width of 2880 / (box width), so the crop is 1.5 rendered
+pixels per output pixel, with its uv/id maps at twice that. `promo_comp.py PK_DAY_TILES`
+draws a frame on the smallest tile that holds its view (`PK_ZOOM_DUMP` lists every day
+frame's box, to plan the tiles). A shot that moves out of a tile mid-way would jump in
+sharpness, so each tile covers its whole shot.
+
+⚠️ **The OLED grid must be filtered to the output pixel, or it beats as moiré.** In the
+wider overlay shots a display pixel is about 2.4 output pixels across. A grid drawn per
+map pixel and then downsampled with Lanczos still showed moiré on the GIMP and emoji
+legends; downsampling to the exact output size does not remove it. `raster()` now
+averages the grid over each output pixel's footprint (from the display coordinates'
+gradient), so a grid finer than the output fades to its mean, and the 2880 px close-ups
+get a slight blur (sigma 0.4 x the scale) before their downscale.
+
+#### Placing the music's entry on a note
+
+The Winter recording comes in after the metronome on one of its own note onsets (6.94 s
+in the video, `make_bed_winter.py PK_MUSIC_IN`); the metronome's grid is laid so that
+its first silent tick falls there (`promo_comp.py PK_TICK_UNTIL`). Its notes come about
+every 0.37 s against the metronome's 0.5 s, so an entry between onsets sounds like it
+starts mid-note. Find the onsets in the mixed bed (`audio/music/bed.wav`), not in the
+original recording: `ffmpeg -ss` before `-i` on the ogg read them about 45 ms late.
+`promo_work/scripts/remix_sound.py` re-mixes the sound alone in about 2 minutes, for
+trying such timings on a finished video.
+
 ## The bare PCB shot (pcb2blender)
 
 One split72 half as the fab delivers it, socket side up, for the docs' PCB
