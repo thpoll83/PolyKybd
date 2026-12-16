@@ -24,6 +24,8 @@ SC=$(realpath -m "$SC")                              # the script changes into r
 REPO=$(pwd); W=$REPO/render/promo_work; S=$SC/story; D=$SC/desk
 OUT=$(realpath -m "${1:-$SC/promo.mp4}")
 HOSTPY=${HOSTPY:-../PolyKybdHost/.venv/bin/python}
+case "$HOSTPY" in */*) HOSTPY=$(realpath -m "$HOSTPY") ;; esac
+case "${MUSICPY:-}" in */*) MUSICPY=$(realpath -m "$MUSICPY") ;; esac
 MUSICPY=${MUSICPY:-$([ -x /opt/hostpy/bin/python ] && echo /opt/hostpy/bin/python || echo python3)}
 BLENDERPY=${BLENDERPY:-/opt/blender-4.1.1-linux-x64/4.1/python/bin/python3.11}
 mkdir -p $S/keys $S/sun_hi $D/slots

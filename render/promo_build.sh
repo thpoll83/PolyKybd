@@ -31,6 +31,7 @@ if [ -z "${HOSTPY:-}" ]; then
     HOSTPY=../PolyKybdHost/.venv/bin/python
     [ -x "$HOSTPY" ] || HOSTPY=python3
 fi
+case "$HOSTPY" in */*) HOSTPY=$(realpath -m "$HOSTPY") ;; esac   # the music step runs from render/
 SCENE=${SCENE:-render/out/hero.blend}
 [ -f "$SCENE" ] || { echo "no scene at $SCENE (render/README.md: blender_scene.py builds it)" >&2; exit 2; }
 mkdir -p "$OUT/layers" "$OUT/maps" "$OUT/idle"
