@@ -461,6 +461,121 @@ PK_AMBIENT=0.07 PK_ASPECT=2.35 PK_CROP_CY=0.55 "$BPY" render/eden_video.py layer
 About 1 hour 50 minutes on 4 CPUs at 2560 wide; the 356 frames take another
 20 minutes.
 
+### The promo video
+
+"Every key is a screen": about 55 s of short cuts on a 120 BPM grid. The desktop changes
+and the keycaps follow on the next cut. The keyboard shots are the Eden video's night top
+view: `eden_view.py` renders its lighting layers and screen maps once, and every keycap
+state is lit through the maps, so a new state needs no render.
+
+```bash
+render/promo_build.sh [light width] [samples] [out dir]   # default 2560 256 render/out/promo_2560
+docker run --rm --user "$(id -u):$(id -g)" -v "$PWD":/work polykybd-render promo 2560 256
+```
+
+- `promo_prep.py` (the host's Python) computes every frame's keycap screens from the
+  models the docs renders use: layers, app overlays (GIMP, Blender object and edit mode,
+  Gmail, Figma, 0 A.D. with its Ctrl layer), four languages, the Intl picker, the emoji
+  search (the firmware's reference search, so "rocket" finds 🚀), the Win-key hints
+  (os_hints.c with the shipped hint font), Eden (fw_anim_sim) and the "PICK UP KIDS!"
+  message an assistant draws with the MCP server's `draw_key`.
+- `promo_comp.py` (Blender's Python) lights them, zooms where the content matters
+  (framed from where the render put the keys), and writes the sound: a beat, a low hit
+  on every flip, and in the emoji scene each typed key's switch sound, panned by its half
+  and pitched by its row.
+- The idle segment is `idle_gif.py` on the idle close-up's passes, built in step 3.
+- The status panels and the MIDI layer come from `textures/promo/`, exported from the
+  host's editor preview (it needs PyQt5, which the container does not have). Re-export
+  after a status or MIDI layer change, with board files from `board_layer.py _L1` and
+  `_ML`: `PK_STATUS_LANGS=en-US,el-GR,fr-FR,ja-JP,de-DE,ko-KR,hi-IN,iu-CA,mi-NZ ... export_screens.py <host>
+  board_L1.json 1`, and `export_screens.py <host> board_L8.json 8` (then copy
+  `screens_layer8.*` and `status_*_l8.png` into `textures/promo/`). The emoji search's
+  status screen is drawn in `promo_prep.py` from `status_oled.c`'s layout.
+- The end shows the PolyKybd mark alone, centred on the ESC display (PolyKybdHost
+  `app_icons.polykybd_mark()`, the mark a PolyKybd Host window puts on ESC).
+- The glyph scripts are `promo_work/glyph_scripts_promo.gif` (`PK_GLYPH_GIF`), made by
+  `render/glyph_gif_promo.py`: PolyKybdHost's `tools/glyph_script_demo.py` with the base
+  legends from tutorial_screens (the current Esc, Ctrl and Alt, the KDE logo on GUI).
+- `PK_DAY=<dir>` draws every keyboard shot but the MIDI one on a daylight view instead
+  of the night top view: `off.png` (screens and status panels dark) and its `uv.exr` /
+  `id.exr` maps, rendered by `closeup_view.py` with `PK_SIDE=both` (both halves in one
+  frame), `PK_STRENGTH=0 PK_STATUS_STRENGTH=0` for `off.png` and `PK_MAP=uv|id` for the
+  maps, at one width. The lit screen pixels are added in display space in the colour
+  `PK_DAY_RGB`, fitted from a lit and an off pass at a small size. The shot list's zoom
+  boxes are set on the night framing; on the day view each one is moved through the keys
+  it shows. The look (a white floor, a side window with a cross, furniture shadows):
+  `PK_SPLAY=0 PK_SPLAY_RIGHT=0 PK_TINT=0.2,0.55,1.0 PK_STATUS=_l1 PK_NO_SEEN_THROUGH=1
+  PK_NO_GLOSS_LIGHTS=1 PK_DAY_WORLD=0.4 PK_LIGHT=0.3 PK_RASTER=0.86,1 PK_DENT=0.3,2.5
+  PK_COVE_RGB=0.45,0.45,0.45 PK_COVE_ENERGY=0.1
+  PK_WINDOW="-70,24,9,2.5,0.5,0.4,0.6;12,30,3,2.0,0.5"
+  PK_WINDOW_PANES="2,2,0.09,0.03,1.5;0" PK_WINDOW_FLOOR_GAIN=2.5 PK_WINDOW_BOARD_SHADOW=0
+  PK_PROPS="1,-0.31,0.5,0.2,0.3,0,block;1,1.37,0.5,0.2,0.3,0,block"`, with the camera
+  `0.5 0.5 0.7 65 0 50`.
+- At 480 px and 4 samples the whole build is a smoke test of a few minutes; 1280 px and
+  96 samples is a fair preview (about 30 minutes on 4 CPUs).
+
+The desktop shots are clips you record; until one exists, its slot shows a card that names
+it. Put them in `render/promo_clips/` as `<id>.mp4` (1920x1080 or larger, 60 fps; the
+clip plays from its first frame, so start it about 0.2 s before the change; for an Alt+Tab,
+about 0.25 s before the switcher shows). The `gimp_z_P` and `gimp_on_*` clips have no mouse: they are
+zooms over still screenshots of GIMP taken at twice the screen size, so the close view stays
+sharp:
+
+| id | length | what to record |
+|---|---|---|
+| `gimp_switch` | 1.5 s | Alt+Tab from a text editor: the switcher with window previews, then GIMP |
+| `gimp_z_P` | 0.9 s | the GIMP window, a fast zoom close onto the Paintbrush icon (Crop still active); gimpzoom.py's output without its first 6 frames, at 1.5x |
+| `gimp_on_P` | 1.5 s | close on the Paintbrush icon: 0.5 s inactive, then active |
+| `gimp_on_A` | 1 s | the same on the Airbrush icon, 0.35 s inactive |
+| `gimp_on_K_end` | 1.75 s | the same on the Ink icon, 0.35 s inactive, then out to the whole window |
+| `blender_click` | 2 s | Alt+Tab from GIMP to Blender (object mode); the switcher shows only GIMP and Blender |
+| `blender_scale` | 0.7 s | S then the mouse: Suzanne grows to about 1.3x in object mode. Blender draws a few frames a second on the virtual desktop, so the mouse moved slowly over 6 s and only the drawn frames are kept, then played at 2.2x |
+| `blender_tab` | 0.6 s | Tab: object mode to edit mode, the change about 0.2 s in |
+| `blender_extrude` | 1.0 s | edit mode, face select: a face on top of the head, E, then the mouse lifts it into a short column (drawn frames kept, as `blender_scale`, at 2.2x) |
+| `gmail_tab` | 2 s | Alt+Tab from Blender (edit mode) to Firefox on a Gmail tab; the switcher shows only Blender and Firefox. The inbox is a local stand-in page with made-up mail, served as mail.google.com, so no real account shows; it uses Gmail's dark theme (`promo_work/fakemail`) |
+| `excalidraw_tab` | 1.5 s | from the search field ("train tickets" in it, as `super_v` leaves it) the mouse to the Excalidraw tab (excalidraw.com, a small sketch on the canvas) and a click, about 0.3 s in |
+| `zeroad_open` | 1.1 s | Alt+Tab from Firefox (Excalidraw) to 0 A.D.; the switcher shows only these two; it ends as the switcher closes, before the game shows still |
+| `zeroad_battle` | 2 s | a fight with no units selected, the camera moving (see the slow-motion note below) |
+| `zeroad_group` | 1.7 s | a box drag selects the spearmen (no longer in the cut: the scene now presses 1 alone) |
+| `zeroad_selected` | 3.5 s | the game running: the fight with nothing selected, then 1 selects group 1 (0.27 s in) and the units fight on; recorded at 0.04x (`zeroad_sel_raw30.mp4`, the drawn frames at 30 fps), then cropped and pushed in from 1.5x to 1.75x toward the fight, the selection panel in view |
+| `zeroad_to_ff` | 2.6 s | Alt+Tab from 0 A.D. back to Firefox on Gmail; the game minimizes |
+| `gmail_search_click` | 1.1 s | the mouse moves into the stand-in Gmail's search field (a real input that filters the list) and clicks |
+| `super_v` | 2.8 s | Super+V on the KDE set-up: Klipper's popup at the search field (`promo_work/scripts/klipper.sh`, with "Trip to Korea" third in the history), Down twice, Enter, then Ctrl+V: "Trip to Korea" in the search, the list narrowed to the one matching mail (the guesthouse, at the end of the inbox so the earlier clips do not show it); zoomed 1.6x |
+| `gmail_open` | 1.6 s | the mouse to that mail and a click: the stand-in page's reading view |
+| `gmail_reply` | 2.1 s | the mouse to Reply and a click: a reply box under the mail |
+| `korean_typing` | 3.3 s | 안녕하세요! typed through ibus-hangul (`promo_work/scripts/ime_up.sh`: ibus with the Hangul engine, Firefox started with GTK_IM_MODULE=ibus), keys d k s, s u d, g k, t p, d y, Shift+1 at a natural rhythm; it starts after the first two keys (아 composing); zoomed 2.4x on the reply |
+| `gmail_to_editor` | 2.6 s | Alt+Tab from Firefox (Gmail) to Mousepad (`plans.txt` ending in "After the hike: ", Inter 18, run as the demo user) |
+| `zeroad_to_editor` | 2.6 s | Alt+Tab from 0 A.D. (the stand-in window on the running game's last frame) to Mousepad (`plans.txt` ending in "After the hike: "); the switcher shows only these two |
+| `editor_type` | 1.8 s | "coffee at the caf" typed after "After the hike: ", recorded at one key every 0.13 s or so and played at 1.6x (the letters land at frames 1 to 48); it zooms to 2x on the text in its first 8 frames |
+| `intl_e` | 1.4 s | é, then a full stop, typed at the end of "coffee at the caf"; é lands 0.1 s in; held at the same 2x framing as `editor_type` |
+| `chat_rocket` | 1.6 s | 🚀 lands in a chat's input (0.1 s in) and is sent (0.7 s in): a second Firefox window on the stand-in page `promo_work/fakemail/www/chat/`, served as mail.google.com/chat |
+| `piano_roll` | 2.3 s | LMMS's piano roll playing Für Elise on (`promo_work/scripts/elise.mmp`), slots 10 to 20 of the phrase at about 71 bpm (0.21 s a sixteenth). LMMS cannot keep time on the virtual desktop, so the project plays at 20 bpm, the playhead's position is read from each recorded frame, and each output frame takes the recorded frame at the right position |
+| `claude_prompt` | 3.6 s | an AI assistant with the keyboard's tools in xterm (`promo_work/scripts/term.sh`): "Remind me to get the cake out of the oven in an hour", then the reply; zoomed 1.6x on the text, the taskbar at 14:00 |
+| `clock_jump` | 1.9 s | the taskbar clock from 14:59 to 15:00 (0.97 s in), cropped close and scaled up |
+
+0 A.D. in software rendering (no GPU, as on the virtual desktop) draws about one frame a
+second. To get smooth clips there, slow the game and speed the recording up:
+
+1. In the console (F9): `Engine.SetSimRate(0.04)` (0.04x game speed).
+2. Record 60 s with ffmpeg x11grab; move the mouse 25x slower than normal (a box drag over
+   about 18 s). Keyboard camera scrolling runs in real time and cannot be slowed this way,
+   so keep the camera still.
+3. Keep only the frames the game drew and play them at 30 fps:
+   `ffmpeg -i raw.mp4 -vf "mpdecimate,setpts=N/30/TB" -r 30 out.mp4`.
+   60 s at 0.04x gives about 70 frames, 2.4 s of game time.
+4. A camera move is added afterwards: `zoompan` slowly pushes in on the fight.
+
+The Alt+Tab clips show the game as one of its recorded frames in a full-screen window
+(`promo_work/scripts/gameview.py`, `zb0.jpg` the battle, `zg_last.jpg` group 1 selected, the last frame of the 0.04x recording):
+the game itself draws about one frame a second on the virtual desktop.
+
+Units and fights come from the cheats: `salad bowl 40` (spearmen from a selected civic
+centre) and `wololo 2` (gives the selected units to player 2). Credit: 0 A.D. by Wildfire
+Games, CC BY-SA 3.0.
+
+0 A.D. is by Wildfire Games, its art CC BY-SA 3.0: the description and the end card
+credit it. The Gmail and Figma clips must not show real mail or files.
+
 ## The bare PCB shot (pcb2blender)
 
 One split72 half as the fab delivers it, socket side up, for the docs' PCB

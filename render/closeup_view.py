@@ -8,7 +8,7 @@ fx, fy place the camera target as fractions of the framed half's display decals'
 bounding box (x from the left, y from the front); dist is in metres, elev and
 yaw in degrees, lens in mm, fstop > 0 turns on depth of field. PK_STRENGTH sets
 the legends' emission (6 saturates to white at close range; 3 keeps the
-LIT_TINT visible), PK_STATUS the status-panel suffix (_l1), PK_BORDER a crop, PK_SIDE=right
+LIT_TINT visible), PK_STATUS the status-panel suffix (_l1), PK_STATUS_STRENGTH its light (4; 0 = off), PK_BORDER a crop, PK_SIDE=right
 frames the right half, PK_CLEAR_CASE=1 makes the case clear in the studio,
 PK_COVE_RGB="r,g,b" colours the studio floor, PK_COVE_GRAIN="cells_per_m,depth[,x_density]" gives it a leather grain, PK_COVE_CLOUDS="patches_per_m,darkness" uneven soft shadows, PK_NO_GLOSS_LIGHTS=1 keeps the lights out of reflections, PK_NO_SEEN_THROUGH=1 out of refraction through the caps, PK_MAP=uv|id the screen-map passes for a 2D compositor (an EXR at twice the size), PK_COVE_LIGHT="dx,dy,dz,size[,energy]" moves its light for a soft shadow, PK_MAT_GRID="r,g,b[,lr,lg,lb]" lays a cutting mat
 of that colour with a 10 mm grid (lines lr,lg,lb) under the board, PK_STEM_RGB="r,g,b"
@@ -40,15 +40,47 @@ a = sys.argv[sys.argv.index("--") + 1:]
 out, samples, width, atlas = os.path.abspath(a[0]), int(a[1]), int(a[2]), a[3]
 fx, fy, dist, elev, yaw, lens = map(float, a[4:10])
 aperture = float(a[10]) if len(a) > 10 else 0.0
+if os.environ.get("PK_PRESS") and os.environ.get("PK_PRESS_INVERT", "1") == "1":
+    # a held key shows its display inverted, as the firmware does: a copy of the atlas with
+    # those cells inverted (the legend colour becomes the background), from a temp folder
+    import json as _json, tempfile as _tf
+    import numpy as _np
+    from PIL import Image as _Image
+    _tex = os.path.join(os.path.dirname(os.path.abspath(__file__)), "textures")
+    _j = _json.load(open(os.path.join(_tex, atlas + ".json"), encoding="utf-8"))
+    _px = _np.asarray(_Image.open(os.path.join(_tex, atlas + ".png")).convert("RGB")).astype(_np.float32)
+    _cw, _ch = _j["cell"]
+    for _p in os.environ["PK_PRESS"].split(";"):
+        _c = _j["keys"].get(_p.split(":")[0].strip())
+        if _c is None:
+            continue
+        _cell = _px[_c[1]:_c[1] + _ch, _c[0]:_c[0] + _cw]
+        _lum = _cell.max(axis=2)
+        _fg = _cell.reshape(-1, 3)[_lum.argmax()] if _lum.max() > 0 else _np.full(3, 255.0)
+        _px[_c[1]:_c[1] + _ch, _c[0]:_c[0] + _cw] = (1 - _lum / max(_lum.max(), 1))[..., None] * _fg
+    _d = _tf.mkdtemp(prefix="pk_press_")
+    _name = os.path.basename(atlas) + "_pressed"
+    _Image.fromarray(_px.clip(0, 255).astype(_np.uint8)).save(os.path.join(_d, _name + ".png"))
+    _json.dump(_j, open(os.path.join(_d, _name + ".json"), "w"))
+    atlas = os.path.join(_d, _name)                # absolute: os.path.join(TEX, atlas) keeps it
 
 
 sc = bpy.context.scene
 materials.tag(bpy)
-SIDE = os.environ.get("PK_SIDE", "left")           # PK_SIDE=right frames the right half
-OTHER = "right" if SIDE == "left" else "left"
-root = bpy.data.objects[f"split72_{SIDE}.wrl"]
-board = os.path.join(textured_parts.REPO, "poly_kybd", f"poly_kybd_split72_{SIDE}.kicad_pcb")
-textured_parts.add(root, textured_parts.board_keys(board))
+SIDE = os.environ.get("PK_SIDE", "left")           # PK_SIDE=right frames the right half, =both the whole board
+SIDES = ["left", "right"] if SIDE == "both" else [SIDE]
+OTHER = None if SIDE == "both" else ("right" if SIDE == "left" else "left")
+
+
+def half(s_):
+    """A half's root object and its board file."""
+    return (bpy.data.objects[f"split72_{s_}.wrl"],
+            os.path.join(textured_parts.REPO, "poly_kybd", f"poly_kybd_split72_{s_}.kicad_pcb"))
+
+
+for s_ in SIDES:
+    textured_parts.add(half(s_)[0], textured_parts.board_keys(half(s_)[1]))
+root, board = half(SIDES[0])
 materials.apply(bpy)
 for _m in bpy.data.materials:                      # PK_STEM_RGB="r,g,b": light stems, so the clear caps read
     _b = _m.node_tree.nodes.get("Principled BSDF") if _m.use_nodes else None   # grey, not black;
@@ -92,11 +124,15 @@ if MAP:                                            # (eden_view.py's, for this c
     _im = bpy.data.images.load(os.path.join(tmp, atlas + ".exr"))
     _im.name = atlas
     _tex, screens.TEX = screens.TEX, tmp
-    print("map", MAP, screens.keys(root, board, SIDE, strength=1.0, atlas_name=atlas))
+    print("map", MAP, [screens.keys(*half(s_), s_, strength=1.0, atlas_name=atlas) for s_ in SIDES])
     screens.TEX = _tex
-    screens.status(root, SIDE, suffix=os.environ.get("PK_STATUS", ""))
+    for s_ in SIDES:
+        screens.status(half(s_)[0], s_, suffix=os.environ.get("PK_STATUS", ""))
 else:
-    print("lit", screens.keys(root, board, SIDE, strength=float(os.environ.get("PK_STRENGTH", 6.0)), atlas_name=atlas), screens.status(root, SIDE, suffix=os.environ.get("PK_STATUS", "")))
+    for s_ in SIDES:
+        print("lit", screens.keys(*half(s_), s_, strength=float(os.environ.get("PK_STRENGTH", 6.0)), atlas_name=atlas),
+              screens.status(half(s_)[0], s_, strength=float(os.environ.get("PK_STATUS_STRENGTH", 4.0)),
+                             suffix=os.environ.get("PK_STATUS", "")))
 TUNE = os.environ.get("PK_MARK_TUNE")             # a directory: chip marks and edge lines at many positions,
 MARKS = {}                                         # each in its own light group, for a page that moves them
 CHIP_POS = [6.6 + 0.3 * i for i in range(9)]       # chip top edge, mm from the panel's top (0.8 mm deep)
@@ -120,19 +156,24 @@ if TUNE:
                 if n_.type == "EMISSION":
                     n_.inputs["Strength"].default_value *= TUNE_K
 elif screens.marks_on() and not MAP:           # (a map pass draws them black anyway)                    # the OLED driver chips on the displays' glass ledges,
-    print("chips", screens.driver_chips(root, board, SIDE))   # and the lit glass edge under each lit display
-    print("matrix edges", screens.matrix_edge(root, board, SIDE, float(os.environ.get("PK_STRENGTH", 6.0)), atlas_name=atlas))
+    for s_ in SIDES:                           # and the lit glass edge under each lit display
+        print("chips", screens.driver_chips(*half(s_), s_))
+        print("matrix edges", screens.matrix_edge(*half(s_), s_, float(os.environ.get("PK_STRENGTH", 6.0)), atlas_name=atlas))
 if os.environ.get("PK_DENT"):                     # "depth_mm[,rim_mm]": a real dented top
     _d = [float(v) for v in os.environ["PK_DENT"].split(",")]
-    profile.dent(root, board, *_d)
+    for s_ in SIDES:
+        profile.dent(*half(s_), *_d)
 if os.environ.get("PK_DISH"):
-    profile.dish(root, board, float(os.environ["PK_DISH"]))
+    for s_ in SIDES:
+        profile.dish(*half(s_), float(os.environ["PK_DISH"]))
 if PROFILE:
-    profile.apply(root, board, PROFILE)
+    for s_ in SIDES:
+        profile.apply(*half(s_), PROFILE)
 materials.scene_settings(sc)
 tgt = bpy.data.objects.get("target")
 RGB = os.environ.get("PK_RGB")
-if RGB:
+RGB_STUDIO = os.environ.get("PK_RGB_STUDIO") == "1"   # the keys' RGB light in the studio set
+if RGB and not RGB_STUDIO:                             # (daylight, opaque case), not the night one
     rgb.night(sc)
     rgb.clear_case()
 else:
@@ -145,17 +186,93 @@ else:
         rgb.clear_case()
 studio.splay(float(os.environ.get("PK_SPLAY", -2)),          # PK_SPLAY=0: columns square to the frame
              right=float(os.environ.get("PK_SPLAY_RIGHT", -9)))  # the same for the right half
-other = bpy.data.objects[f"split72_{OTHER}.wrl"]
-for o in [other] + list(other.children_recursive):
-    o.hide_render = True
+if OTHER:
+    other = bpy.data.objects[f"split72_{OTHER}.wrl"]
+    for o in [other] + list(other.children_recursive):
+        o.hide_render = True
 bridge_cable.remove()
 bpy.context.view_layer.update()
-dec = next(o for o in root.children_recursive if o.name.endswith("display decals"))
-ws = [dec.matrix_world @ v.co for v in dec.data.vertices]
+ws = []                                            # the frame: the displays of the half (or both halves)
+for s_ in SIDES:
+    dec = next(o for o in half(s_)[0].children_recursive if o.name.endswith("display decals"))
+    ws += [dec.matrix_world @ v.co for v in dec.data.vertices]
 lo = mathutils.Vector([min(w[i] for w in ws) for i in range(3)])
 hi = mathutils.Vector([max(w[i] for w in ws) for i in range(3)])
 print("decals bbox", lo, hi)
 tgt.location = (lo.x + fx * (hi.x - lo.x), lo.y + fy * (hi.y - lo.y), hi.z)
+def key_place(label):
+    """(half root, x, y, rotation) of a key, root-local mm, as screens.keys places it."""
+    import numpy as np
+    import keymatch
+    s_ = "left" if int(label.split(",")[0]) < 5 else "right"
+    r_, b_ = half(s_)
+    kb = textured_parts.board_keys(b_)
+    (tx, ty), _dz = textured_parts.fit(r_, kb)
+    kle = [k for k in keymatch.kle_keys(screens.KLE) if (int(k[0].split(",")[0]) < 5) == (s_ == "left")]
+    labels, _ = keymatch.match(np.array([[x, -y] for x, y, _ in kb]), kle)
+    x, y, rot = kb[labels.index(label)]
+    return r_, x + tx, y + ty, rot
+
+
+def press_key(label, depth_mm):
+    """Push a key's moving stack (cap, stem, display, decal) down by depth_mm (eden_view.py's
+    press, for a close-up): every vertex inside the cap's footprint no lower than the stack."""
+    import numpy as np
+    root_, x, y, r = key_place(label)
+    inv = root_.matrix_world.inverted()
+    sel, zmin = [], None
+    for o in [o for o in root_.children_recursive if o.type == "MESH" and not o.hide_render]:
+        m = np.array(inv @ o.matrix_world)
+        co = np.empty(len(o.data.vertices) * 3)
+        o.data.vertices.foreach_get("co", co)
+        co = co.reshape(-1, 3)
+        loc = co @ m[:3, :3].T + m[:3, 3]
+        d = loc[:, :2] - (x, y)
+        a_ = math.radians(-r)
+        u = d[:, 0] * math.cos(a_) - d[:, 1] * math.sin(a_)
+        v = d[:, 0] * math.sin(a_) + d[:, 1] * math.cos(a_)
+        inside = (abs(u) < 19.05 / 2 - 0.4) & (abs(v) < 19.05 / 2 - 0.4)
+        if not inside.any():
+            continue
+        if o.active_material and o.active_material.get("pk_role") in (
+                "keycap glass", "stem", "display face", "display decal"):
+            z0 = loc[inside, 2].min()
+            zmin = z0 if zmin is None else min(zmin, z0)
+        sel.append((o, m, loc, inside))
+    assert zmin is not None, f"no keycap glass under {label}"
+    for o, m, loc, inside in sel:
+        mv = inside & (loc[:, 2] >= zmin - 0.05)
+        if not mv.any():
+            continue
+        if o.data.users > 1:
+            o.data = o.data.copy()
+        loc2 = loc.copy()
+        loc2[mv, 2] -= depth_mm
+        mi = np.linalg.inv(m)
+        o.data.vertices.foreach_set("co", (loc2 @ mi[:3, :3].T + mi[:3, 3]).ravel())
+        o.data.update()
+    print("press", label, depth_mm, "mm,", len(sel), "meshes")
+
+
+if os.environ.get("PK_PRESS"):                     # "row,col:mm[;...]": keys held down
+    for _p in os.environ["PK_PRESS"].split(";"):
+        _l, _mm = _p.split(":")
+        press_key(_l, float(_mm))
+AIM = os.environ.get("PK_AIM_KEY")                 # "row,col": aim at that key's display instead (a close-up);
+if AIM:                                            # fx, fy then shift the aim by that many key pitches (19 mm)
+    import numpy as np
+    import keymatch
+    _s = "left" if int(AIM.split(",")[0]) < 5 else "right"
+    _r, _b = half(_s)
+    _kb = textured_parts.board_keys(_b)
+    (_tx, _ty), _dz = textured_parts.fit(_r, _kb)
+    _kle = [k for k in keymatch.kle_keys(screens.KLE) if (int(k[0].split(",")[0]) < 5) == (_s == "left")]
+    _labels, _ = keymatch.match(np.array([[x, -y] for x, y, _ in _kb]), _kle)
+    _x, _y, _rot = _kb[_labels.index(AIM)]
+    _c = textured_parts._rot(np.array([0.0, (textured_parts.DISP_Y0 + textured_parts.DISP_Y1) / 2]), _rot)
+    _w = _r.matrix_world @ mathutils.Vector((_c[0] + _x + _tx, _c[1] + _y + _ty, 0))
+    tgt.location = (_w.x + (fx - 0.5) * 0.019, _w.y + (fy - 0.5) * 0.019, hi.z)
+    print("aim", AIM, _s, tuple(round(v, 4) for v in tgt.location))
 cam = sc.camera
 cam.data.lens = lens
 cam.data.clip_start = 0.005          # the default 0.1 m cuts the front keys at this distance
@@ -185,7 +302,7 @@ def reflector(name, spec, roles):
     _lo.visible_diffuse = False
     _lo.visible_camera = False
     _coll = bpy.data.collections.new(name + " receivers")
-    for _o in root.children_recursive:
+    for _o in [o for s_ in SIDES for o in half(s_)[0].children_recursive]:
         if _o.type == "MESH" and any(sl.material and sl.material.get("pk_role") in roles for sl in _o.material_slots):
             _coll.objects.link(_o)
     _lo.light_linking.receiver_collection = _coll
@@ -208,27 +325,37 @@ if aperture > 0:
         cam.data.dof.focus_object = fo
     cam.data.dof.aperture_fstop = aperture
 if RGB:
-    print("leds", rgb.leds(root, board, [float(h) for h in RGB.split(",")],
-                           energy=float(os.environ.get("PK_LED", 0.02))))
-    x0, x1 = rgb.led_span(root, board)
     hues = [float(h) for h in RGB.split(",")]
+    # both halves: the hue range split between them, so the rainbow runs across the board
+    if len(SIDES) > 1 and len(hues) == 2:
+        _hm = (hues[0] + hues[1]) / 2
+        side_hues = {"left": [hues[0], _hm], "right": [_hm, hues[1]]}
+    else:
+        side_hues = {s_: hues for s_ in SIDES}
+    spans = []
+    for s_ in SIDES:
+        print("leds", s_, rgb.leds(*half(s_), side_hues[s_], energy=float(os.environ.get("PK_LED", 0.02))))
+        spans.append(rgb.led_span(*half(s_)))
+    x0, x1 = min(v[0] for v in spans), max(v[1] for v in spans)
     if float(os.environ.get("PK_GLOW", 300)) > 0:
         rgb.glow("keycap glass", x0, x1, hues, float(os.environ.get("PK_GLOW", 300)))
     fall = os.environ.get("PK_FALLOFF")           # "mm,strength": each cap brighter by its own LED
     if fall:
         r_mm, fs = (float(v) for v in fall.split(","))
-        rgb.glow_from_leds(root, board, "keycap glass", hues, r_mm / 1000, fs,
-                           z=float(os.environ.get("PK_LED_Z", 8.0)))
+        for s_ in SIDES:
+            rgb.glow_from_leds(*half(s_), "keycap glass", side_hues[s_], r_mm / 1000, fs,
+                               z=float(os.environ.get("PK_LED_Z", 8.0)))
     # debugging: PK_HIDE_ROLES="plate aluminium,diffuser resin". ⚠️ Drop the empty
     # names: "".split(",") is [""], which hid every untagged object (the plate's
     # silkscreen, most of the PCB parts) whenever the variable was unset.
     hide = [r for r in os.environ.get("PK_HIDE_ROLES", "").split(",") if r]
-    for o in root.children_recursive:
+    for o in [o for s_ in SIDES for o in half(s_)[0].children_recursive]:
         if o.active_material and o.active_material.get("pk_role") in hide:
             o.hide_render = True
     if os.environ.get("PK_EMIT"):                 # physically lit: emissive LED squares
-        print("emitters", rgb.emitters(root, board, hues, float(os.environ["PK_EMIT"]),
-                                       z=float(os.environ.get("PK_EMIT_Z", 4.4))))
+        for s_ in SIDES:
+            print("emitters", s_, rgb.emitters(*half(s_), side_hues[s_], float(os.environ["PK_EMIT"]),
+                                               z=float(os.environ.get("PK_EMIT_Z", 4.4))))
         rgb.clear_diffuser(float(os.environ.get("PK_DIFFUSER_ROUGH", 0.15)))
     flex = os.environ.get("PK_FLEX")              # "dim,roughness": a clear display flex, copper traces shining
     if flex:
@@ -245,7 +372,7 @@ if RGB:
     if case:
         c0, c1, cs = (float(v) for v in case.split(","))
         rgb.glow("case PLA", x0, x1, (c0, c1), cs)
-else:
+if not RGB or RGB_STUDIO:                          # the studio set: floor, windows, props
     cove = os.environ.get("PK_COVE_RGB")           # "r,g,b": a coloured floor (the language photos' purple mat)
     studio.cove(sc, colour=tuple(float(v) for v in cove.split(",")) if cove else (0.9, 0.9, 0.9))
     if os.environ.get("PK_NO_GLOSS_LIGHTS"):       # the studio lights light the scene but are not mirrored:
@@ -256,6 +383,144 @@ else:
         for _l in sc.objects:                      # refracted, they light the caps nearest the camera grey
             if _l.type == "LIGHT" and _l.name != "cove light":
                 _l.visible_transmission = False
+    wl = os.environ.get("PK_DAY_WORLD")            # "v": a light grey room around the set, so the metal plate
+    if wl:                                         # (a mirror) shows white even with PK_NO_GLOSS_LIGHTS
+        _w = sc.world.node_tree.nodes["Background"]
+        _w.inputs[0].default_value = (float(wl), float(wl), float(wl), 1)
+    # PK_WINDOW="azimuth,elevation,energy[,softness_deg,distance[,u,v]]": a sun through a window frame
+    # nobody sees; its bars cast soft shadows. Several windows: separate them with ";", and give
+    # PK_WINDOW_PANES ("nx,ny,pane_m,bar_m[,wall_m[,inner_h_m[,inner_v_m]]]") the same number of ";" parts (or one for all).
+    wins = [w for w in os.environ.get("PK_WINDOW", "").split(";") if w.strip()]
+    panes_ = os.environ.get("PK_WINDOW_PANES", "3,2,0.14,0.018").split(";")
+    def floor_at(u_, v_):
+        """The floor point seen at image point (u_, v_) (0..1, from the bottom left)."""
+        fl = bpy.data.objects["cove"]
+        fz = min((fl.matrix_world @ mathutils.Vector(c)).z for c in fl.bound_box)   # the cove curves up behind: its floor is its lowest point
+        bpy.context.view_layer.update()
+        fr = [sc.camera.matrix_world @ c for c in sc.camera.data.view_frame(scene=sc)]   # tr, br, bl, tl
+        pt = fr[2].lerp(fr[1], u_).lerp(fr[3].lerp(fr[0], u_), v_)
+        eye = sc.camera.matrix_world.translation
+        ray = pt - eye
+        return eye + ray * ((fz - eye.z) / ray.z)
+    fsuns = []                                     # (direction to sun, its floor-only blocker collection)
+    for k_, win in enumerate(wins):
+        _v = [float(v) for v in win.split(",")]
+        az, el, en = math.radians(_v[0]), math.radians(_v[1]), _v[2]
+        soft = _v[3] if len(_v) > 3 else 3.0
+        dist = _v[4] if len(_v) > 4 else 0.45
+        d_ = mathutils.Vector((math.cos(el) * math.sin(az), -math.cos(el) * math.cos(az), math.sin(el)))
+        sun = bpy.data.lights.new(f"window sun {k_}", "SUN")
+        sun.energy, sun.angle = en, math.radians(soft)
+        sun.color = tuple(float(v) for v in os.environ.get("PK_WINDOW_RGB", "1.0,0.97,0.92").split(","))
+        so = bpy.data.objects.new(f"window sun {k_}", sun)
+        so.rotation_euler = (-d_).to_track_quat("-Z", "Y").to_euler()
+        sc.collection.objects.link(so)
+        so.visible_glossy = False                  # no sun disc mirrored in the cap tops
+        frame = bpy.data.objects.new(f"window frame {k_}", None)
+        # optional 6th/7th values u,v: the frame's shadow is centred on that image point
+        frame.location = (floor_at(_v[5], _v[6]) if len(_v) > 6 else tgt.location) + d_ * dist
+        if os.environ.get("PK_WINDOW_WALL", "1") == "1":
+            # upright in a wall facing the sun's azimuth: a low sun throws the panes as long,
+            # skewed parallelograms, not a square grid laid over the board
+            n_ = mathutils.Vector((d_.x, d_.y, 0)).normalized()
+            x_ = mathutils.Vector((0, 0, 1)).cross(n_).normalized()
+            frame.matrix_world = mathutils.Matrix((
+                (x_.x, 0, n_.x, frame.location.x),
+                (x_.y, 0, n_.y, frame.location.y),
+                (x_.z, 1, n_.z, frame.location.z),
+                (0, 0, 0, 1)))
+        else:
+            frame.rotation_euler = d_.to_track_quat("Z", "Y").to_euler()
+        sc.collection.objects.link(frame)
+        _ps = panes_[min(k_, len(panes_) - 1)].strip()
+        bars = []
+        if _ps != "0":                             # "0": no frame, a plain light (for furniture props)
+            _p = [float(v) for v in _ps.split(",")]
+            nx, ny, pane, bar = int(_p[0]), int(_p[1]), _p[2], _p[3]
+            W_, H_ = nx * pane, ny * pane
+            mid_h = _p[5] if len(_p) > 5 else bar      # 6th value: the inner horizontal bar's width,
+            mid_v = _p[6] if len(_p) > 6 else bar      # 7th: the inner vertical bars' width
+            bars = [(-W_ / 2 + i * pane, 0, bar if i in (0, nx) else mid_v, H_ + bar) for i in range(nx + 1)]
+            bars += [(0, -H_ / 2 + j * pane, W_ + bar, bar if j in (0, ny) else mid_h) for j in range(ny + 1)]
+            if len(_p) > 4 and _p[4] > 0:          # 5th value: a wall that wide around the opening, so
+                ww = _p[4]                         # the sun only comes in through the window
+                bars += [(0, H_ / 2 + ww / 2, W_ + 2 * ww, ww), (0, -H_ / 2 - ww / 2, W_ + 2 * ww, ww),
+                         (W_ / 2 + ww / 2, 0, ww, H_), (-W_ / 2 - ww / 2, 0, ww, H_)]
+        blk = None
+        if os.environ.get("PK_WINDOW_BOARD_SHADOW", "1") == "0":
+            # two suns from one window: this one lights everything but the floor, with normal
+            # shadows (the keys still shade the plate); a twin lights only the floor and only
+            # the bars block it, so the board throws no hard sun silhouette on the floor
+            floor = bpy.data.objects["cove"]
+            rx = bpy.data.collections.new(f"window {k_} not floor")
+            rx.objects.link(floor)
+            rx.collection_objects[0].light_linking.link_state = "EXCLUDE"
+            so.light_linking.receiver_collection = rx
+            sun2 = sun.copy()                      # PK_WINDOW_FLOOR_GAIN: the floor's sun brighter than
+            sun2.energy *= float(os.environ.get("PK_WINDOW_FLOOR_GAIN", 1.0))   # the board's, for darker floor shadows
+            so2 = bpy.data.objects.new(f"window sun {k_} floor", sun2)
+            so2.rotation_euler = so.rotation_euler
+            sc.collection.objects.link(so2)
+            so2.visible_glossy = False
+            rf = bpy.data.collections.new(f"window {k_} floor")
+            rf.objects.link(floor)
+            so2.light_linking.receiver_collection = rf
+            blk = bpy.data.collections.new(f"window {k_} blockers")
+            so2.light_linking.blocker_collection = blk
+            fsuns.append((d_, blk))
+        for i, (bx, by, bw, bh) in enumerate(bars):
+            me = bpy.data.meshes.new(f"window {k_} bar {i}")
+            hw, hh = bw / 2, bh / 2
+            me.from_pydata([(bx - hw, by - hh, 0), (bx + hw, by - hh, 0), (bx + hw, by + hh, 0), (bx - hw, by + hh, 0)],
+                           [], [(0, 1, 2, 3)])
+            ob = bpy.data.objects.new(f"window {k_} bar {i}", me)
+            ob.parent = frame
+            sc.collection.objects.link(ob)
+            if blk:
+                blk.objects.link(ob)
+            if not os.environ.get("PK_WINDOW_SHOW"):   # PK_WINDOW_SHOW=1: see the frame, to place it
+                ob.visible_camera = ob.visible_glossy = ob.visible_transmission = False
+                ob.visible_diffuse = False         # it only blocks the sun: no bounce, no shape in a mirror
+    # PK_PROPS="window,u,v,height,size,turn_deg,shape;...": an open shape ("ring", "tri" or
+    # "square" frame, `size` m across, or a solid "block" panel) held `height` m above the floor on the line to that
+    # window's sun, so its shadow lands at image point (u,v) (0..1, from the bottom left).
+    # Close to the floor the shadow is small and sharper than the window bars'. Needs
+    # PK_WINDOW_BOARD_SHADOW=0: props block only the floor sun, so they never shade the board.
+    for j_, pr in enumerate(p for p in os.environ.get("PK_PROPS", "").split(";") if p.strip()):
+        _f = pr.split(",")
+        _q = [float(v) for v in _f[:6]]
+        shape = _f[6].strip() if len(_f) > 6 else "ring"
+        kw, size, turn = int(_q[0]), _q[4], math.radians(_q[5] if len(_q) > 5 else 0)
+        d_, blk = fsuns[kw]
+        base = floor_at(_q[1], _q[2])
+        pos = base + d_ / d_.z * _q[3]
+        # a flat frame in a plane facing the sun: outer and inner outline joined by quads
+        if shape == "block":                       # a solid size x 2*size panel: the side of a cabinet
+            ct, st = math.cos(turn), math.sin(turn)
+            verts = [((x * ct - y * st) * size / 2, (x * st + y * ct) * size, 0)
+                     for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+            faces = [(0, 1, 2, 3)]
+        else:
+            n_side = {"ring": 48, "tri": 3, "square": 4}[shape]
+            r_out = size / 2
+            r_in = r_out * (0.72 if shape == "ring" else 0.6)
+            verts = []
+            for i in range(n_side):
+                a = turn + 2 * math.pi * i / n_side
+                verts.append((r_out * math.cos(a), r_out * math.sin(a), 0))
+                verts.append((r_in * math.cos(a), r_in * math.sin(a), 0))
+            faces = [(2 * i, 2 * ((i + 1) % n_side), 2 * ((i + 1) % n_side) + 1, 2 * i + 1) for i in range(n_side)]
+        me = bpy.data.meshes.new(f"prop {j_}")
+        me.from_pydata(verts, [], faces)
+        ob = bpy.data.objects.new(f"prop {j_}", me)
+        ob.location = pos
+        ob.rotation_euler = d_.to_track_quat("Z", "Y").to_euler()
+        sc.collection.objects.link(ob)
+        blk.objects.link(ob)
+        if not os.environ.get("PK_WINDOW_SHOW"):
+            ob.visible_camera = ob.visible_glossy = ob.visible_transmission = ob.visible_diffuse = False
+    if os.environ.get("PK_COVE_ENERGY"):           # scale the floor's own light, so the suns' shadows on
+        bpy.data.objects["cove light"].data.energy *= float(os.environ["PK_COVE_ENERGY"])   # it do not clip to white
     cl = os.environ.get("PK_COVE_LIGHT")           # "dx,dy,dz,size[,energy]": the floor's own light moved to
     if cl:                                         # the target + (dx,dy,dz) m and aimed at it, smaller, so the
         _c = [float(v) for v in cl.split(",")]     # board casts a light shadow on the floor behind it
@@ -489,6 +754,27 @@ if MAP:
             rf.inputs["IOR"].default_value = 1.49
             rf.inputs["Color"].default_value = (1, 1, 1, 1)
             nt_.links.new(rf.outputs[0], o_.inputs["Surface"])
+        elif m.name.startswith("lit status "):
+            # the 128x64 status panel, as eden_view.py maps it: uv = the quad's own uv with
+            # the top row at G = 0; id = cell 126 (left) or 127 (right), past every key cell
+            em = nt_.nodes.new("ShaderNodeEmission")
+            em.inputs["Strength"].default_value = 1.0
+            if MAP == "uv":
+                sep = nt_.nodes.new("ShaderNodeSeparateXYZ")
+                nt_.links.new(nt_.nodes.new("ShaderNodeTexCoord").outputs["UV"], sep.inputs[0])
+                inv = nt_.nodes.new("ShaderNodeMath")
+                inv.operation = "SUBTRACT"
+                inv.inputs[0].default_value = 1.0
+                nt_.links.new(sep.outputs["Y"], inv.inputs[1])
+                col = nt_.nodes.new("ShaderNodeCombineColor")
+                nt_.links.new(sep.outputs["X"], col.inputs[0])
+                nt_.links.new(inv.outputs[0], col.inputs[1])
+                col.inputs[2].default_value = 1.0
+                nt_.links.new(col.outputs[0], em.inputs["Color"])
+            else:
+                n_ = 126 + m.name.endswith("right")
+                em.inputs["Color"].default_value = ((n_ + 0.5) / 128, 0, 1, 1)
+            nt_.links.new(em.outputs[0], o_.inputs["Surface"])
         elif m.name == f"lit legends {atlas}":
             tx = next(n for n in nt_.nodes if n.type == "TEX_IMAGE")
             tx.image = bpy.data.images[atlas]

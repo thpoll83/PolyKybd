@@ -53,6 +53,55 @@ OW, OH = 72, 40
 SW, SH = 128, 64
 STATUS_FONT = "/usr/share/fonts/truetype/freefont/FreeSansBold.ttf"
 CJK_FONT = "/usr/share/fonts/opentype/ipafont-gothic/ipag.ttf"
+_STATIC_ALIAS = {"KC_ESC": "KC_ESCAPE", "KC_LCTL": "KC_LEFT_CTRL", "KC_LALT": "KC_LEFT_ALT",
+                 "KC_RCTL": "KC_RIGHT_CTRL", "KC_RALT": "KC_RIGHT_ALT"}
+_MID = None
+# PK_OS=windows|linux|gnome|kde|android: the OS the board detected. The GUI keys then
+# show kc_os_gui_icon()'s glyph (keycode_helper.c: ICON_OS_<OS> from lang/named_glyphs.h);
+# unset, the board knows no OS and shows the default ❖, as the host's renderer draws it.
+_OS_GLYPH = {"windows": "ICON_OS_WINDOWS", "linux": "ICON_OS_LINUX", "gnome": "ICON_OS_GNOME",
+             "kde": "ICON_OS_KDE", "android": "ICON_OS_ANDROID"}
+
+
+def _os_gui_cp():
+    name = _OS_GLYPH.get(os.environ.get("PK_OS", "").lower())
+    if not name:
+        return None
+    import re
+    m = re.search(r"#define\s+" + name + r'\s+U"\\x([0-9A-Fa-f]+)"', open(_pkf("lang", "named_glyphs.h"), encoding="utf-8").read())
+    return int(m.group(1), 16) if m else None
+
+
+def _mid_word(expr):
+    """The word of a `HINT_MID U"word"` static legend, else None."""
+    import re
+    m = re.fullmatch(r'HINT_MID\s+U"([ -~]+)"', (expr or "").strip())
+    return m.group(1) if m else None
+
+
+def _mid_legend(word):
+    """`word` from the firmware's 19px mid face (fonts/util_font.h), as
+    kdisp_write_gfx_text_cy() draws a HINT_MID run: the face is its own fonts[0], so no
+    baseline shift; the cursor starts at the legend origin (BUFFER_X, 23)."""
+    global _MID
+    if _MID is None:
+        import lang_layer_demo as _lld
+        _MID = _lld.load_one_font(_pkf("fonts", "util_font.h"), "NotoSans_Regular_Mid_19px7b")
+    a = np.zeros((40, 72), np.float32)
+    x = 0
+    for ch in word:
+        g = _MID.glyphs[ord(ch) - _MID.first]
+        cb = (g["height"] + 7) // 8
+        for sx in range(g["width"]):
+            for sy in range(g["height"]):
+                if _MID.bitmap[g["bitmapOffset"] + sx * cb + (sy >> 3)] & (1 << (sy & 7)):
+                    px, py = x + g["xOffset"] + sx, 23 + g["yOffset"] + sy
+                    if 0 <= px < 72 and 0 <= py < 40:
+                        a[py, px] = 1.0
+        x += g["xAdvance"]
+    return a
+
+
 def _pkf(*parts):
     """A firmware file or folder, at its place before or after the move into features/,
     keys_com/ and fonts/."""
@@ -104,8 +153,14 @@ class Screens:
         tiny = lld.load_one_font(_pkf("base", "fonts", "nano_font.h"),
                                  "NotoSans_Regular_Nano_10px7b")
         cur = self.L.langs.index(lang) if lang in self.L.langs else -1
+        # the faces the menu's region tabs and flag keys use (lang_layer_demo's context:
+        # render_lang_region_tab's small face, the flag glyph per language)
+        _fd = os.path.dirname(_pkf("base", "fonts", "nano_font.h"))
+        small = lld.Renderer([lld.load_one_font(os.path.join(_fd, "NotoSans_Medium_Base_8pt.h"),
+                                                "NotoSans_Regular_Small_15px7b")])
+        flags = lld.load_flag_glyphs(_fd, len(self.L.langs))
         self.ll_ctx = (dict(zip(MATRICES, roles)), off, langs, labels, spp, nreg, self.L, self.R,
-                       self.fonts, tiny, op.Renderer([tiny]), self.static, cur)
+                       self.fonts, tiny, op.Renderer([tiny]), small, flags, self.static, cur)
         self.nreg = nreg
         # the emoji menu, pixel-exact
         self.emj_roles = dict(zip(MATRICES, ed.parse_emj_layer_roles(KEYMAP)))
@@ -129,6 +184,17 @@ class Screens:
             fr = ld.build_frame(self.L, self.R, toks, self.lang, self.static, 0, shift=shift)
             self._layers[key] = {mp: _arr(getattr(c, "_oled", None)) for mp, c in fr.items()
                                  if getattr(c, "_oled", None) is not None and mp not in NO_DISPLAY}
+            # a static legend of the form HINT_MID U"word" (Esc): the host's renderer draws
+            # it at full size; the firmware draws it from the 19px mid face
+            for mp, t in toks.items():
+                word = _mid_word(self.static.get(t) or self.static.get(_STATIC_ALIAS.get(t, "")))
+                if word and mp in self._layers[key]:
+                    self._layers[key][mp] = _mid_legend(word)
+            gui = _os_gui_cp()
+            if gui is not None:
+                for mp, t in toks.items():
+                    if t in ("KC_LGUI", "KC_RGUI", "KC_LEFT_GUI", "KC_RIGHT_GUI", "KC_LWIN", "KC_RWIN", "KC_LCMD", "KC_RCMD") and mp in self._layers[key]:
+                        self._layers[key][mp] = _arr(ipd.render_cps(self.R, [gui]))
         return Frame(dict(self._layers[key]))
 
     def lang_menu(self, region, page=0, flash=None):
@@ -152,7 +218,7 @@ class Screens:
                 keys.setdefault(mp, a)
         return Frame(keys)
 
-    def app(self, name, mod="plain"):
+    def app(self, name, mod="plain", base="_L0"):
         """An app's shortcut overlay on the base layout, as PolyKybdHost sends it and the
         firmware draws it: the cells of res/overlays/<name>_template.mods.png (10 x 9
         cells of 72 x 40, one per keycode_to_mapping_idx(); im_converter.py's channels:
@@ -161,15 +227,23 @@ class Screens:
         icon (kdisp_clear_rowmajor_courtyard: every lit run grown by KDISP_CY_DEFAULT = 3
         px each way) and draws the icon, so letter and icon show together."""
         from polyhost.device.keys import KeyCode, keycode_to_mapping_idx
-        a = np.asarray(Image.open(os.path.join(HOST, "polyhost", "res", "overlays",
-                                               f"{name}_template.mods.png")).convert("RGBA"))
+        im = Image.open(os.path.join(HOST, "polyhost", "res", "overlays", f"{name}_template.mods.png"))
+        a = np.asarray(im.convert("RGBA"))
         ch = {"plain": 3, "ctrl": 0, "alt": 1, "shift": 2}[mod]
+        # cells the overlay marks "no legend" (the PNG's polykybd-no-legend chunk, a game's
+        # ESC mark) replace the keycap: draw_display_overlay() clears the whole display first
+        try:
+            from polyhost.device.im_converter import NO_LEGEND_CHUNK, parse_no_legend
+            no_legend = parse_no_legend(im.info.get(NO_LEGEND_CHUNK))
+        except ImportError:
+            no_legend = frozenset()
+        modval = {"plain": 0, "ctrl": 1, "shift": 2, "alt": 4}[mod]
         alias = {"KC_ESC": "KC_ESCAPE", "KC_LCTL": "KC_LEFT_CTRL", "KC_LSFT": "KC_LEFT_SHIFT",
                  "KC_RSFT": "KC_RIGHT_SHIFT", "KC_BSPC": "KC_BACKSPACE", "KC_ENT": "KC_ENTER",
                  "KC_SPC": "KC_SPACE", "KC_LALT": "KC_LEFT_ALT", "KC_RALT": "KC_RIGHT_ALT",
                  "KC_LGUI": "KC_LEFT_GUI", "KC_RGUI": "KC_RIGHT_GUI", "KC_RCTL": "KC_RIGHT_CTRL"}
-        fr = self.layer()
-        for mp, tok in zip(MATRICES, ld.parse_base_layer_keycodes(KEYMAP, "_L0")):
+        fr = self.layer(base)                     # `base`: the layer under it (_L1 is what a board boots on)
+        for mp, tok in zip(MATRICES, ld.parse_base_layer_keycodes(KEYMAP, base)):
             tok = alias.get(tok, tok)
             if tok not in KeyCode.__members__ or mp not in fr.keys:
                 continue
@@ -178,10 +252,15 @@ class Screens:
             if not 0 <= y <= a.shape[0] - OH:
                 continue
             cell = (a[y:y + OH, x:x + OW, ch] > 127).astype(np.float32)
-            if cell.any():
-                court = cell.copy()                    # the 3 px square courtyard around the icon
-                for ax in (0, 1):
-                    court = np.maximum.reduce([np.roll(court, d, ax) for d in range(-3, 4)])
+            if cell.any() and (modval, KeyCode[tok].value) in no_legend:
+                fr.keys[mp] = cell
+            elif cell.any():
+                # the 3 px square courtyard around the icon; padded, not rolled: a roll
+                # wraps an icon at the right edge onto the left columns (the firmware
+                # clips the courtyard at the display edge)
+                court = np.pad(cell, 3)
+                court = np.maximum.reduce([court[3 + dy:3 + dy + OH, 3 + dx:3 + dx + OW]
+                                           for dy in range(-3, 4) for dx in range(-3, 4)])
                 fr.keys[mp] = np.maximum(fr.keys[mp] * (1 - court), cell)
         return fr
 
