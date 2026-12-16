@@ -59,7 +59,10 @@ def exr(p):
 MAPS = os.environ.get("PK_MAPS", LAYERS)          # sharper screen maps, rendered separately
 uv = np.asarray(oiio.ImageBuf(os.path.join(MAPS, "uv.exr")).get_pixels(oiio.FLOAT))[..., :3]
 idm = np.asarray(oiio.ImageBuf(os.path.join(MAPS, "id.exr")).get_pixels(oiio.FLOAT))[..., :3]
-LH, LW = uv.shape[0] // 2, uv.shape[1] // 2
+# PK_NIGHT_SS: map pixels per night-view pixel along each side (2: the maps are sampled 2x2
+# per pixel; 1: lighting layers rendered at the maps' own size, layers.sh LRW=2560)
+NSS = int(os.environ.get("PK_NIGHT_SS", "2"))
+LH, LW = uv.shape[0] // NSS, uv.shape[1] // NSS
 
 
 def up(a):
@@ -119,32 +122,72 @@ def centroids(masks, lw, lh, ss=2):
 
 
 DAY_NAMES = ("DS", "DLH", "DLW", "D_OFF", "d_seen", "d_raw", "d_cell", "d_px", "d_py", "d_spx", "d_spy", "d_trans",
-             "D_MASKS", "D_SMASK", "D_CEN")
+             "D_MASKS", "D_SMASK", "D_CEN", "D_GLOW", "d_rast", "D_FULLW", "D_UV", "D_GRID")
+# the OLEDs' pixel grid in a sharp tile (PK_DAY_TILES): each pixel lit over RASTER_FILL of
+# its pitch with a soft 5% edge, as screens.py PK_RASTER draws it in the close-ups; scaled by
+# 1 / (fill - 0.05)^2 so a display keeps its mean brightness and a tile matches the main view
+RASTER_FILL = float(os.environ.get("PK_DAY_RASTER", "0.86"))
 
 
-def load_day(path):
+def raster(f, n, w):
+    """The grid's light at display coordinate f (0..1) across n pixels, averaged over a
+    footprint w display pixels wide (box-filtered, so a grid finer than the output pixels
+    fades to its mean instead of beating against them as moire); mean 1."""
+    fe = RASTER_FILL - 0.05                    # the lit width, the soft edge's midpoint
+    w = np.clip(w, 1e-3, None)
+
+    def integ(x):
+        return np.floor(x) * fe + np.clip(x - np.floor(x) - (0.5 - fe / 2), 0, fe)
+    x = f * n
+    return ((integ(x + w / 2) - integ(x - w / 2)) / (w * fe)).astype(np.float32)
+
+
+def grid_for(scale):
+    """This view's OLED grid for an output pixel `scale` map pixels wide (cached per view)."""
+    key = round(scale, 3)
+    if key not in D_GRID:
+        D_GRID.clear()
+        u, v = D_UV
+        gu = np.abs(np.gradient(u, axis=1)) + np.abs(np.gradient(u, axis=0))
+        gv = np.abs(np.gradient(v, axis=1)) + np.abs(np.gradient(v, axis=0))
+        st = d_raw >= 126
+        g = raster(u, 72, gu * 72 * scale) * raster(v, 40, gv * 40 * scale)
+        g[st] = (raster(u, 128, gu * 128 * scale) * raster(v, 64, gv * 64 * scale))[st]
+        D_GRID[key] = g
+    return D_GRID[key]
+
+
+def load_day(path, ds=None, grid=False, fullw=None):
     """A day view's passes (off.png, uv.exr, id.exr) into the module's D_* names; returns
-    them as a dict, so another view (PK_DAY_PRESS) can be swapped in for a frame."""
+    them as a dict, so another view (PK_DAY_PRESS, a tile) can be swapped in for a frame.
+    ds: map pixels per view pixel (default PK_DAY_SS); grid: draw the OLED pixel grid;
+    fullw: the width of the whole frame at this view's scale (a tile's render width)."""
     global DS, DLH, DLW, D_OFF, d_seen, d_raw, d_cell, d_px, d_py, d_spx, d_spy, d_trans, D_MASKS, D_SMASK, D_CEN
+    global D_GLOW, d_rast, D_FULLW, D_UV, D_GRID
+    ds = ds or DS_ENV
     _uv = np.asarray(oiio.ImageBuf(os.path.join(path, "uv.exr")).get_pixels(oiio.FLOAT))[..., :3]
     _id = np.asarray(oiio.ImageBuf(os.path.join(path, "id.exr")).get_pixels(oiio.FLOAT))[..., :3]
     _off = Image.open(os.path.join(path, "off.png")).convert("RGB")
     # maps larger than this view needs (sun_hi_S: 10240 px maps under a 5120 px image):
     # every other map pixel, so the view's per-key masks stay the size of the main view's
     # (full-size masks of 72 keys at 10240 px take about 4 GB)
-    _k = _uv.shape[1] // (_off.width * DS_ENV)
+    _k = _uv.shape[1] // (_off.width * ds)
     if _k > 1:
         _uv, _id = _uv[::_k, ::_k], _id[::_k, ::_k]
-    DS = DS_ENV
+    DS = ds
+    _uv = _uv[:_uv.shape[0] // ds * ds, :_uv.shape[1] // ds * ds]
+    _id = _id[:_uv.shape[0], :_uv.shape[1]]
     DLH, DLW = _uv.shape[0] // DS, _uv.shape[1] // DS
     D_OFF = np.asarray(_off.resize((DLW, DLH), Image.LANCZOS), np.float32) / 255
     d_seen = _id[..., 2] > 0.05
     d_raw = np.floor(_id[..., 0] / np.maximum(_id[..., 2], 1e-6) * 128).astype(int)
     d_cell = np.clip(d_raw, 0, len(cells) - 1)
-    d_px = np.clip(np.floor(_uv[..., 0] / np.maximum(_uv[..., 2], 1e-6) * 72), 0, 71).astype(int)
-    d_py = np.clip(np.floor(_uv[..., 1] / np.maximum(_uv[..., 2], 1e-6) * 40), 0, 39).astype(int)
-    d_spx = np.clip(np.floor(_uv[..., 0] / np.maximum(_uv[..., 2], 1e-6) * 128), 0, 127).astype(int)
-    d_spy = np.clip(np.floor(_uv[..., 1] / np.maximum(_uv[..., 2], 1e-6) * 64), 0, 63).astype(int)
+    _u = _uv[..., 0] / np.maximum(_uv[..., 2], 1e-6)
+    _v = _uv[..., 1] / np.maximum(_uv[..., 2], 1e-6)
+    d_px = np.clip(np.floor(_u * 72), 0, 71).astype(np.int16)
+    d_py = np.clip(np.floor(_v * 40), 0, 39).astype(np.int16)
+    d_spx = np.clip(np.floor(_u * 128), 0, 127).astype(np.int16)
+    d_spy = np.clip(np.floor(_v * 64), 0, 63).astype(np.int16)
     d_trans = np.where(d_seen, _uv[..., 2], 0.0).astype(np.float32)
     D_MASKS = {}
     for ci, lab in enumerate(cells):
@@ -153,6 +196,13 @@ def load_day(path):
             D_MASKS[lab] = (m, LABELS.index(lab))
     D_SMASK = {side: d_seen & (d_raw == k) for k, side in ((126, 0), (127, 1)) if (d_seen & (d_raw == k)).any()}
     D_CEN = centroids(D_MASKS, DLW, DLH, DS)
+    D_GLOW = {}
+    D_FULLW = fullw or DLW
+    d_rast, D_GRID = None, {}
+    # the keys' 72x40 grid, the status panels' 128x64: drawn per frame (grid_for) at the
+    # output pixel's footprint, so it needs the display coordinates kept
+    D_UV = (_u.astype(np.float32), _v.astype(np.float32)) if grid else None
+    del _u, _v
     return {k: globals()[k] for k in DAY_NAMES}
 
 
@@ -165,14 +215,66 @@ DS_ENV = DS = int(os.environ.get("PK_DAY_SS", "2"))
 DAY_PRESS = dict(kv.split("=", 1) for kv in os.environ.get("PK_DAY_PRESS", "").split(";") if "=" in kv)
 DAY_VIEWS = {}
 if DAY:
-    N_CEN = centroids(MASKS, LW, LH)
+    N_CEN = centroids(MASKS, LW, LH, NSS)
     for _lab, _dir in DAY_PRESS.items():
         DAY_VIEWS[_lab] = load_day(_dir)
     DAY_VIEWS[None] = load_day(DAY)
     print(f"day view {DLW}x{DLH}, {len(D_MASKS)} screens and {len(D_SMASK)} status panels")
+# PK_DAY_TILES="<dir>;<dir>...": sharp tiles of the day view (scripts/day_tiles.sh), each a
+# box of it rendered larger: off.png, uv.exr and id.exr (the maps 2x2 per pixel), box.txt
+# ("x0,y0,x1,y1 <full width>", fractions of the main view) and press.txt (the key held down
+# in it, if any). A day frame whose view lies inside a tile is drawn on that tile, with the
+# OLED pixel grid; one tile is held in memory at a time.
+TILES = []
+for _dir in [d for d in os.environ.get("PK_DAY_TILES", "").split(";") if d]:
+    _b, _wf = open(os.path.join(_dir, "box.txt")).read().split()
+    _p = os.path.join(_dir, "press.txt")
+    TILES.append({"dir": _dir, "box": [float(v) for v in _b.split(",")], "fullw": int(_wf),
+                  "press": open(_p).read().strip() if os.path.exists(_p) else None})
+TILE_CUR = {"dir": None, "view": None}
 
 
-D_GLOW = {}
+def tile_for(b, press):
+    """The smallest tile holding the box b (fractions of the main view) with this key down."""
+    fits = [t for t in TILES if t["press"] == press and t["box"][0] <= b[0] + 1e-4 and t["box"][1] <= b[1] + 1e-4
+            and t["box"][2] >= b[2] - 1e-4 and t["box"][3] >= b[3] - 1e-4]
+    return min(fits, key=lambda t: (t["box"][2] - t["box"][0]) * (t["box"][3] - t["box"][1])) if fits else None
+
+
+def day_shot(st, stat, ring, dz, lift, press):
+    """A day frame: the main view (or the held key's view) framed by dz, or a sharp tile."""
+    b = crop_box(DLW, DLH, dz, True, lift)
+    fb = (0.0, 0.0, 1.0, 1.0) if b is None else (b[0] / DLW, b[1] / DLH, b[2] / DLW, b[3] / DLH)
+    t = None
+    for k_ in (press or []) + [None]:
+        t = tile_for(fb, k_)
+        if t:
+            break
+    if t and (t["press"] is None) == (not press):
+        main = {k: globals()[k] for k in DAY_NAMES}
+        if TILE_CUR["dir"] != t["dir"]:
+            TILE_CUR["dir"], TILE_CUR["view"] = None, None     # free the old one first
+            TILE_CUR["view"] = load_day(t["dir"], ds=2, grid=True, fullw=t["fullw"])
+            TILE_CUR["dir"] = t["dir"]
+            print(f"tile {os.path.basename(t['dir'])}: {DLW}x{DLH}", flush=True)
+        globals().update(TILE_CUR["view"])
+        tx0, ty0, tx1, ty1 = t["box"]
+        box = ((fb[0] - tx0) / (tx1 - tx0) * DLW, (fb[1] - ty0) / (ty1 - ty0) * DLH,
+               (fb[2] - tx0) / (tx1 - tx0) * DLW, (fb[3] - ty0) / (ty1 - ty0) * DLH)
+        globals()["d_rast"] = grid_for((box[2] - box[0]) / W * DS)   # map pixels per output pixel
+        img = day_board(st, stat, ring)
+        TILE_CUR["view"]["D_GRID"] = D_GRID
+        globals().update(main)
+        return img.resize((W, H), Image.LANCZOS, box=box)
+    held = [k_ for k_ in press or [] if k_ in DAY_VIEWS]
+    if held:                               # the view rendered with that key down
+        globals().update(DAY_VIEWS[held[0]])
+    db = day_board(st, stat, ring)
+    if held:
+        globals().update(DAY_VIEWS[None])
+    elif press:                            # no such render: the 2D stand-in
+        db = day_press(db, press)
+    return fit(db, dz, day=True, lift=lift)
 
 
 def day_glow(ring):
@@ -188,7 +290,7 @@ def day_glow(ring):
                 if l_ in D_MASKS:
                     m[D_MASKS[l_][0]] = 1
             m = m.reshape(DLH, DS, DLW, DS).mean((1, 3))
-            D_GLOW[key] = np.clip(blur(m, max(2, DLW // 110)) * 2.2, 0, 1)
+            D_GLOW[key] = np.clip(blur(m, max(2, D_FULLW // 110)) * 2.2, 0, 1)
         out += D_GLOW[key][..., None] * np.array(col, np.float32)
     return np.clip(out, 0, 1)
 
@@ -226,8 +328,10 @@ def day_board(scr_stack, status=None, ring=None):
     if status is not None:
         for side, m in D_SMASK.items():
             lit[m] = status[side][d_spy[m], d_spx[m]]
+    if d_rast is not None:
+        lit *= d_rast
     scr = (lit * d_trans).reshape(DLH, DS, DLW, DS).mean((1, 3))
-    scr = scr + 0.12 * blur(scr, max(1, DLW // 400))
+    scr = scr + 0.12 * blur(scr, max(1, D_FULLW // 400))
     out = 1 - (1 - D_OFF) * (1 - np.clip(scr[..., None] * DAY_RGB, 0, 1))   # screen blend: light on dark glass
     if ring:
         out = 1 - (1 - out) * (1 - day_glow(ring))
@@ -318,11 +422,11 @@ def lit_board(scr_stack, k, ring=None, status=None):
     if status is not None:
         for side, m in SMASK.items():
             lit[m] = status[side][spy[m], spx[m]]
-    scr = (lit * trans).reshape(LH, 2, LW, 2).mean((1, 3))
+    scr = (lit * trans).reshape(LH, NSS, LW, NSS).mean((1, 3))
     lin = lin + (scr + BLOOM * blur(scr, max(1, LW // 320)))[..., None] * LIT_TINT * SCREEN
     for lab, col in (ring or {}).items():      # an agent key's light: a soft glow at that key
         if lab not in RING_GLOW and lab in MASKS:
-            m = MASKS[lab][0].reshape(LH, 2, LW, 2).mean((1, 3))
+            m = MASKS[lab][0].reshape(LH, NSS, LW, NSS).mean((1, 3))
             RING_GLOW[lab] = blur(m, max(2, LW // 90)) * 6
         if lab in RING_GLOW:
             lin = lin + RING_GLOW[lab][..., None] * np.array(col, np.float32)
@@ -334,7 +438,7 @@ def lit_board(scr_stack, k, ring=None, status=None):
 def key_zoom(keys, pad=1.5, day=False):
     """A zoom that frames these keys' screens, from where the render put them."""
     ys, xs = [], []
-    masks, lw, lh, ss = (D_MASKS, DLW, DLH, DS) if day else (MASKS, LW, LH, 2)
+    masks, lw, lh, ss = (D_MASKS, DLW, DLH, DS) if day else (MASKS, LW, LH, NSS)
     for lab in keys:
         if lab in masks:
             yy, xx = np.nonzero(masks[lab][0])
@@ -350,20 +454,29 @@ def lift_of(fr):
     return CAPBAR / 2 if CAPBAR and fr.get("lift") and fr.get("caption") else 0
 
 
+def crop_box(iw, ih, zoom, day=False, lift=0):
+    """The part of an iw x ih picture a zoom shows, (x0, y0, x1, y1) in its pixels, or None
+    for the whole picture."""
+    if isinstance(zoom, dict):
+        zoom = key_zoom(zoom["keys"], zoom.get("pad", 1.5), day)
+    if not zoom:
+        return None
+    cx, cy, z = zoom
+    if lift:
+        z = max(z, iw * H / W / ih * (1 + 2 * lift / H))
+    cw, ch = iw / z, iw / z * H / W
+    x0 = min(max(cx * iw - cw / 2, 0), iw - cw)
+    y0 = min(max(cy * ih - ch / 2 + lift * ch / H, 0), ih - ch)
+    return (x0, y0, x0 + cw, y0 + ch)
+
+
 def fit(im, zoom=None, day=False, lift=0):
     """lift: move the view up by this many output pixels (to centre it above the caption
     bar); at a zoom with no room to move, the zoom grows just enough."""
-    if isinstance(zoom, dict):
-        zoom = key_zoom(zoom["keys"], zoom.get("pad", 1.5), day)
-    if zoom:
-        cx, cy, z = zoom
-        if lift:
-            z = max(z, im.width * H / W / im.height * (1 + 2 * lift / H))
-        cw, ch = im.width / z, im.width / z * H / W
-        x0 = min(max(cx * im.width - cw / 2, 0), im.width - cw)
-        y0 = min(max(cy * im.height - ch / 2 + lift * ch / H, 0), im.height - ch)
+    box = crop_box(im.width, im.height, zoom, day, lift)
+    if box:
         # a sub-pixel box, so a slow camera move does not step a whole pixel at a time
-        return im.resize((W, H), Image.LANCZOS, box=(x0, y0, x0 + cw, y0 + ch))
+        return im.resize((W, H), Image.LANCZOS, box=box)
     s = W / im.width
     im = im.resize((W, int(im.height * s)), Image.LANCZOS)
     f = Image.new("RGB", (W, H))
@@ -599,6 +712,37 @@ def atlas_stack(name):
     return st
 
 
+def day_frame_zoom(fr):
+    """A day frame's zoom on the main day view and its lift: (zoom, lift)."""
+    if fr["kind"] == "eden":
+        dz = day_zoom(fr.get("zoom"))
+        path = fr.get("zoom_path")         # a camera move planned on the day view itself:
+        if path:                           # from a night framing (moved onto the day view
+            a_ = day_zoom(tuple(path["from"]))   # once) to the whole board, z eased in log
+            b_ = (0.5, 0.5, 1.0) if path["to"] == "full" else day_zoom(tuple(path["to"]))
+            u_ = float(path["s"])
+            dz = (a_[0] + (b_[0] - a_[0]) * u_, a_[1] + (b_[1] - a_[1]) * u_,
+                  math.exp(math.log(a_[2]) + (math.log(b_[2]) - math.log(a_[2])) * u_))
+        return dz, 0
+    dz = day_zoom(fr.get("zoom"))
+    if isinstance(dz, dict):               # framed on the keys where they rest
+        dz = key_zoom(dz["keys"], dz.get("pad", 1.5), True)
+    return dz, lift_of(fr)
+
+
+def day_box(fr):
+    """The part of the main day view a day frame shows, as fractions (x0, y0, x1, y1); None
+    for a frame that is not drawn on the day view."""
+    if fr["kind"] == "eden":
+        if fr.get("look", "day") == "night":
+            return None
+    elif fr["kind"] != "board" or (fr.get("still") and STILLS and still_path(fr["still"])):
+        return None
+    dz, lift = day_frame_zoom(fr)
+    b = crop_box(DLW, DLH, dz, True, lift)
+    return (0.0, 0.0, 1.0, 1.0) if b is None else (b[0] / DLW, b[1] / DLH, b[2] / DLW, b[3] / DLH)
+
+
 K_STATIC = coeff(0)
 STILLS = os.environ.get("PK_STILLS")              # a folder of close-up renders (key_P.png, ...)
 
@@ -620,10 +764,17 @@ R1 = min(R1, len(FRAMES))
 # PK_AUDIO_ONLY=<a finished video>: no pictures, only the sound mixed again and put on
 # that video's pictures (minutes instead of a full build, for music and sound changes)
 AUDIO_ONLY = os.environ.get("PK_AUDIO_ONLY")
+ZOOM_DUMP = [] if os.environ.get("PK_ZOOM_DUMP") else None
 for n, fr in ([] if AUDIO_ONLY else enumerate(FRAMES)):
     if (ONLY and n not in ONLY) or not R0 <= n < R1:
         continue
     kind = fr["kind"]
+    if ZOOM_DUMP is not None:                     # PK_ZOOM_DUMP: where each day frame looks, no pictures
+        b_ = day_box(fr) if DAY else None
+        if b_:
+            ZOOM_DUMP.append([n, fr.get("head", ""), fr.get("still") or fr.get("state", ""),
+                              *[round(v, 5) for v in b_]])
+        continue
     if kind == "eden":
         # look: "night" (the rainbow top view), "day" (PK_DAY) or "mix" (night faded into
         # day by fr["mix"]); zoom: a night framing, moved onto the day view
@@ -631,19 +782,15 @@ for n, fr in ([] if AUDIO_ONLY else enumerate(FRAMES)):
         z = fr.get("zoom")
 
         def _night():
+            st_ = status_of(fr["state"])
+            if st_ is not None and fr.get("status_gain"):      # the status panels dimmed
+                st_ = tuple(np.asarray(a_, np.float32) * float(fr["status_gain"]) for a_ in st_)
             return fit(lit_board(screens(fr["state"]), coeff(fr["ms"]) * rainbow_level(fr["ms"]),
-                                 status=status_of(fr["state"])), z)
+                                 status=st_), z)
 
         def _day():
-            dz = day_zoom(z)
-            path = fr.get("zoom_path")         # a camera move planned on the day view itself:
-            if path:                           # from a night framing (moved onto the day view
-                a_ = day_zoom(tuple(path["from"]))   # once) to the whole board, z eased in log
-                b_ = (0.5, 0.5, 1.0) if path["to"] == "full" else day_zoom(tuple(path["to"]))
-                u_ = float(path["s"])
-                dz = (a_[0] + (b_[0] - a_[0]) * u_, a_[1] + (b_[1] - a_[1]) * u_,
-                      math.exp(math.log(a_[2]) + (math.log(b_[2]) - math.log(a_[2])) * u_))
-            return fit(day_board(screens(fr["state"]), status_of(fr["state"])), dz, day=True)
+            dz, _ = day_frame_zoom(fr)
+            return day_shot(screens(fr["state"]), status_of(fr["state"]), None, dz, 0, None)
         if look == "night" or not DAY:
             img = _night()
         elif look == "day":
@@ -653,10 +800,23 @@ for n, fr in ([] if AUDIO_ONLY else enumerate(FRAMES)):
     elif kind == "board" and fr.get("still") and STILLS and still_path(fr["still"]):
         # a close-up rendered in 3D (closeup_view.py PK_AIM_KEY), pushed in slowly
         if fr["still"] not in STILL_IMG:
-            STILL_IMG[fr["still"]] = Image.open(still_path(fr["still"])).convert("RGB")
+            _im = Image.open(still_path(fr["still"])).convert("RGB")
+            if _im.width > W * 1.05:           # a close-up rendered larger (RW=2880): a soft
+                # low-pass before the downscale, so the displays' pixel grid, near the output's
+                # resolution limit, does not beat against the output pixels (moire)
+                _im = _im.filter(ImageFilter.GaussianBlur(0.4 * _im.width / W))
+            if fr["still"] == "key_logo":      # the end mark: a soft glow around its lit pixels
+                _a = np.asarray(_im, np.float32) / 255
+                _lit = np.clip((_a[..., 2] - 0.45) / 0.4, 0, 1) * (_a[..., 2] > _a[..., 0] + 0.15)
+                _src = Image.fromarray((_a * _lit[..., None] * 255).astype(np.uint8))
+                _r = _im.width / W
+                _g = sum(k_ * np.asarray(_src.filter(ImageFilter.GaussianBlur(r_ * _r)), np.float32)
+                         for k_, r_ in ((1.3, 8), (1.0, 28), (0.5, 70))) / 255
+                _im = Image.fromarray(((1 - (1 - _a) * (1 - np.clip(_g, 0, 1))) * 255 + 0.5).astype(np.uint8))
+            STILL_IMG[fr["still"]] = _im
         im_ = STILL_IMG[fr["still"]]
         if "drift" in fr:     # a sideways move at a fixed zoom, u 0..1 over the shot
-            cx_ = 0.5 + 0.11 * float(fr["drift"]) * (float(fr.get("u", 0.0)) - 0.5)
+            cx_ = 0.5 + 0.055 * float(fr["drift"]) * (float(fr.get("u", 0.0)) - 0.5)   # half the pan
             img = caption(fit(im_, (cx_, 0.5, 1.15)), fr.get("caption"))
         else:
             z_ = 1.0 + 0.06 * float(fr.get("push", 0.0))
@@ -667,19 +827,8 @@ for n, fr in ([] if AUDIO_ONLY else enumerate(FRAMES)):
             st = screens(fr["state"]) if kind == "board" else atlas_stack(fr["atlas"])
             stat = status_of(fr["state"] if kind == "board" else fr.get("status"))
             if DAY and kind == "board":           # the MIDI atlas stays a night shot
-                _dz = day_zoom(fr.get("zoom"))
-                if isinstance(_dz, dict):          # framed on the keys where they rest
-                    _dz = key_zoom(_dz["keys"], _dz.get("pad", 1.5), True)
-                _held = [k_ for k_ in fr.get("press") or [] if k_ in DAY_VIEWS]
-                if _held:                          # the view rendered with that key down
-                    globals().update(DAY_VIEWS[_held[0]])
-                _db = day_board(st, stat, fr.get("ring"))
-                if _held:
-                    globals().update(DAY_VIEWS[None])
-                elif fr.get("press"):              # no such render: the 2D stand-in
-                    _db = day_press(_db, fr["press"])
-                memo[key] = caption(fit(_db, _dz, day=True,
-                                        lift=lift_of(fr)),
+                _dz, _lift = day_frame_zoom(fr)
+                memo[key] = caption(day_shot(st, stat, fr.get("ring"), _dz, _lift, fr.get("press")),
                                     fr.get("caption"))
             else:
                 memo[key] = caption(fit(lit_board(st, K_STATIC * fr["rgb"], fr.get("ring"), stat), fr.get("zoom"),
@@ -724,6 +873,8 @@ for n, fr in ([] if AUDIO_ONLY else enumerate(FRAMES)):
         ImageDraw.Draw(img).rectangle((0, H - CAPBAR, W, H), fill=(0, 0, 0))
         if fr.get("caption"):
             img = caption(img, fr["caption"])
+    if fr.get("fade", 1.0) < 1.0:                 # a fade to (or from) black
+        img = Image.fromarray((np.asarray(img, np.float32) * max(0.0, float(fr["fade"]))).astype(np.uint8))
     if INTRO_END and 30 <= n < INTRO_END:         # PolyKybd Split72 types itself in at the top
         img = draw_title(img, n)
     if HUD:                                       # working aid: the section and the time
@@ -737,6 +888,10 @@ for n, fr in ([] if AUDIO_ONLY else enumerate(FRAMES)):
     img.save(os.path.join(tmp, f"{n - R0:05d}.png"))
     if n % 150 == 0:
         print(f"frame {n}/{len(FRAMES)}", flush=True)
+if ZOOM_DUMP is not None:
+    json.dump(ZOOM_DUMP, open(os.environ["PK_ZOOM_DUMP"], "w"))
+    print(f"wrote {len(ZOOM_DUMP)} day frames to {os.environ['PK_ZOOM_DUMP']}")
+    sys.exit(0)
 if ONLY:
     for n in sorted(ONLY):
         os.replace(os.path.join(tmp, f"{n - R0:05d}.png"), OUT[:-4] + f"_{n}.png")
@@ -774,11 +929,16 @@ n_type = 0
 mouse, _ = wav(os.path.join(RENDER, "audio", "keys", "tactile_1.wav"))
 tick = np.sin(2 * np.pi * 1000 * np.arange(int(0.02 * SR)) / SR) * np.exp(-np.arange(int(0.02 * SR)) / 200) * 0.12
 boom = np.sin(2 * np.pi * 55 * np.arange(int(0.3 * SR)) / SR) * np.exp(-np.arange(int(0.3 * SR)) / 3500) * 0.7
-# the beat ticks only at the start, until the music is in (PK_TICK_UNTIL s, the last 1.5 s
-# fading); PK_TICK=1 ticks all through
-TICK_UNTIL = total if os.environ.get("PK_TICK", "0") == "1" else float(os.environ.get("PK_TICK_UNTIL", "6.5"))
-for b in np.arange(0, min(total, TICK_UNTIL), 0.5):
-    add(tick, b, gain=min(1.0, (TICK_UNTIL - b) / 1.5))
+# the beat ticks only at the start, until the music is in (PK_TICK_UNTIL s, stopping sharp);
+# PK_TICK=1 ticks all through
+TICK_UNTIL = total if os.environ.get("PK_TICK", "0") == "1" else float(os.environ.get("PK_TICK_UNTIL", "6.94"))
+# on a grid that puts the first tick NOT played on TICK_UNTIL (the music's entry note),
+# so the ticks run at TICK_UNTIL - 0.5, - 1.0, ... down to 0; full level, stopping sharp
+# PK_TICK_END_GAIN: the ticks' level falls linearly from full on the first to this on the last
+TICK_END_GAIN = float(os.environ.get("PK_TICK_END_GAIN", "0.65"))
+_tb = sorted(np.arange(TICK_UNTIL - 0.5, -1e-6, -0.5) if TICK_UNTIL < total else np.arange(0, total, 0.5))
+for b in _tb:
+    add(tick, b, gain=1.0 + (TICK_END_GAIN - 1.0) * (b - _tb[0]) / max(_tb[-1] - _tb[0], 1e-6))
 BOOM = os.environ.get("PK_BOOM", "0") == "1"      # the low boom on each scene change: off
 xs = [v[0] for v in KLE.values()]
 ys = [v[1] for v in KLE.values()]

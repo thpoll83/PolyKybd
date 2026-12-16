@@ -1,4 +1,5 @@
 #!/bin/bash
+# RW=<width> renders at that width (2880 for a sharper close-up, 1.5 rendered pixels per output pixel)
 # The MIDI close-ups after OCT 2 (MI_OC1, matrix 8,2) is pressed: the same camera as
 # keys_midi.sh, the legends of render/textures/promo/screens_layer8_oct2 (the firmware's
 # MIDI legends at octave index 3: two octaves down, for the contrabass). OCT 2 pressed, the layer at rest, and each note key of
@@ -11,7 +12,7 @@ COMMON=("PK_WINDOW=-70,18,18,1.0,0.5,0.55,0.55" "PK_WINDOW_PANES=3,2,0.11,0.03,1
   PK_SIDE=both PK_STRENGTH=0.8)
 r() {  # r <out> [press]
   [ -f $O/$1.png ] && return
-  CAM="$CAMM" /tmp/claude-0/s/228906983877/scratchpad/sunset/sun.sh $O/$1.png 64 1920 "${COMMON[@]}" PK_AIM_KEY=7,4 ${2:+"PK_PRESS=$2"}
+  CAM="$CAMM" ${SUN_SH:-/tmp/claude-0/s/228906983877/scratchpad/sunset/sun.sh} $O/$1.png 64 ${RW:-1920} "${COMMON[@]}" PK_AIM_KEY=7,4 ${2:+"PK_PRESS=$2"}
   echo "done $1 $(date +%T)"
 }
 r key_midi_o2_8_2 "8,2:3.5"

@@ -33,6 +33,23 @@ PK_DAY=$S/sun PK_DAY_RGB=0.350,0.688,0.945 PK_STILLS=$S/keys PK_MAPS=$S/layers_h
   PK_RANGE=0,<end frame> <Blender 4.1 python> render/promo_comp.py $S/prep $S/layers out.mp4
 ```
 
+## Rebuild the video in one go
+
+`scripts/build_promo.sh` does the restore above, the prep, the music and the video
+(v83: the start, captions and ending as chosen on 2026-12-16):
+
+```bash
+cd <tree>/PolyKybd
+SC=<scratch folder> bash render/promo_work/scripts/build_promo.sh <out.mp4>
+```
+
+The sharpest version needs the renders that are too big for git: the overlay shots' tiles,
+the 2880 px close-ups and the 2560 px night view. `scripts/sharp78_server.sh` renders them
+in the polykybd-render container (about 30 min on 32 cores, most of a day on 4) into
+`render/out/sharp78/`, where `build_promo.sh` picks them up. Without them it still builds,
+with softer zoomed shots. `scripts/remix_sound.py` re-mixes only the sound (about 2 min),
+to try music or metronome timings on a finished video.
+
 ## Scripts
 
 | File | What |

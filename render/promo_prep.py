@@ -230,7 +230,8 @@ ROW2_L = [POSOF[t] for t in ("KC_Z", "KC_X", "KC_C", "KC_V", "KC_B")]
 # the reminder: a cake built from 24 key tiles on the left half (rows 0-3, keys 1-6), each
 # key drawn with the MCP server's draw_key shapes (services/key_drawing.py): a striped
 # candle with its flame on the number row, frosting with drips, the cake with CAKE cut out
-# of it, and the plate with !DONE!; the flames flicker (cake / cake_f)
+# of it, and the plate with !DONE!; the flames flicker (cake / cake_f); cake_<flick><phase>
+# invert every second display of the candle row, the two halves swapping slowly
 CAKE_ROWS = 4
 CAKE_KEYS = [f"{r},{c}" for r in range(CAKE_ROWS) for c in range(1, 7)]
 
@@ -260,13 +261,16 @@ def cake_tile(r, k, flick):
         for dx in range(3) for dy in range(3)]
 
 
-for _f, _name in ((0, "cake"), (1, "cake_f")):
+for _f, _inv, _name in ((0, None, "cake"), (1, None, "cake_f"),
+                        *[(f_, p_, f"cake_{f_}{p_}") for f_ in (0, 1) for p_ in (0, 1)]):
     msg = dict(STATES[L1])
     for _r in range(CAKE_ROWS):
         for _k in range(6):
             mp_ = f"{_r},{_k + 1}"
             assert mp_ in msg, f"no screen at {mp_}"
             msg[mp_] = key_drawing.render(cake_tile(_r, _k, _f))[0].astype(bool)
+            if _inv is not None and _r == 0 and _k % 2 == _inv:     # the candle row only
+                msg[mp_] = ~msg[mp_]
     STATES[_name] = msg
 # Win held: the firmware's own hint table (features/hints/os_hints.c, the Windows
 # Super branch), drawn with the shipped hint font over the legend, with the 3 px
@@ -722,10 +726,11 @@ def midi_frame(x, t, lab=None, pre=PRE):
 
 if PRE:
     # first the player presses the octave key (OCT 5 or OCT 2): the legends move with it
-    # one slow push-in over the rest, the octave press and the phrase (t in beats)
+    # one slow push-in over the rest, the octave press and the phrase (shot() hands t in
+    # seconds: each shot of 0.3 / BEAT beats lasts 0.3 s, so the next one starts at +0.3)
     shot(0.3 / BEAT, lambda t: midi_frame(0, t, lab="", pre=""))
-    shot(0.3 / BEAT, lambda t: midi_frame(0, 0.3 / BEAT + t, lab=OCT_KEY), "type", OCT_KEY)
-PUSH0 = 0.6 / BEAT if PRE else 0.0
+    shot(0.3 / BEAT, lambda t: midi_frame(0, 0.3 + t, lab=OCT_KEY), "type", OCT_KEY)
+PUSH0 = 0.6 if PRE else 0.0
 SOUNDS.append({"t": round(t_now[0], 3), "sound": "music", "path": "audio/midi/winter_cont.wav", "gain": 0.4,
                "dur": round(PH_LEN + 1.6, 3), "midi_phrase": True})
 shot(PH_LEN / BEAT + 1.4 / BEAT, lambda t: midi_frame(t, PUSH0 + t))
@@ -745,17 +750,20 @@ shot((90 - PROMPT_CUT) / FPS / BEAT, card("Claude Code in a terminal", ["> Remin
 shot(3.6, card("14:00 → 15:00", ["The taskbar clock turns 15:00."]))
 CZ = {"keys": CAKE_KEYS, "pad": 1.35}
 flip("cake", CZ, "Cake !done!", beats=1.6)
-for _n in range(10):                      # the flames flicker
-    shot(0.5, board("cake_f" if _n % 2 == 0 else "cake", zoom=CZ))
+for _n in range(10):                      # the flames flicker every half beat; the inverted keys
+    shot(0.5, board(f"cake_{_n % 2}{_n // 4 % 2}", zoom=CZ))   # swap every 2 beats (1 s)
 section("End")
 # the whole board idles (Eden, the screensaver), then a key press brings up the mark
 # the idle screensaver itself (not the start-up animation), at night so the screens glow
 shot(5, lambda t: {"kind": "eden", "state": eden_idle_state(int(20000 + t * 1000)), "ms": int(20000 + t * 1000),
-                   "look": "night"})
+                   "look": "night", "status_gain": 0.55})      # the status panels a little darker
 # the PolyKybd mark alone, centred on the ESC display
-shot(4, lambda t: {**board("logo", rgb=0.0, zoom={"keys": ["0,0"], "pad": 10.0}), "still": "key_logo", "push": 0.5 * t},
+# the last 0.3 s of it fade to black, and the name fades in from black over 0.3 s (the
+# close-up 0.5 s longer, the name 0.5 s shorter: the video's length stays)
+shot(5, lambda t: {**board("logo", rgb=0.0, zoom={"keys": ["0,0"], "pad": 10.0}), "still": "key_logo", "push": 0.5 * t,
+                   "fade": min(1.0, (5 * BEAT - t) / 0.3)},
      "key", "0,0")   # a 3D close-up (keys_logo.sh), the mark in the middle of the frame
-shot(6, {"kind": "text", "lines": ["PolyKybd", "polykybd.org"]})
+shot(5, lambda t: {"kind": "text", "lines": ["PolyKybd", "polykybd.org"], "fade": min(1.0, t / 0.3)})
 
 # ---- the status panels ------------------------------------------------------------
 # exported from the host's editor preview on current host + firmware (textures/promo/,
@@ -800,6 +808,8 @@ for name, (left, right) in STATUS.items():
 np.savez_compressed(os.path.join(OUT, "states.npz"), **arr)
 # on-screen text, advert style: the scene's own captions (kept above for the working
 # view) replaced here; None hides one. Languages: the name in its own script · in English
+# the layouts the firmware ships besides English (the language shots' last caption)
+MORE_LAYOUTS = os.environ.get("PK_MORE_LAYOUTS", "200+")
 SAY = {"P: Paintbrush": "Your tools, right on the keys",
        "Tab: edit mode": "Follows program modes",
        "Super held: hints; V: clipboard": "Also OS shortcuts…",
@@ -807,10 +817,10 @@ SAY = {"P: Paintbrush": "Your tools, right on the keys",
        "Language menu: America": "No matter which language", "Asia": "No matter which language",
        "한국어": "한국어 · Korean", "한국어: ㅇ": "한국어 · Korean", "한국어: ㅏ": "한국어 · Korean",
        "Ελληνικά": "Ελληνικά · Greek", "日本語": "日本語 · Japanese", "हिन्दी": "हिन्दी · Hindi",
-       "Te reo Māori": "Te reo Māori · Māori", "ภาษาไทย": "ภาษาไทย · Thai", "ᐃᓄᒃᑎᑐᑦ": "ᐃᓄᒃᑎᑐᑦ · Inuktitut", "English (US)": "English and 160+ more layouts",
+       "Te reo Māori": "Te reo Māori · Māori", "ภาษาไทย": "ภาษาไทย · Thai", "ᐃᓄᒃᑎᑐᑦ": "ᐃᓄᒃᑎᑐᑦ · Inuktitut", "English (US)": f"English and {MORE_LAYOUTS} more layouts",
        "1: group 1": "Full game control",
        "Intl held, E: é": "Need an é? Effortless.",
-       "MIDI layer: Für Elise": "A keyboard that plays music"}
+       "MIDI layer: Für Elise": "From typing to playing"}
 for fr_ in PLAN:
     c_ = fr_.get("caption")
     if fr_.get("still") in ("key_S_gimp", "key_S_blender", "key_S_blender_down"):
@@ -824,7 +834,7 @@ for fr_ in PLAN:
     elif fr_.get("kind") == "gif":
         new_ = "Fonts for fun"
     elif fr_.get("kind") == "eden" and fr_.get("head") == "End":
-        new_ = "Every key is a screen"
+        new_ = None                                     # the idle board speaks for itself
     else:
         new_ = SAY.get(c_)
     fr_["caption"] = new_

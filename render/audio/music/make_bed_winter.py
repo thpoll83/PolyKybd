@@ -83,8 +83,15 @@ seg[i0:i0 + k] = rec[:k]
 # loudness as the other beds (the body's RMS at about -20.7 dB before the mix gain)
 body = seg[(t > START + 1) & (t < min(END - 1.5, P0))]
 seg *= 0.092 / max(np.sqrt((body ** 2).mean()), 1e-9)
-pts = [(START, 0), (START + 1.0, 0.02), (START + 5.0, 0.10), (START + 9.0, 0.30), (START + 13.0, 0.65),
-       (START + 17.0, 1.0),                                           # a slow swell from silence
+# almost silent under the metronome, then a quick 0.3 s ramp to 80% on a note onset of the
+# recording (PK_MUSIC_IN: 3.47 s in the video, its loudest opening note; 3.98 and 4.72 are
+# the next strong ones), where the metronome stops (promo_comp.py PK_TICK_UNTIL, the same
+# value), and on to full 1.53 s later
+MUSIC_IN = float(os.environ.get("PK_MUSIC_IN", "6.94"))
+MUSIC_IN_LEVEL = float(os.environ.get("PK_MUSIC_IN_LEVEL", "0.5"))     # the level reached on that note
+MUSIC_IN_RAMP = float(os.environ.get("PK_MUSIC_IN_RAMP", "2.0"))      # seconds of the rise up to that note
+pts = [(START, 0), (START + MUSIC_IN - MUSIC_IN_RAMP, 0.01), (START + MUSIC_IN, MUSIC_IN_LEVEL),
+       (START + MUSIC_IN + 1.53, 1.0),
        (FIGHT0 - 0.3, 1.0), (FIGHT0 + 0.4, 0.6), (FIGHT1, 0.6), (FIGHT1 + 1.5, 1.0),
        (END - XF, 1.0), (END, 0.0), (TOTAL, 0.0)]
 seg *= np.interp(t, [p[0] for p in pts], [p[1] for p in pts])[:, None]
