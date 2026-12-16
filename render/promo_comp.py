@@ -875,7 +875,7 @@ for n, fr in ([] if AUDIO_ONLY else enumerate(FRAMES)):
             img = caption(img, fr["caption"])
     if fr.get("fade", 1.0) < 1.0:                 # a fade to (or from) black
         img = Image.fromarray((np.asarray(img, np.float32) * max(0.0, float(fr["fade"]))).astype(np.uint8))
-    if INTRO_END and 30 <= n < INTRO_END:         # PolyKybd Split72 types itself in at the top
+    if INTRO_END and 30 <= n < INTRO_END and os.environ.get("PK_TITLE", "1") == "1":   # PK_TITLE=0: clean stills         # PolyKybd Split72 types itself in at the top
         img = draw_title(img, n)
     if HUD:                                       # working aid: the section and the time
         img = img.copy()
