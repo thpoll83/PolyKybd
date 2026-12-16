@@ -68,6 +68,9 @@ Then, by what changed:
 
   ```bash
   cd render
+  # the sampled bed under the recording: rebuild it whenever shot timing changed (its cues
+  # come from sounds.json); an old one only fits an unchanged prep
+  PK_FINALE=organ <music py> audio/music/make_bed_sf.py $S/prep/sounds.json $SC/bedsf.wav <total> mix
   PK_FINALE=organ <music py> audio/music/make_bed_winter.py $S/prep/sounds.json \
     audio/music/recordings/vivaldi_winter_mvt1_usaf_band.ogg $SC/bedsf.wav audio/music/bed.wav <total>
   <Blender py> promo_work/scripts/remix_sound.py $S/prep promo_comp.py $SC/a.wav
