@@ -78,9 +78,15 @@ rm -f "$I"/*.blend "$I"/*.blend1
 [ -f "$I/idle.mp4" ] || "$BPY" idle_gif.py "$I" "$I/idle.mp4" 30 1920 > "$I/idle_gif.log" 2>&1
 )
 
-say "4/4 the screens and the video"
+say "4/4 the screens, the music and the video"
 PK_SKIP_LLD_CHECK=1 QT_QPA_PLATFORM=offscreen PYTHONPATH=../PolyKybdHost \
     "$HOSTPY" render/promo_prep.py "$OUT/prep" "$OUT/board_L1.json"
+# the music bed promo_prep.py's soundtrack plays (audio/music/bed.wav, not in git): the
+# sampled bed, then the Winter recording over it (render/README.md "The promo video")
+TOTAL=$("$HOSTPY" -c "import json; p = json.load(open('$OUT/prep/plan.json')); print(int(len(p['frames']) / p['fps'] * 10) / 10)")
+(cd render && PK_FINALE=organ "$HOSTPY" audio/music/make_bed_sf.py "$OUT/prep/sounds.json" "$OUT/bedsf.wav" "$TOTAL" mix \
+    && PK_FINALE=organ "$HOSTPY" audio/music/make_bed_winter.py "$OUT/prep/sounds.json" \
+        audio/music/recordings/vivaldi_winter_mvt1_usaf_band.ogg "$OUT/bedsf.wav" audio/music/bed.wav "$TOTAL")
 PK_MAPS="$OUT/maps" PK_IDLE="${PK_IDLE:-$OUT/idle/idle.mp4}" \
     "$BPY" render/promo_comp.py "$OUT/prep" "$OUT/layers" "$OUT/promo_${WIDTH}.mp4"
 say "done: $OUT/promo_${WIDTH}.mp4"

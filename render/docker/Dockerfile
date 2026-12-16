@@ -55,11 +55,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends git && rm -rf /
 
 # tutorial_story.py imports PolyKybdHost's preview tools (tools/oled_preview.py and friends)
 RUN python3 -m venv /opt/hostpy \
-    && /opt/hostpy/bin/pip install --no-cache-dir numpy==2.4.6 pillow==12.3.0 openpyxl==3.1.5 fonttools==4.66.1
+    && /opt/hostpy/bin/pip install --no-cache-dir numpy==2.4.6 pillow==12.3.0 openpyxl==3.1.5 fonttools==4.66.1 \
+        mido==1.3.3
 
 # the MIDI video's soundtrack: FluidSynth plays the performance through the Salamander
 # Grand Piano (Alexander Holm, CC BY 3.0: credit it where the video is published)
-RUN apt-get update && apt-get install -y --no-install-recommends fluidsynth \
+# the promo's sampled bed (audio/music/make_bed_sf.py) uses FluidR3 GM (fluid-soundfont-gm, MIT)
+RUN apt-get update && apt-get install -y --no-install-recommends fluidsynth fluid-soundfont-gm \
     && rm -rf /var/lib/apt/lists/* \
     && mkdir -p /opt/sf2 \
     && curl -sSL "https://freepats.zenvoid.org/Piano/SalamanderGrandPiano/SalamanderGrandPiano-SF2-V3+20200602.tar.xz" \

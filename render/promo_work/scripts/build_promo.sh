@@ -15,14 +15,16 @@
 # Tools (env overrides): HOSTPY a Python with PyQt5 and PolyKybdHost's requirements;
 # MUSICPY a Python with numpy and mido (plus fluidsynth, fluid-soundfont-gm and ffmpeg on
 # PATH); BLENDERPY Blender 4.1's bundled Python with Pillow (render/docker/Dockerfile).
-# The polykybd-render image has all three: docker run ... --entrypoint bash polykybd-render
-# render/promo_work/scripts/build_promo.sh, with HOSTPY=/opt/hostpy/bin/python.
+# The polykybd-render image has all three (MUSICPY defaults to its /opt/hostpy): docker run
+# ... --entrypoint bash polykybd-render render/promo_work/scripts/build_promo.sh, with
+# HOSTPY=/opt/hostpy/bin/python.
 set -euo pipefail
 : "${SC:?set SC to a scratch folder}"
+SC=$(realpath -m "$SC")                              # the script changes into render/ below
 REPO=$(pwd); W=$REPO/render/promo_work; S=$SC/story; D=$SC/desk
 OUT=$(realpath -m "${1:-$SC/promo.mp4}")
 HOSTPY=${HOSTPY:-../PolyKybdHost/.venv/bin/python}
-MUSICPY=${MUSICPY:-python3}
+MUSICPY=${MUSICPY:-$([ -x /opt/hostpy/bin/python ] && echo /opt/hostpy/bin/python || echo python3)}
 BLENDERPY=${BLENDERPY:-/opt/blender-4.1.1-linux-x64/4.1/python/bin/python3.11}
 mkdir -p $S/keys $S/sun_hi $D/slots
 [ -d $REPO/../PolyKybdHost ] && [ -d $REPO/../qmk_firmware ] || { echo "PolyKybdHost and qmk_firmware must sit beside PolyKybd" >&2; exit 1; }
@@ -56,9 +58,10 @@ echo "sharp tiles: ${TILES:-none}; night view: $NIGHT"
 PK_INTRO=2 PK_SKIP_LLD_CHECK=1 QT_QPA_PLATFORM=offscreen PYTHONPATH=../PolyKybdHost \
   $HOSTPY render/promo_prep.py $S/prep $S/board_L1.json
 cd render
-PK_FINALE=organ $MUSICPY audio/music/make_bed_sf.py $S/prep/sounds.json $SC/bedsf.wav 101.1 mix
+TOTAL=$($MUSICPY -c "import json; p = json.load(open('$S/prep/plan.json')); print(int(len(p['frames']) / p['fps'] * 10) / 10)")
+PK_FINALE=organ $MUSICPY audio/music/make_bed_sf.py $S/prep/sounds.json $SC/bedsf.wav $TOTAL mix
 PK_FINALE=organ $MUSICPY audio/music/make_bed_winter.py $S/prep/sounds.json \
-  audio/music/recordings/vivaldi_winter_mvt1_usaf_band.ogg $SC/bedsf.wav audio/music/bed.wav 101.1
+  audio/music/recordings/vivaldi_winter_mvt1_usaf_band.ogg $SC/bedsf.wav audio/music/bed.wav $TOTAL
 cd $REPO
 NF=$($BLENDERPY -c "import json; print(len(json.load(open('$S/prep/plan.json'))['frames']))")
 PK_HUD=0 PK_NIGHT_SS=$NSS PK_DAY_TILES="$TILES" PK_DAY_SS=1 PK_IDLE=$W/clips/idle_loop.mp4 \

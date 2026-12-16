@@ -916,7 +916,10 @@ def wav(path):
 
 def add(sig, t, pan=0.0, gain=1.0):
     s0 = int((t - T0) * SR)
-    if s0 < 0 or s0 >= len(L):
+    if s0 < 0:                                    # started before the excerpt (PK_RANGE): its tail
+        sig = sig[-s0:]
+        s0 = 0
+    if not len(sig) or s0 >= len(L):
         return
     n = min(len(sig), len(L) - s0)
     L[s0:s0 + n] += sig[:n] * gain * math.cos((pan + 1) * math.pi / 4)
