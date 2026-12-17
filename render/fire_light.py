@@ -227,10 +227,11 @@ class Screens:
             if lab in cells:
                 lit[m] = np.asarray(cells[lab], np.float32)[self.py[m], self.px[m]]
         p = self.down(lit * self.trans)
-        return p + 0.12 * box_blur(p, max(1, p.shape[1] // 400))
+        return p + float(os.environ.get("PK_SCREEN_GLOW", 0.12)) * box_blur(p, max(1, p.shape[1] // 400))
 
-    def light(self, cells):
-        return self.legends * self.status + self.paint(cells)[..., None] * self.rgb
+    def light(self, cells, gain=1.0):
+        """The screens' light; gain brightens the key screens and status panels alike."""
+        return gain * (self.legends * self.status + self.paint(cells)[..., None] * self.rgb)
 
 
 # the note keys of the MIDI layer (keymap _ML) at the default octave: C4..F5, as promo_prep.py
@@ -302,7 +303,7 @@ if __name__ == "__main__":
                 for lab, (ink, halo) in fx.by_label().items():
                     if lab in pic:
                         pic[lab] = (pic[lab] & ~halo) | ink
-            fl.legends_light = scr.light(pic)
+            fl.legends_light = scr.light(pic, float(os.environ.get("PK_SCREEN_GAIN", 1.0)))
         img = (fl.frame(t) * 255 + 0.5).astype(np.uint8)
         if crop:
             from PIL import Image
