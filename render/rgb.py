@@ -181,7 +181,10 @@ def glow(role, x0, x1, hues, strength):
         out = next(n for n in nt.nodes if n.type == "OUTPUT_MATERIAL")
         em = nt.nodes.new("ShaderNodeEmission")
         em.inputs["Strength"].default_value = strength
-        nt.links.new(_hue_colour(nt, x0, x1, hues), em.inputs["Color"])
+        if os.environ.get("PK_EMIT_WHITE"):
+            em.inputs["Color"].default_value = (1, 1, 1, 1)
+        else:
+            nt.links.new(_hue_colour(nt, x0, x1, hues), em.inputs["Color"])
         nt.links.new(em.outputs[0], out.inputs["Volume"])
 
 
@@ -267,6 +270,8 @@ def emitters(root, board, hues, strength, size=3.0, z=4.4):
     the caps in Cycles (image mean 5.9 against 30 here); the frame itself is
     hidden for these renders, because its frosted resin traps the light."""
     pos, cols = led_points(root, board, hues, z)
+    if os.environ.get("PK_EMIT_WHITE"):           # white: a compositor colours each key's light
+        cols = np.ones_like(cols)
     h = size / 2000
     for i, (p, c) in enumerate(zip(pos, cols)):
         me = bpy.data.meshes.new(f"led emitter {i}")

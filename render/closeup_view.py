@@ -674,6 +674,13 @@ if passes:                                         # a tuning page (studio light
     vl = sc.view_layers[0]                         # light, the cap sheen, the lit legends), each denoised,
     groups = ("studio", "floor", "sheen", "legends")   # as half-float EXRs, beside the combined image
     groups += tuple(o.lightgroup for o in sc.objects if o.name.startswith("fire ") and o.type == "LIGHT")
+    # the key LEDs (PK_EMIT squares) and the caps' glow in "leds", so a video can colour and
+    # flicker the backlight per key without a render per frame (PK_EMIT_WHITE renders it white)
+    _leds = [o for o in sc.objects if o.name.startswith("led emitter")
+             or (o.type == "MESH" and o.active_material and o.active_material.get("pk_role") == "keycap glass"
+                 and os.environ.get("PK_EMIT"))]
+    if _leds:
+        groups += ("leds",)
     for g_ in groups:
         if g_ not in vl.lightgroups:
             vl.lightgroups.add(name=g_)
@@ -682,6 +689,8 @@ if passes:                                         # a tuning page (studio light
             o.lightgroup = "sheen" if o.name == "cap sheen" else ("floor" if o.name == "cove light" else "studio")
         elif o.type == "MESH" and ("lit legends" in o.name or "status" in o.name.lower()):
             o.lightgroup = "legends"
+        elif o in _leds:
+            o.lightgroup = "leds"
     if sc.world:
         sc.world.lightgroup = "studio"
     vl.cycles.denoising_store_passes = True
