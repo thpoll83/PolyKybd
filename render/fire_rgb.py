@@ -12,15 +12,16 @@ the two grids after many steps.
 import sys
 
 COLS, ROWS = 16, 8
-COOL_BASE, COOL_RAND = 60, 40
+COOL_BASE, COOL_RAND = 56, 40
 SRC_MIN, SRC_RAND = 140, 100
-SPARK_ODDS, SPARK_HEAT = 48, 170
+SPARK_ODDS, SPARK_ROW, SPARK_HEAT, SPARK_STEPS, SPARK_COOL = 64, ROWS - 3, 210, 3, 22
 M32 = 0xFFFFFFFF
 
 
 class Fire:
     def __init__(self, seed):
         self.heat = [[0] * COLS for _ in range(ROWS)]
+        self.spark_col = self.spark_row = self.spark_heat = self.spark_tick = 0
         self.rng = seed & M32 or 0x2545F491
 
     def rand(self):
@@ -45,17 +46,32 @@ class Fire:
         for c in range(COLS):
             fresh = SRC_MIN + self.rand() % SRC_RAND
             src[c] = (src[c] + fresh) // 2
-        if self.rand() % SPARK_ODDS == 0:
-            x = self.rand()
-            r, c = 2 + x % 3, (x >> 8) % COLS
-            if h[r][c] < SPARK_HEAT:
-                h[r][c] = SPARK_HEAT
+        if self.spark_heat:
+            self.spark_tick += 1
+            if self.spark_tick >= SPARK_STEPS:
+                self.spark_tick = 0
+                if self.spark_row == 0 or self.spark_heat <= SPARK_COOL:
+                    self.spark_heat = 0
+                else:
+                    d = self.rand() % 4
+                    if d == 0 and self.spark_col > 0:
+                        self.spark_col -= 1
+                    if d == 1 and self.spark_col + 1 < COLS:
+                        self.spark_col += 1
+                    self.spark_row -= 1
+                    self.spark_heat -= SPARK_COOL
+        elif self.rand() % SPARK_ODDS == 0:
+            self.spark_col = (self.rand() >> 8) % COLS
+            self.spark_row, self.spark_heat, self.spark_tick = SPARK_ROW, SPARK_HEAT, 0
 
     def heat_at(self, x, y, y_max):
         c = min(COLS - 1, x * COLS // 224)
         y_max = y_max or 1
         r = min(ROWS - 1, y * ROWS // (y_max + 1))
-        return self.heat[r][c]
+        h = self.heat[r][c]
+        if self.spark_heat and (self.spark_row, self.spark_col) == (r, c) and self.spark_heat > h:
+            h = self.spark_heat
+        return h
 
 
 def fire_color(heat, val):

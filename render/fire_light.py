@@ -14,7 +14,7 @@ key; the light of one key's LED is found as a blob in the leds pass and matched 
 nearest g_led_config point of its half.
 
 Run with Blender's Python (it has OpenImageIO and PyOpenColorIO):
-    fire_light.py <passes dir> <out.mp4> [seconds] [fps]
+    fire_light.py <passes dir> <out.mp4> [seconds] [fps]   (PK_MAPS, PK_MIDI: see __main__)
 """
 import math
 import os
@@ -138,6 +138,7 @@ class FireLight:
             for _ in range(fire_rgb.ROWS * 2):
                 f.step()
         self.t_model = 0.0
+        self.legends_light = None   # the screens' light for the next frame (Screens.light); None: the pass
 
     def led_rgb(self, t):
         while self.t_model + self.step_s <= t:
@@ -150,23 +151,141 @@ class FireLight:
     def frame(self, t, rgb_on=1.0, fire_on=1.0, legends=1.0):
         cols = self.led_rgb(t) * rgb_on
         colour = np.tensordot(cols.T, self.w.astype(np.float32), axes=(1, 0)).transpose(1, 2, 0)
-        lin = (self.base + legends * self.p["legends"]
+        leg = self.legends_light if self.legends_light is not None else self.p["legends"]
+        lin = (self.base + legends * leg
                + self.p["fire0"] * (self.fire_gain * fire_on * self.flicker(t))
                + self.p["leds"] * colour * self.led_gain)
         return self.vt(lin)
 
 
+def box_blur(a, k):
+    """A (2k+1)-wide box blur of a 2D array, by cumulative sums."""
+    h, w = a.shape
+    c = np.cumsum(np.cumsum(np.pad(a, k + 1, mode="edge"), 0), 1)
+    n = 2 * k + 1
+    return (c[n:n + h, n:n + w] - c[:h, n:n + w] - c[n:n + h, :w] + c[:h, :w]) / (n * n)
+
+
+def atlas_cells(name):
+    """{label "row,col": 40x72 bool} of an exported screen atlas (textures/<name>.png/.json),
+    as promo_prep.py reads it."""
+    from PIL import Image
+    here = os.path.dirname(os.path.abspath(__file__))
+    import json
+    j = json.load(open(os.path.join(here, "textures", name + ".json"), encoding="utf-8"))
+    im = np.asarray(Image.open(os.path.join(here, "textures", name + ".png")).convert("L")) > 127
+    return {lab: im[y:y + 40, x:x + 72] for lab, (x, y) in j["keys"].items()}
+
+
+class Screens:
+    """The keycap screens painted per frame from closeup_view.py's PK_MAP=uv / id passes
+    (twice the view's size), in linear light: each key's 72x40 picture through the uv map,
+    times a colour fitted so that painting the atlas the passes were rendered with
+    reproduces their legends pass. The status panels keep the legends pass."""
+
+    def __init__(self, maps, legends, fit_atlas="promo/screens_layer1"):
+        import json
+        here = os.path.dirname(os.path.abspath(__file__))
+        sys.path.insert(0, here)
+        import keymatch
+        kle = os.environ.get("PK_KLE", os.path.join(here, "..", "..", "PolyKybdHost", "polyhost", "res",
+                                                    "polykybd-split72.json"))
+        cells = sorted(keymatch.code_atlas(json.load(open(os.path.join(here, "textures", "screens_layer0.json"),
+                                                          encoding="utf-8")), kle))
+        uv = np.asarray(oiio.ImageBuf(os.path.join(maps, "uv.exr")).get_pixels(oiio.FLOAT))[..., :3]
+        idm = np.asarray(oiio.ImageBuf(os.path.join(maps, "id.exr")).get_pixels(oiio.FLOAT))[..., :3]
+        H, W = legends.shape[:2]
+        self.ss = uv.shape[1] // W
+        seen = idm[..., 2] > 0.05
+        raw = np.floor(idm[..., 0] / np.maximum(idm[..., 2], 1e-6) * 128).astype(int)
+        self.px = np.clip(np.floor(uv[..., 0] / np.maximum(uv[..., 2], 1e-6) * 72), 0, 71).astype(np.int16)
+        self.py = np.clip(np.floor(uv[..., 1] / np.maximum(uv[..., 2], 1e-6) * 40), 0, 39).astype(np.int16)
+        self.trans = np.where(seen, uv[..., 2], 0).astype(np.float32)
+        self.masks = {}
+        for ci, lab in enumerate(cells):
+            m = seen & (raw == ci)
+            if m.any():
+                self.masks[lab] = m
+        st = (seen & (raw >= 126)).astype(np.float32)
+        self.status = self.down(st)[..., None]
+        self.legends = legends
+        ref = self.paint(atlas_cells(fit_atlas))
+        keys = (self.status[..., 0] < 0.01)
+        k = [(legends[..., c] * ref * keys).sum() / max((ref * ref * keys).sum(), 1e-9) for c in range(3)]
+        self.rgb = np.array(k, np.float32)
+
+    def down(self, a):
+        h, w = a.shape[0] // self.ss, a.shape[1] // self.ss
+        return a[:h * self.ss, :w * self.ss].reshape(h, self.ss, w, self.ss).mean((1, 3))
+
+    def paint(self, cells):
+        """Screen light (h, w) of {label: 40x72 bool or float}: the picture through the maps,
+        averaged down to the view, plus a faint glow."""
+        lit = np.zeros(self.trans.shape, np.float32)
+        for lab, m in self.masks.items():
+            if lab in cells:
+                lit[m] = np.asarray(cells[lab], np.float32)[self.py[m], self.px[m]]
+        p = self.down(lit * self.trans)
+        return p + 0.12 * box_blur(p, max(1, p.shape[1] // 400))
+
+    def light(self, cells):
+        return self.legends * self.status + self.paint(cells)[..., None] * self.rgb
+
+
+# the note keys of the MIDI layer (keymap _ML) at the default octave: C4..F5, as promo_prep.py
+MIDI_KEY = {60: "2,1", 61: "1,2", 62: "2,2", 63: "1,3", 64: "2,3", 65: "2,4", 66: "1,5", 67: "2,5",
+            68: "6,2", 69: "7,2", 70: "6,3", 71: "7,3", 72: "7,4", 73: "6,5", 74: "7,5", 75: "6,6",
+            76: "7,6", 77: "7,7"}
+
+
+def midi_presses(notes_json, hands=("upper",), top_only=True, min_s=0.12):
+    """[(t0, t1, key label)] of the played notes (perform_clair.py's notes list), each folded
+    into the default octave's C4..F5 keys; with top_only only the highest note of each onset
+    (the melody)."""
+    import json
+    notes = [n for n in json.load(open(notes_json))["notes"] if n["hand"] in hands]
+    if top_only:
+        by = {}
+        for n in notes:
+            k = round(n["t0"], 2)
+            if k not in by or n["note"] > by[k]["note"]:
+                by[k] = n
+        notes = sorted(by.values(), key=lambda n: n["t0"])
+    out = []
+    for n in notes:
+        p = n["note"]
+        while p > 77:
+            p -= 12
+        while p < 60:
+            p += 12
+        out.append((n["t0"], max(n["t1"], n["t0"] + min_s), MIDI_KEY[p]))
+    return out
+
+
 if __name__ == "__main__":
+    # fire_light.py <passes> <out.mp4> [seconds] [fps]; PK_MAPS=<uv/id dir> paints the screens,
+    # PK_MIDI=<clair_notes.json> shows the MIDI layer playing the melody
     passes, out = sys.argv[1], sys.argv[2]
     secs = float(sys.argv[3]) if len(sys.argv) > 3 else 8
     fps = int(sys.argv[4]) if len(sys.argv) > 4 else 30
-    fl = FireLight(passes, led_gain=float(os.environ.get("PK_LED_GAIN", 3.5)))
+    fl = FireLight(passes, led_gain=float(os.environ.get("PK_LED_GAIN", 4.0)))
+    scr, presses, cells = None, [], None
+    if os.environ.get("PK_MAPS"):
+        scr = Screens(os.environ["PK_MAPS"], fl.p["legends"])
+        print("screen colour", scr.rgb)
+    if os.environ.get("PK_MIDI"):
+        cells = atlas_cells("promo/screens_layer8")
+        presses = midi_presses(os.environ["PK_MIDI"])
     h, w = fl.base.shape[:2]
     ff = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24",
                            "-s", f"{w}x{h}", "-r", str(fps), "-i", "-", "-c:v", "libx264",
                            "-pix_fmt", "yuv420p", "-crf", "18", out], stdin=subprocess.PIPE)
     for n in range(int(secs * fps)):
-        ff.stdin.write((fl.frame(n / fps) * 255 + 0.5).astype(np.uint8).tobytes())
+        t = n / fps
+        if scr is not None and cells is not None:
+            down = {lab for t0, t1, lab in presses if t0 <= t < t1}
+            fl.legends_light = scr.light({lab: (~c if lab in down else c) for lab, c in cells.items()})
+        ff.stdin.write((fl.frame(t) * 255 + 0.5).astype(np.uint8).tobytes())
     ff.stdin.close()
     ff.wait()
     print(f"{out}: {int(secs * fps)} frames, {len(fl.pts)} keys matched")
