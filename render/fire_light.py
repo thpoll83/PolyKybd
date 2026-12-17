@@ -16,6 +16,7 @@ nearest g_led_config point of its half.
 Run with Blender's Python (it has OpenImageIO and PyOpenColorIO):
     fire_light.py <passes dir> <out.mp4> [seconds] [fps]   (PK_MAPS, PK_MIDI: see __main__)
 """
+import json
 import math
 import os
 import subprocess
@@ -276,7 +277,16 @@ if __name__ == "__main__":
     if os.environ.get("PK_MIDI"):
         cells = atlas_cells("promo/screens_layer8")
         presses = midi_presses(os.environ["PK_MIDI"])
+    fx, fx_t0 = None, float(os.environ.get("PK_FX_START", 0))
+    if os.environ.get("PK_FX"):                 # a screen effect (screen_fx_sim): snow, stars, ...
+        import screen_fx_sim
+        _name = os.environ["PK_FX"]
+        _spec = json.loads(_name) if _name.startswith("{") else screen_fx_sim.preset(_name)
+        fx = screen_fx_sim.ScreenFx(_spec, now_ms=4242)
+        fx_frames = 0
+        cells = cells or atlas_cells("promo/screens_layer1")
     h, w = fl.base.shape[:2]
+    crop = [int(v) for v in os.environ["PK_CROP"].split(",")] if os.environ.get("PK_CROP") else None
     ff = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24",
                            "-s", f"{w}x{h}", "-r", str(fps), "-i", "-", "-c:v", "libx264",
                            "-pix_fmt", "yuv420p", "-crf", "18", out], stdin=subprocess.PIPE)
@@ -284,8 +294,20 @@ if __name__ == "__main__":
         t = n / fps
         if scr is not None and cells is not None:
             down = {lab for t0, t1, lab in presses if t0 <= t < t1}
-            fl.legends_light = scr.light({lab: (~c if lab in down else c) for lab, c in cells.items()})
-        ff.stdin.write((fl.frame(t) * 255 + 0.5).astype(np.uint8).tobytes())
+            pic = {lab: (~c if lab in down else c) for lab, c in cells.items()}
+            if fx is not None and t >= fx_t0:
+                while fx_frames * fx.frame_ms / 1000 <= t - fx_t0:
+                    fx.step()
+                    fx_frames += 1
+                for lab, (ink, halo) in fx.by_label().items():
+                    if lab in pic:
+                        pic[lab] = (pic[lab] & ~halo) | ink
+            fl.legends_light = scr.light(pic)
+        img = (fl.frame(t) * 255 + 0.5).astype(np.uint8)
+        if crop:
+            from PIL import Image
+            img = np.asarray(Image.fromarray(img[crop[1]:crop[3], crop[0]:crop[2]]).resize((w, h), Image.LANCZOS))
+        ff.stdin.write(img.tobytes())
     ff.stdin.close()
     ff.wait()
     print(f"{out}: {int(secs * fps)} frames, {len(fl.pts)} keys matched")
