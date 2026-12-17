@@ -607,6 +607,32 @@ original recording: `ffmpeg -ss` before `-i` on the ogg read them about 45 ms la
 `promo_work/scripts/remix_sound.py` re-mixes the sound alone in about 2 minutes, for
 trying such timings on a finished video.
 
+### The second promo video ("a quiet evening")
+
+Two minutes by a fire on Christmas Eve, to Debussy's Clair de lune, with no captions. Every
+frame is computed from ONE render of the board (`promo2/scripts/final_view.sh`, 3840x2160,
+about 15 minutes on 4 CPUs) and the keyboard's own models:
+
+- `audio/music/make_bed_clair.sh`: bars 1-26 of the public-domain Mutopia score, played by
+  `perform_clair.py` (dynamics, pedal, rubato) on the MuseScore General piano, over a fire
+  made from noise (`fire_crackle.py`), 120 s.
+- `fire_light.py`: the light groups of the render (room, floor, fire, key LEDs in white,
+  screens) added per frame: the fire light flickers, each key's LED takes the colour of the
+  firmware's Fireplace RGB effect (`fire_rgb.py`, identical to qmk_firmware
+  `base/fire_plan.c` over 5000 steps), and the key screens and status panels are painted
+  through the uv/id maps; then AgX with the "Medium High Contrast" look, which matches
+  Blender's own PNG to 0.5 of 255.
+- `screen_fx_sim.py`: the firmware's screen effects (cmd 52) for the snow and the
+  fireworks, with the request from PolyKybdHost's own encoder.
+- `promo2/assets.py` (the host's venv): layer 1 at two legend sizes, the greeting macro
+  keys, the media keys as the layout editor draws them, the Fireplace status panel, the mark.
+- `promo2/scripts/rec_*`: the desktop clips on the `:5` desktop (Christmas Eve, 19:42): the
+  assistant's `screen_effect` call (xterm), the card typed by macros (Mousepad as the user
+  `poly`, so no root banner), and the host's real Settings dialog and layout editor driven
+  by the mouse.
+- `promo2_comp.py`: the six scenes; `PK_JOBS=4` builds four parts in parallel (about
+  3 s a frame at 3840) and joins them with the music.
+
 ## The bare PCB shot (pcb2blender)
 
 One split72 half as the fab delivers it, socket side up, for the docs' PCB
