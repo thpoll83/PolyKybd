@@ -519,6 +519,22 @@ if not RGB or RGB_STUDIO:                          # the studio set: floor, wind
         blk.objects.link(ob)
         if not os.environ.get("PK_WINDOW_SHOW"):
             ob.visible_camera = ob.visible_glossy = ob.visible_transmission = ob.visible_diffuse = False
+    # PK_FIRE="dx,dy,dz,watts,radius[;...]": a fireplace off the set, a warm sphere light at the
+    # target + (dx,dy,dz) m (PK_FIRE_RGB, default deep orange). Unlike a window sun it falls off
+    # across the board, so the near half glows and the far one stays dark. Not seen by the
+    # camera; seen in the cap tops. PK_PASSES puts each fire light in its own light group
+    # ("fire<k>"), so the video can flicker it without a render per frame.
+    for k_, fz in enumerate(f for f in os.environ.get("PK_FIRE", "").split(";") if f.strip()):
+        _q = [float(v) for v in fz.split(",")]
+        fl_ = bpy.data.lights.new(f"fire {k_}", "POINT")
+        fl_.energy, fl_.shadow_soft_size = _q[3], _q[4]
+        fl_.color = tuple(float(v) for v in os.environ.get("PK_FIRE_RGB", "1.0,0.42,0.12").split(","))
+        fo_ = bpy.data.objects.new(f"fire {k_}", fl_)
+        fo_.location = tgt.location + mathutils.Vector(_q[:3])
+        sc.collection.objects.link(fo_)
+        fo_.visible_camera = False
+        if hasattr(fo_, "lightgroup"):
+            fo_.lightgroup = f"fire{k_}"
     if os.environ.get("PK_COVE_ENERGY"):           # scale the floor's own light, so the suns' shadows on
         bpy.data.objects["cove light"].data.energy *= float(os.environ["PK_COVE_ENERGY"])   # it do not clip to white
     cl = os.environ.get("PK_COVE_LIGHT")           # "dx,dy,dz,size[,energy]": the floor's own light moved to
@@ -657,11 +673,12 @@ passes = os.environ.get("PK_PASSES")              # a directory: the light split
 if passes:                                         # a tuning page (studio lights and world, the floor's cove
     vl = sc.view_layers[0]                         # light, the cap sheen, the lit legends), each denoised,
     groups = ("studio", "floor", "sheen", "legends")   # as half-float EXRs, beside the combined image
+    groups += tuple(o.lightgroup for o in sc.objects if o.name.startswith("fire ") and o.type == "LIGHT")
     for g_ in groups:
         if g_ not in vl.lightgroups:
             vl.lightgroups.add(name=g_)
     for o in sc.objects:
-        if o.type == "LIGHT":
+        if o.type == "LIGHT" and not o.name.startswith("fire "):   # a fire light keeps its own group
             o.lightgroup = "sheen" if o.name == "cap sheen" else ("floor" if o.name == "cove light" else "studio")
         elif o.type == "MESH" and ("lit legends" in o.name or "status" in o.name.lower()):
             o.lightgroup = "legends"
