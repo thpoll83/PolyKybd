@@ -58,6 +58,10 @@ def blobs(leds, n_expect=72):
     """Centres (x, y) in pixels of the keys' LED light: the brightest local maxima of the
     blurred leds pass, at least a key pitch apart."""
     lum = leds.mean(2)
+    f = max(1, lum.shape[1] // 1280)            # find them on a <=1280 px copy, scale back
+    if f > 1:
+        lum = lum[:lum.shape[0] // f * f, :lum.shape[1] // f * f]
+        lum = lum.reshape(lum.shape[0] // f, f, lum.shape[1] // f, f).mean((1, 3))
     h, w = lum.shape
     k = max(3, w // 120)
     # a box blur by cumulative sums
@@ -72,7 +76,7 @@ def blobs(leds, n_expect=72):
             pts.append((x, y))
             if len(pts) == n_expect:
                 break
-    return np.array(pts, np.float32)
+    return (np.array(pts, np.float32) + 0.5) * f - 0.5
 
 
 def match_leds(pts, leds=fire_rgb.SPLIT72_LEDS):
@@ -101,13 +105,24 @@ def match_leds(pts, leds=fire_rgb.SPLIT72_LEDS):
     return out
 
 
-def key_weights(shape, pts, sigma):
-    """Per pixel, the normalised Gaussian weight of each key: (n, h, w), float16."""
+def key_weights(shape, pts, sigma, k=3):
+    """Per pixel, its k nearest keys and their normalised Gaussian weights:
+    (idx (k, h, w) int16, weight (k, h, w) float32). Row by row, so a 3840 view needs
+    no (72, h, w) array."""
     h, w = shape
-    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
-    ws = np.stack([np.exp(-((xx - x) ** 2 + (yy - y) ** 2) / (2 * sigma ** 2)) for x, y in pts])
-    ws /= ws.sum(0, keepdims=True) + 1e-6
-    return ws.astype(np.float16)
+    idx = np.empty((k, h, w), np.int16)
+    wt = np.empty((k, h, w), np.float32)
+    xx = np.arange(w, dtype=np.float32)
+    for y0 in range(0, h, 64):
+        ys = np.arange(y0, min(h, y0 + 64), dtype=np.float32)
+        d2 = ((xx[None, None, :] - pts[:, 0, None, None]) ** 2 +
+              (ys[None, :, None] - pts[:, 1, None, None]) ** 2)          # (n, rows, w)
+        near = np.argpartition(d2, k, axis=0)[:k]
+        g = np.exp(-np.take_along_axis(d2, near, 0) / (2 * sigma ** 2))
+        g /= g.sum(0, keepdims=True) + 1e-6
+        idx[:, y0:y0 + len(ys)] = near
+        wt[:, y0:y0 + len(ys)] = g
+    return idx, wt
 
 
 class Flicker:
@@ -129,7 +144,7 @@ class FireLight:
         self.pts = blobs(self.p["leds"])
         self.led_of = match_leds(self.pts)
         pitch = self.p["leds"].shape[1] / 26.0
-        self.w = key_weights(self.p["leds"].shape[:2], self.pts, 0.45 * pitch)
+        self.kidx, self.kw = key_weights(self.p["leds"].shape[:2], self.pts, 0.45 * pitch)
         self.vt = ViewTransform()
         self.flicker = Flicker()
         self.fire_gain, self.led_gain, self.val = fire_gain, led_gain, val
@@ -151,7 +166,7 @@ class FireLight:
 
     def frame(self, t, rgb_on=1.0, fire_on=1.0, legends=1.0):
         cols = self.led_rgb(t) * rgb_on
-        colour = np.tensordot(cols.T, self.w.astype(np.float32), axes=(1, 0)).transpose(1, 2, 0)
+        colour = sum(cols[self.kidx[j]] * self.kw[j][..., None] for j in range(self.kidx.shape[0]))
         leg = self.legends_light if self.legends_light is not None else self.p["legends"]
         lin = (self.base + legends * leg
                + self.p["fire0"] * (self.fire_gain * fire_on * self.flicker(t))
@@ -209,11 +224,34 @@ class Screens:
                 self.masks[lab] = m
         st = (seen & (raw >= 126)).astype(np.float32)
         self.status = self.down(st)[..., None]
+        # the status panels, 128x64 each: 126 the left half's, 127 the right's
+        self.smask = {side: seen & (raw == k) for k, side in ((126, "L"), (127, "R"))}
+        self.spx = np.clip(np.floor(uv[..., 0] / np.maximum(uv[..., 2], 1e-6) * 128), 0, 127).astype(np.int16)
+        self.spy = np.clip(np.floor(uv[..., 1] / np.maximum(uv[..., 2], 1e-6) * 64), 0, 63).astype(np.int16)
         self.legends = legends
         ref = self.paint(atlas_cells(fit_atlas))
         keys = (self.status[..., 0] < 0.01)
         k = [(legends[..., c] * ref * keys).sum() / max((ref * ref * keys).sum(), 1e-9) for c in range(3)]
         self.rgb = np.array(k, np.float32)
+        # the panels' own colour, fitted the same way against the status pictures the
+        # passes were rendered with (closeup_view PK_STATUS=_l1: v1's l1 en-US panels)
+        here = os.path.dirname(os.path.abspath(__file__))
+        from PIL import Image
+        fit_status = {side: np.asarray(Image.open(os.path.join(here, "textures", "promo", f"status_{n}_l1_en-US.png"))
+                                       .convert("L"), np.float32) / 255 for side, n in (("L", "left"), ("R", "right"))}
+        sref = self.paint_status(fit_status)
+        sk = self.status[..., 0] > 0.5
+        self.srgb = np.array([(legends[..., c] * sref * sk).sum() / max((sref * sref * sk).sum(), 1e-9)
+                              for c in range(3)], np.float32)
+
+    def paint_status(self, panels):
+        """Status light (h, w) of {"L"/"R": 64x128 picture 0..1}, as paint() does for keys."""
+        lit = np.zeros(self.trans.shape, np.float32)
+        for side, m in self.smask.items():
+            if side in panels:
+                lit[m] = np.asarray(panels[side], np.float32)[self.spy[m], self.spx[m]]
+        p = self.down(lit * self.trans)
+        return p + float(os.environ.get("PK_SCREEN_GLOW", 0.12)) * box_blur(p, max(1, p.shape[1] // 400))
 
     def down(self, a):
         h, w = a.shape[0] // self.ss, a.shape[1] // self.ss
@@ -229,9 +267,12 @@ class Screens:
         p = self.down(lit * self.trans)
         return p + float(os.environ.get("PK_SCREEN_GLOW", 0.12)) * box_blur(p, max(1, p.shape[1] // 400))
 
-    def light(self, cells, gain=1.0):
-        """The screens' light; gain brightens the key screens and status panels alike."""
-        return gain * (self.legends * self.status + self.paint(cells)[..., None] * self.rgb)
+    def light(self, cells, gain=1.0, status=None):
+        """The screens' light; gain brightens the key screens and status panels alike.
+        status: {"L"/"R": 64x128 picture} painted on the panels; None keeps the pass's."""
+        st = (self.legends * self.status if status is None
+              else self.paint_status(status)[..., None] * self.srgb)
+        return gain * (st + self.paint(cells)[..., None] * self.rgb)
 
 
 # the note keys of the MIDI layer (keymap _ML) at the default octave: C4..F5, as promo_prep.py
