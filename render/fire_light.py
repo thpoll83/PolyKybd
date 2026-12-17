@@ -160,7 +160,7 @@ if __name__ == "__main__":
     passes, out = sys.argv[1], sys.argv[2]
     secs = float(sys.argv[3]) if len(sys.argv) > 3 else 8
     fps = int(sys.argv[4]) if len(sys.argv) > 4 else 30
-    fl = FireLight(passes, led_gain=float(os.environ.get("PK_LED_GAIN", 6.0)))
+    fl = FireLight(passes, led_gain=float(os.environ.get("PK_LED_GAIN", 3.5)))
     h, w = fl.base.shape[:2]
     ff = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24",
                            "-s", f"{w}x{h}", "-r", str(fps), "-i", "-", "-c:v", "libx264",

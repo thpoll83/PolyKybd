@@ -12,8 +12,8 @@ the two grids after many steps.
 import sys
 
 COLS, ROWS = 16, 8
-COOL_BASE, COOL_RAND = 26, 28
-SRC_MIN, SRC_RAND = 150, 106
+COOL_BASE, COOL_RAND = 60, 40
+SRC_MIN, SRC_RAND = 140, 100
 SPARK_ODDS, SPARK_HEAT = 48, 170
 M32 = 0xFFFFFFFF
 
