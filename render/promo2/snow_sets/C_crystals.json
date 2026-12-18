@@ -1,0 +1,1 @@
+{"sprites":[["#"],["#"],[".#.","###",".#."],["#.#.#",".###.","#####",".###.","#.#.#"]],"count":6,"vy":0.75,"jitter":0.25,"drift":2,"period":28,"spawn":"anywhere","per_key":true,"scale":[1,1,1,2],"frame_ms":120,"halo":false}

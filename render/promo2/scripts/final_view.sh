@@ -5,6 +5,6 @@
 F=${1:?out dir}; shift; mkdir -p $F/M
 H=$(cd "$(dirname "$0")" && pwd)
 COMMON=(PK_WINDOW= "PK_FIRE=-0.7,-0.2,0.10,120,0.2" PK_LIGHT=0.06 PK_LIGHT_RGB=0.5,0.6,1.0 PK_RGB=18,40
-        PK_RGB_STUDIO=1 PK_EMIT=6 PK_GLOW=6 PK_EMIT_WHITE=1 "PK_TWIG=1.07,1.07,192,0.24" PK_CABLES=1 "$@")
+        PK_RGB_STUDIO=1 PK_EMIT=6 PK_GLOW=6 PK_EMIT_WHITE=1 "PK_TWIG=1.07,1.07,192,0.24" PK_CABLES=1 PK_CABLE_LOOP=0.06,0.0,0.006 "$@")
 $H/fire.sh $F/img.png 64 3840 "${COMMON[@]}" PK_PASSES=$F
 for m in uv id; do $H/fire.sh $F/M/$m.exr 1 1920 "${COMMON[@]}" PK_MAP=$m; done

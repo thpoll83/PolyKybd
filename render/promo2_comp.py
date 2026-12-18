@@ -92,7 +92,9 @@ class Promo:
         for lab, m in self.sc.masks.items():
             ys, xs = np.nonzero(m)
             self.cen[lab] = (xs.mean() / self.sc.ss / self.vw, ys.mean() / self.sc.ss / self.vh)
-        self.snow_spec = json.load(open(os.path.join(HERE, "promo2", "snow_spec.json")))
+        # PK_SNOW_SPEC: another spec file, or a host preset name (a preview of flake sets)
+        ss = os.environ.get("PK_SNOW_SPEC", os.path.join(HERE, "promo2", "snow_spec.json"))
+        self.snow_spec = json.load(open(ss)) if os.path.exists(ss) else SFX.preset(ss)
         # key travel: patches cut from the held-key renders (promo2/press_patches.py)
         pp = os.environ.get("PK_PRESSES")
         self.presses = None
@@ -199,7 +201,8 @@ class Promo:
         snow_t0 = 39.0                                 # the call lands while the chat shows
         if t < 55.0:                                   # 3: it snows
             u = (t - 40.5) / 14.5
-            cam = lerp_cam((0.5, 0.47, 1.15), self.around(["1,2", "2,3", "1,4", "2,1"], 2.2), ease(u * 1.3))
+            left = [f"{r},{c}" for r in range(4) for c in range(7)]    # the left half's main block
+            cam = lerp_cam((0.5, 0.47, 1.15), self.around(left, 2.8), ease(u * 1.3))
             return self.board(t, self.l1, self.st_l1, cam, fx=self.fx_at(snow, snow_t0, t))
         if t < 63.3:                                   # 4: Settings, Keycap Size (scrolled by 4.4 s)
             ct = t - 55.0

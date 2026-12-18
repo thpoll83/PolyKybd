@@ -193,7 +193,8 @@ if OTHER:
 bridge_cable.remove()
 if os.environ.get("PK_CABLES") and not OTHER:      # PK_CABLES=1 (both halves): the cables as in the
     _hv = [half("left"), half("right")]            # product photo (photo_view.py): the bridge loop in
-    _cb = bridge_cable.add(sc, _hv, depth=0.036, lean=0.004, toward=-1.0, spread=0.012, clear=0.022)
+    _bq = [float(v) for v in os.environ.get("PK_CABLE_LOOP", "0.036,0.012,0.022").split(",")]   # depth,spread,clear
+    _cb = bridge_cable.add(sc, _hv, depth=_bq[0], lean=0.004, toward=-1.0, spread=_bq[1], clear=_bq[2])
     print("bridge cable: closest to a case %.1f mm, %d of %d rings inside one" %
           ((lambda b: (b[0] * 1000, b[1], b[2]))(bridge_cable.clearance(_cb))))
     bridge_cable.add_host(sc, *_hv[0], end_y=0.62, drift=-0.24, turn=38.0)   # front, the host one back left
