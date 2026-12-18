@@ -32,8 +32,18 @@ def code_atlas(ref, kle_path):
     return cells
 
 
+def kle_sizes(path):
+    """{label: (w, h)} key sizes in U."""
+    return {k[0]: (k[3], k[4]) for k in _kle(path)}
+
+
 def kle_keys(path):
     """[(label, cx, cy)] key centres in U, KLE frame (y down), rotations applied."""
+    return [k[:3] for k in _kle(path)]
+
+
+def _kle(path):
+    """[(label, cx, cy, w, h)]: kle_keys plus each key's size in U."""
     rows = json.load(open(path, encoding="utf-8"))
     keys = []
     r = rx = ry = 0.0
@@ -60,7 +70,7 @@ def kle_keys(path):
             a = math.radians(r)
             dx, dy = cx - rx, cy - ry
             keys.append((item.split("\n")[0], rx + dx * math.cos(a) - dy * math.sin(a),
-                         ry + dx * math.sin(a) + dy * math.cos(a)))
+                         ry + dx * math.sin(a) + dy * math.cos(a), w, h))
             x += w
             w = h = 1.0
         y += 1

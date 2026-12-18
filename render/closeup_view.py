@@ -218,7 +218,9 @@ def press_key(label, depth_mm):
     """Push a key's moving stack (cap, stem, display, decal) down by depth_mm (eden_view.py's
     press, for a close-up): every vertex inside the cap's footprint no lower than the stack."""
     import numpy as np
+    import keymatch
     root_, x, y, r = key_place(label)
+    kw_, kh_ = keymatch.kle_sizes(screens.KLE).get(label, (1.0, 1.0))   # 1.25u/1.5u caps move whole
     inv = root_.matrix_world.inverted()
     sel, zmin = [], None
     for o in [o for o in root_.children_recursive if o.type == "MESH" and not o.hide_render]:
@@ -231,7 +233,7 @@ def press_key(label, depth_mm):
         a_ = math.radians(-r)
         u = d[:, 0] * math.cos(a_) - d[:, 1] * math.sin(a_)
         v = d[:, 0] * math.sin(a_) + d[:, 1] * math.cos(a_)
-        inside = (abs(u) < 19.05 / 2 - 0.4) & (abs(v) < 19.05 / 2 - 0.4)
+        inside = (abs(u) < 19.05 * kw_ / 2 - 0.4) & (abs(v) < 19.05 * kh_ / 2 - 0.4)
         if not inside.any():
             continue
         if o.active_material and o.active_material.get("pk_role") in (
@@ -257,7 +259,10 @@ def press_key(label, depth_mm):
 if os.environ.get("PK_PRESS"):                     # "row,col:mm[;...]": keys held down
     for _p in os.environ["PK_PRESS"].split(";"):
         _l, _mm = _p.split(":")
-        press_key(_l, float(_mm))
+        try:
+            press_key(_l, float(_mm))
+        except ValueError:                         # a label with no key cap (3,7: the encoder spot)
+            print("press", _l, "skipped: no key there")
 AIM = os.environ.get("PK_AIM_KEY")                 # "row,col": aim at that key's display instead (a close-up);
 if AIM:                                            # fx, fy then shift the aim by that many key pitches (19 mm)
     import numpy as np
