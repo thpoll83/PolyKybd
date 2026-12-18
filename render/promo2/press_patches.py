@@ -63,6 +63,16 @@ def build(base, base_maps, press_dir, out):
             m = np.clip((dd - a) / a, 0, 1)
             m = np.clip(F.box_blur(m, 4) * 3, 0, 1)
             m = np.clip(F.box_blur(m, 6) * 2, 0, 1)
+            # the whole cap, whatever the difference says: its top is dark in both renders,
+            # and a hole there lets the base frame's screen (at the old place) show through
+            ms = (slice(y0 * ss, y1 * ss), slice(x0 * ss, x1 * ss))
+            scr = ((b_idx[0][ms] & (b_idx[1][ms] == ci)) | (v_idx[0][ms] & (v_idx[1][ms] == ci)))
+            scr = scr.astype(np.float32)
+            if ss > 1:
+                scr = scr.reshape(scr.shape[0] // ss, ss, scr.shape[1] // ss, ss).mean((1, 3))
+            cap = np.clip(F.box_blur(scr, int(0.22 * pitch)) * 4, 0, 1)
+            m = np.maximum(m, cap)
+            m = np.clip(F.box_blur(m, 8) * 1.6, 0, 1)        # close the small holes left
             yy, xx = np.mgrid[0:y1 - y0, 0:x1 - x0]
             edge = np.minimum.reduce([yy, xx, y1 - y0 - 1 - yy, x1 - x0 - 1 - xx]).astype(np.float32)
             m *= np.clip(edge / 12.0, 0, 1)
