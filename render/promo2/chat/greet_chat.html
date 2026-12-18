@@ -1,0 +1,130 @@
+<!doctype html>
+<!-- The second promo's chat clip: a plain messenger on the Christmas Eve desktop, one
+     conversation per greeting macro. render_chat.js calls render(t) for every frame, so
+     the timing is exact; nothing here runs on its own clock. Not modelled on any real
+     messenger: a dark window, initials as avatars, rounded bubbles. -->
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  :root { --bg:#2a211b; --win:#1e2127; --side:#191b20; --line:#2c3038; --text:#e6e6e6; --dim:#8b919c;
+          --accent:#e0a050; --out:#8a5a2b; --in:#2b2f37; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { width: 1920px; height: 1080px; background: var(--bg); font-family: Inter, "DejaVu Sans", sans-serif;
+         color: var(--text); overflow: hidden; position: relative; }
+  .win { position: absolute; left: 230px; top: 90px; width: 1460px; height: 860px; background: var(--win);
+         border: 1px solid #444; box-shadow: 0 10px 40px rgba(0,0,0,.5); display: flex; flex-direction: column; }
+  .title { height: 30px; background: #e9e9e9; color: #333; font-size: 13px; display: flex; align-items: center;
+           justify-content: center; position: relative; font-weight: 600; }
+  .title .btns { position: absolute; right: 10px; top: 7px; font-size: 13px; color: #555; letter-spacing: 10px; }
+  .body { flex: 1; display: flex; min-height: 0; }
+  .side { width: 380px; background: var(--side); border-right: 1px solid var(--line); display: flex; flex-direction: column; }
+  .search { margin: 16px; height: 38px; border-radius: 19px; background: #24272e; color: var(--dim);
+            font-size: 15px; display: flex; align-items: center; padding-left: 18px; }
+  .contact { display: flex; align-items: center; padding: 12px 16px; gap: 14px; }
+  .contact.sel { background: #2a2e36; }
+  .av { width: 48px; height: 48px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+        font-weight: 700; font-size: 18px; color: #fff; flex: none; }
+  .cinfo { flex: 1; min-width: 0; }
+  .cname { font-size: 16px; font-weight: 600; display: flex; justify-content: space-between; }
+  .cname span { font-weight: 400; font-size: 13px; color: var(--dim); }
+  .cprev { font-size: 14px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 3px; }
+  .main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  .head { height: 74px; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 14px; padding: 0 24px; }
+  .head .av { width: 44px; height: 44px; }
+  .hname { font-size: 18px; font-weight: 600; }
+  .hstat { font-size: 13px; color: var(--dim); margin-top: 2px; }
+  .conv { flex: 1; padding: 24px 40px; display: flex; flex-direction: column; justify-content: flex-end; gap: 12px; }
+  .day { align-self: center; font-size: 13px; color: var(--dim); background: #24272e; padding: 5px 14px; border-radius: 12px; margin-bottom: 8px; }
+  .msg { max-width: 60%; padding: 11px 16px 9px; border-radius: 18px; font-size: 19px; line-height: 1.35; }
+  .msg .meta { font-size: 12px; color: rgba(255,255,255,.6); text-align: right; margin-top: 3px; }
+  .in { align-self: flex-start; background: var(--in); border-bottom-left-radius: 6px; }
+  .out { align-self: flex-end; background: var(--out); border-bottom-right-radius: 6px; }
+  .typing { align-self: flex-start; background: var(--in); border-radius: 18px; padding: 14px 18px; display: flex; gap: 6px; }
+  .typing i { width: 8px; height: 8px; border-radius: 50%; background: #9aa0aa; display: block; }
+  .input { height: 76px; border-top: 1px solid var(--line); display: flex; align-items: center; padding: 0 24px; gap: 16px; }
+  .field { flex: 1; height: 46px; border-radius: 23px; background: #24272e; display: flex; align-items: center;
+           padding: 0 22px; font-size: 18px; }
+  .field .ph { color: var(--dim); }
+  .caret { display: inline-block; width: 2px; height: 22px; background: var(--accent); margin-left: 1px; vertical-align: middle; }
+  .send { width: 46px; height: 46px; border-radius: 50%; background: var(--accent); display: flex; align-items: center;
+          justify-content: center; color: #1e2127; font-size: 20px; font-weight: 700; }
+  .panel { position: absolute; left: 0; bottom: 0; width: 1920px; height: 40px; background: #e4e4e4; color: #333;
+           display: flex; align-items: center; justify-content: space-between; padding: 0 16px; font-size: 13px; }
+  .panel .task { background: #d0d0d0; padding: 5px 12px; border-radius: 3px; }
+  .panel .clock { text-align: right; line-height: 1.15; }
+  .panel .clock b { font-size: 14px; }
+</style>
+</head>
+<body>
+<div class="win">
+  <div class="title">Messages<div class="btns">– ▫ ×</div></div>
+  <div class="body">
+    <div class="side"><div class="search">Search</div><div id="list"></div></div>
+    <div class="main">
+      <div class="head"><div class="av" id="hav"></div><div><div class="hname" id="hname"></div><div class="hstat" id="hstat">online</div></div></div>
+      <div class="conv" id="conv"></div>
+      <div class="input"><div class="field" id="field"></div><div class="send">➤</div></div>
+    </div>
+  </div>
+</div>
+<div class="panel"><div class="task">Messages</div><div class="clock"><b>19:44</b><br>Thu 24 December</div></div>
+<script>
+// one conversation per greeting macro, in the macro order (promo2/macro_keys.py)
+const PEOPLE = [
+  {name: "Grandma", col: "#b0573f", before: "The cookies are ready!", text: "Merry Christmas!",
+   reply: "Merry Christmas to you too! \u2665"},
+  {name: "Oma Lotte", col: "#4f7d5c", before: "Die Pl\u00e4tzchen sind fertig!", text: "Frohe Weihnachten!",
+   reply: "Danke, dir auch! \u2665"},
+  {name: "Abuela Carmen", col: "#9a6a2f", before: "\u00a1Ya est\u00e1n las galletas!", text: "Feliz Navidad!",
+   reply: "\u00a1Gracias, igualmente! \u2665"},
+  {name: "Nonna Rosa", col: "#7b4f8e", before: "I biscotti sono pronti!", text: "Buon Natale!",
+   reply: "Grazie, anche a te! \u2665"},
+  {name: "Mormor Ingrid", col: "#3f6c96", before: "Pepparkakorna \u00e4r klara!", text: "God Jul!",
+   reply: "Tack, detsamma! \u2665"},
+  {name: "Tante Els", col: "#a5483f", before: "De koekjes zijn klaar!", text: "Vrolijk kerstfeest!",
+   reply: "Dank je, jij ook! \u2665"},
+];
+const SEG = 2.3, T_TYPE = 0.15, CHAR = 0.03, T_TYPING = 1.25, T_REPLY = 1.8;
+const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+const initials = n => n.split(" ").map(w => w[0]).join("").slice(0, 2);
+
+function render(t) {
+  const k = Math.min(PEOPLE.length - 1, Math.floor(t / SEG));
+  const u = t - k * SEG;
+  const p = PEOPLE[k];
+  const typed = Math.max(0, Math.min(p.text.length, Math.floor((u - T_TYPE) / CHAR)));
+  const tSent = T_TYPE + p.text.length * CHAR + 0.1;
+  const sent = u >= tSent, read = u >= tSent + 0.3;
+  // the list: everyone greeted so far shows the greeting (or their reply) as the last line
+  let list = "";
+  PEOPLE.forEach((q, i) => {
+    let prev = q.before, time = "18:" + (12 + 7 * i);
+    if (i < k || (i === k && u >= T_REPLY)) { prev = q.reply; time = "19:44"; }
+    else if (i === k && sent) { prev = "You: " + q.text; time = "19:44"; }
+    list += `<div class="contact${i === k ? " sel" : ""}"><div class="av" style="background:${q.col}">${initials(q.name)}</div>` +
+            `<div class="cinfo"><div class="cname">${q.name}<span>${time}</span></div><div class="cprev">${esc(prev)}</div></div></div>`;
+  });
+  document.getElementById("list").innerHTML = list;
+  const hav = document.getElementById("hav");
+  hav.style.background = p.col; hav.textContent = initials(p.name);
+  document.getElementById("hname").textContent = p.name;
+  document.getElementById("hstat").textContent = (u >= T_TYPING && u < T_REPLY) ? "typing\u2026" : "online";
+  let conv = `<div class="day">Today</div><div class="msg in">${esc(p.before)}<div class="meta">18:${12 + 7 * k}</div></div>`;
+  if (sent) conv += `<div class="msg out">${esc(p.text)}<div class="meta">19:44 ${read ? "\u2713\u2713" : "\u2713"}</div></div>`;
+  if (u >= T_TYPING && u < T_REPLY) {
+    const ph = (u - T_TYPING) * 6;
+    conv += `<div class="typing">` + [0, 1, 2].map(j => `<i style="opacity:${0.35 + 0.65 * Math.max(0, Math.sin(ph - j))}"></i>`).join("") + `</div>`;
+  }
+  if (u >= T_REPLY) conv += `<div class="msg in">${esc(p.reply)}<div class="meta">19:44</div></div>`;
+  document.getElementById("conv").innerHTML = conv;
+  const caret = (Math.floor(u * 2) % 2 === 0 || (u > T_TYPE && !sent)) ? '<span class="caret"></span>' : "";
+  document.getElementById("field").innerHTML = sent || typed === 0
+    ? (sent ? caret : `<span class="ph">Write a message</span>`)
+    : esc(p.text.slice(0, typed)) + caret;
+}
+window.SEG = SEG; window.N = PEOPLE.length;
+render(0);
+</script>
+</body>
+</html>

@@ -396,11 +396,13 @@ def host_plug(root, board, ref="USB1"):
     return mathutils.Vector((mx, y0 + RELIEF_L - 0.3, zc)), mathutils.Vector((0, 1, 0))
 
 
-def add_host(sc, root, board, end_y=0.62, drift=-0.18, turn=30.0):
+def add_host(sc, root, board, end_y=0.62, drift=-0.18, turn=30.0, drop=0.03):
     """The host cable from root's USB1, back across the desk and out of frame
     (the frame's top edge meets the desk at about y = 0.4 m; the cove starts
     curving up at 0.7). One gentle arc to the left: it leaves the plug
-    straight back and ends `drift` m to the side, heading `turn` deg left."""
+    straight back and ends `drift` m to the side, heading `turn` deg left. drop: how
+    far (m) along the desk it takes to sink from the plug to the desk; a short drop
+    reads as a kink in a view from above."""
     for o in [o for o in bpy.data.objects if o.get("pk_host")]:
         bpy.data.objects.remove(o)
     bpy.context.view_layer.update()
@@ -418,8 +420,8 @@ def add_host(sc, root, board, end_y=0.62, drift=-0.18, turn=30.0):
     pts = _bezier([tuple(v) for v in c], 400)
     s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(pts[:, :2], axis=0), axis=1))])
     r = CABLE_R / 1000
-    k = np.clip(s / 0.03, 0, 1)
-    pts[:, 2] = r + (pa.z - r) * (1 - (3 * k ** 2 - 2 * k ** 3))
+    k = np.clip(s / drop, 0, 1)
+    pts[:, 2] = r + (pa.z - r) * (1 - k ** 3 * (10 - 15 * k + 6 * k * k))   # smootherstep
     o = _tube("host cable", pts, [r] * len(pts), _braid_material(), ring=20, v_scale=BRAID_MM / 1000)
     o["pk_host"] = True
     print(f"host cable: {s[-1] * 1000:.0f} mm on the desk plan, from z {pa.z * 1000:.1f} mm")

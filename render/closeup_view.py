@@ -197,7 +197,8 @@ if os.environ.get("PK_CABLES") and not OTHER:      # PK_CABLES=1 (both halves): 
     _cb = bridge_cable.add(sc, _hv, depth=_bq[0], lean=0.004, toward=-1.0, spread=_bq[1], clear=_bq[2])
     print("bridge cable: closest to a case %.1f mm, %d of %d rings inside one" %
           ((lambda b: (b[0] * 1000, b[1], b[2]))(bridge_cable.clearance(_cb))))
-    bridge_cable.add_host(sc, *_hv[0], end_y=0.62, drift=-0.24, turn=38.0)   # front, the host one back left
+    _hq = [float(v) for v in os.environ.get("PK_HOST_CABLE", "-0.24,38,0.03").split(",")]   # drift,turn,drop
+    bridge_cable.add_host(sc, *_hv[0], end_y=0.62, drift=_hq[0], turn=_hq[1], drop=_hq[2])  # the host one back left
 bpy.context.view_layer.update()
 ws = []                                            # the frame: the displays of the half (or both halves)
 for s_ in SIDES:

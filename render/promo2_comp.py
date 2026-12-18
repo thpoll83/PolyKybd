@@ -8,7 +8,8 @@ fireside render of the board, the keyboard's own models and four desktop clips.
 <view>     closeup_view.py PK_PASSES of the fireside look (look/final_view.sh): light groups
 <maps>     its PK_MAP uv / id passes
 <assets>   promo2/assets.py: legends at two sizes, macro keys, media keys, status panels, mark
-<clips>    promo2/scripts/rec_*: snow_chat, card_macros, legend_size, layout_editor (.mp4)
+<clips>    snow_chat, legend_size, macro_editor (promo2/scripts/rec_*) and greet_chat
+           (promo2/chat/render_chat.js), .mp4
 <notes>    audio/music/perform_clair.py's notes (the melody the MIDI layer plays)
 <bed>      audio/music/make_bed_clair.sh (Clair de lune and the fire, 120 s)
 PK_PRESSES=<npz>  promo2/press_patches.py's held-key patches: pressed keys go down
@@ -18,14 +19,14 @@ The scenes (seconds):
             key held down and inverted), the Fireplace RGB effect burns, the status panels
             say MIDI / Fireplace
     34-40.5 snow_chat: the assistant calls screen_effect
-    40.5-55 snow on every key (the call's spec, render/promo2/snow_spec.json), layer 1
-    55-63.3 legend_size: Settings > Keyboard > Keycap Size > Large
-    63.3-71.5 the legends grow from small to large
-    71.5-86.5 layout_editor: four media keys assigned in the real editor
-    86.5-92 the media keys on the board, Play pressed
-    92-96   the greeting macro keys on the number row, pressed one after another
-    96-107  card_macros: the card typed by them
-    107-109 the board, snowing
+    40.5-53 snow on every key (the call's spec, render/promo2/snow_spec.json), layer 1
+    53-61.3 legend_size: Settings > Keyboard > Keycap Size > Large
+    61.3-68.5 the legends grow from small to large
+    68.5-85 macro_editor: the six greeting macros go onto the number row in the real editor
+            (three as they happen, a dissolve, then all six done)
+    85-105.4 six times: the greeting key pressed on the board, then greet_chat sends that
+            greeting to a relative in their language (promo2/chat)
+    105.4-109 the board, snowing
     109-116 fireworks (the host's preset) for the new year
     116-118 the PolyKybd mark on Esc
     118-120 the end card: PolyKybd, polykybd.org
@@ -50,6 +51,9 @@ SCALE = float(os.environ.get("PK_SCALE", 1.0))
 W, H = int(1920 * SCALE) // 2 * 2, int(1080 * SCALE) // 2 * 2
 FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
 FONT_B = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+
+
+MACRO_KEYS = ["0,1", "0,2", "0,3", "0,4", "0,5", "0,6"]   # the greetings, promo2/macro_keys.py
 
 
 def ease(x):
@@ -199,45 +203,44 @@ class Promo:
             return self.clip("snow_chat", ct, box)
         snow = self.snow_spec
         snow_t0 = 39.0                                 # the call lands while the chat shows
-        if t < 55.0:                                   # 3: it snows
-            u = (t - 40.5) / 14.5
+        if t < 53.0:                                   # 3: it snows
+            u = (t - 40.5) / 12.5
             left = [f"{r},{c}" for r in range(4) for c in range(7)]    # the left half's main block
             cam = lerp_cam((0.5, 0.47, 1.15), self.around(left, 2.8), ease(u * 1.3))
             return self.board(t, self.l1, self.st_l1, cam, fx=self.fx_at(snow, snow_t0, t))
-        if t < 63.3:                                   # 4: Settings, Keycap Size (scrolled by 4.4 s)
-            ct = t - 55.0
+        if t < 61.3:                                   # 4: Settings, Keycap Size (scrolled by 4.4 s)
+            ct = t - 53.0
             return self.clip("legend_size", ct, zoom_box((600, 460, 1540, 860), ease((ct - 3.4) / 1.2), 1.5))
-        if t < 71.5:                                   # 5: the legends grow
-            cells = self.l1_big if t >= 64.5 else self.l1
+        if t < 68.5:                                   # 5: the legends grow
+            cells = self.l1_big if t >= 62.5 else self.l1
             cam = self.around(["1,2", "2,2", "1,3", "2,3", "1,4"], 2.3)
             return self.board(t, cells, self.st_l1, cam, fx=self.fx_at(snow, snow_t0, t))
-        if t < 86.5:                                   # 6: the layout editor
-            ct = t - 71.5
-            return self.clip("layout_editor", ct, zoom_box((110, 40, 1810, 1030), ease(ct / 1.0), 1.12))
-        big = {**self.l1_big, **self.media}
-        if t < 92.0:                                   # 7: the media keys on the board
-            cx, cy, _ = self.around(["5,1", "5,2", "5,3", "5,4"], 2.4)
-            cam = (cx, cy + 0.06, 2.4)            # the row and the one under it: the keys sit near the top
-            down = {"5,2"} if 88.5 <= t < 88.75 else set()
-            return self.board(t, big, self.st_l1, cam, fx=self.fx_at(snow, snow_t0, t), down=down)
-        if t < 96.0:                                   # 8: the greeting macro keys
-            cells = {**big, **self.macro}
-            order = ["0,1", "0,2", "0,3", "0,4", "0,5", "0,6"]
-            k = int((t - 92.4) / 0.55)
-            down = {order[k]} if 0 <= k < 6 and (t - 92.4) % 0.55 < 0.22 else set()
-            cam = self.around(order, 2.4)
-            return self.board(t, cells, self.st_l1, cam, fx=self.fx_at(snow, snow_t0, t), down=down)
-        if t < 107.0:                                  # 9: the card
-            ct = t - 96.0
-            return self.clip("card_macros", ct, zoom_box((410, 200, 1510, 870), ease(ct / 1.2), 1.35))
-        if t < 109.0:                                  # 10: the board, snowing
-            return self.board(t, {**big, **self.macro}, self.st_l1, (0.5, 0.47, 1.05), fx=self.fx_at(snow, snow_t0, t))
-        if t < 116.0:                                  # 11: fireworks
-            cells = {**big, **self.macro}
+        if t < 85.0:                                   # 6: the greetings go onto the number row
+            ct = t - 68.5                              # three assignments as they happen, then
+            box = zoom_box((110, 40, 1810, 1030), ease(ct / 1.0), 1.12)   # a cut to all six done
+            if ct < 14.0:
+                return self.clip("macro_editor", ct, box)
+            late = self.clip("macro_editor", 25.4 + (ct - 14.0), box)
+            if ct < 14.3:                              # a short dissolve over the cut
+                early = self.clip("macro_editor", ct, box)
+                return Image.blend(early, late, ease((ct - 14.0) / 0.3))
+            return late
+        cells = {**self.l1_big, **self.macro}
+        if t < 105.4:                                  # 7: each greeting key pressed, then sent
+            k, u = int((t - 85.0) // 3.4), (t - 85.0) % 3.4
+            key = MACRO_KEYS[k]
+            if u < 1.1:
+                cam = self.around(MACRO_KEYS, 2.4)
+                down = {key} if 0.3 <= u < 0.55 else set()
+                return self.board(t, cells, self.st_l1, cam, fx=self.fx_at(snow, snow_t0, t), down=down)
+            return self.clip("greet_chat", k * 2.3 + (u - 1.1), zoom_box((230, 90, 1690, 950), 1.0, 1.25))
+        if t < 109.0:                                  # 8: the board, snowing
+            return self.board(t, cells, self.st_l1, (0.5, 0.47, 1.05), fx=self.fx_at(snow, snow_t0, t))
+        if t < 116.0:                                  # 9: fireworks
             fx = self.fx_at(SFX.preset("fireworks"), 109.0, t)
             return self.board(t, cells, self.st_l1, (0.5, 0.47, 1.0 + 0.08 * ease((t - 109) / 7)), fx=fx)
-        if t < 118.0:                                  # 12: the mark on Esc
-            cells = {**big, **self.macro, "0,0": self.mark}
+        if t < 118.0:                                  # 10: the mark on Esc
+            cells = {**cells, "0,0": self.mark}
             cx, cy, _ = self.around(["0,0"], 3.0)
             img = self.board(t, cells, self.st_l1, (cx + 0.04, cy + 0.05, 3.0))
             return fade(img, 1.0 - ease((t - 117.3) / 0.7))

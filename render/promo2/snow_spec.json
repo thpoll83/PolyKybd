@@ -1,1 +1,1 @@
-{"sprites":[["#"],["#"],["##"],["#.#.#",".###.","##.##",".###.","#.#.#"]],"count":40,"vx":-1,"vy":2.5,"jitter":1,"drift":1,"period":12,"per_key":true,"halo":false,"frame_ms":120}
+{"sprites":[["#"],["#"],["##"],["#.#.#",".###.","##.##",".###.","#.#.#"]],"count":40,"vx":-0.5,"vy":1.25,"jitter":0.5,"drift":1,"period":12,"per_key":true,"halo":false,"frame_ms":120}
