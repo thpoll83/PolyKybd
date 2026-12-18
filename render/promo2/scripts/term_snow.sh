@@ -4,7 +4,7 @@
 clear; printf '\n  \e[1;38;5;111mAI assistant\e[0m  \e[38;5;245m· keyboard tools connected\e[0m\n\n'
 read -r -n 1 -s   # wait for the go
 printf '  \e[38;5;245m>\e[0m '
-for c in $(echo "Let it snow on my keyboard." | sed 's/./&\n/g' | sed 's/ /_/'); do [ "$c" = "_" ] && c=" "; printf '%s' "$c"; sleep 0.045; done
+for c in $(echo "Let it snow on my keyboard." | sed 's/./&\n/g' | sed 's/ /_/'); do [ "$c" = "_" ] && c=" "; printf '%s' "$c"; sleep 0.09; done
 printf '\n\n'; sleep 0.5
 printf '  \e[38;5;245m●\e[0m \e[1mscreen_effect\e[0m\e[38;5;245m(effect: "custom", seconds: 300,\e[0m\n'
 printf '  \e[38;5;245m    spec: { per_key: true, count: 6, vy: 1, drift: 2, scale: [2, 2, 2, 2],\e[0m\n'

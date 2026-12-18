@@ -23,7 +23,7 @@ def _sp():
     return SP
 
 
-def right_panel(layer=1, rgb=(20, 255, 100, 128, FIREPLACE, "Fireplace"), lang="en-US"):
+def right_panel(layer=1, rgb=(20, 255, 100, 200, FIREPLACE, "Fireplace"), lang="en-US"):
     SP = _sp()
     fonts = SP.load_fonts()
     real_s, first = SP.s, [True]

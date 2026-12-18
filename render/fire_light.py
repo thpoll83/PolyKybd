@@ -138,7 +138,7 @@ class Flicker:
 
 
 class FireLight:
-    def __init__(self, passes, fire_gain=1.0, led_gain=1.0, val=255, step_ms=None):
+    def __init__(self, passes, fire_gain=1.0, led_gain=1.0, val=255, step_ms=None, flicker_depth=0.22):
         self.p = {g: read(passes, "Combined_" + g) for g in ("studio", "floor", "fire0", "leds", "legends")}
         self.base = self.p["studio"] + self.p["floor"]
         self.pts = blobs(self.p["leds"])
@@ -146,7 +146,7 @@ class FireLight:
         pitch = self.p["leds"].shape[1] / 26.0
         self.kidx, self.kw = key_weights(self.p["leds"].shape[:2], self.pts, 0.45 * pitch)
         self.vt = ViewTransform()
-        self.flicker = Flicker()
+        self.flicker = Flicker(depth=flicker_depth)
         self.fire_gain, self.led_gain, self.val = fire_gain, led_gain, val
         self.step_s = (step_ms or fire_rgb.step_ms(128)) / 1000
         self.fires = (fire_rgb.Fire(11), fire_rgb.Fire(12 | 1 << 31))
@@ -164,14 +164,20 @@ class FireLight:
         cols = np.array(fire_rgb.led_colors(self.fires, self.val), np.float32) / 255
         return cols[self.led_of]                      # per blob
 
-    def frame(self, t, rgb_on=1.0, fire_on=1.0, legends=1.0):
+    def frame_lin(self, t, rgb_on=1.0, fire_on=1.0, legends=1.0):
+        """The frame in linear light, before the view transform. Keeps the terms a patch
+        needs (fire_term, colour) in self.last."""
         cols = self.led_rgb(t) * rgb_on
         colour = sum(cols[self.kidx[j]] * self.kw[j][..., None] for j in range(self.kidx.shape[0]))
         leg = self.legends_light if self.legends_light is not None else self.p["legends"]
-        lin = (self.base + legends * leg
-               + self.p["fire0"] * (self.fire_gain * fire_on * self.flicker(t))
-               + self.p["leds"] * colour * self.led_gain)
-        return self.vt(lin)
+        fire_term = self.fire_gain * fire_on * self.flicker(t)
+        self.last = {"colour": colour, "leg": leg, "fire": fire_term, "legends": legends}
+        return (self.base + legends * leg
+                + self.p["fire0"] * fire_term
+                + self.p["leds"] * colour * self.led_gain)
+
+    def frame(self, t, rgb_on=1.0, fire_on=1.0, legends=1.0):
+        return self.vt(self.frame_lin(t, rgb_on, fire_on, legends))
 
 
 def box_blur(a, k):
@@ -193,6 +199,35 @@ def atlas_cells(name):
     return {lab: im[y:y + 40, x:x + 72] for lab, (x, y) in j["keys"].items()}
 
 
+def screen_cells():
+    """The key labels in the order closeup_view.py numbers the screens in the PK_MAP=id pass
+    (index i: raw cell value i)."""
+    import json
+    here = os.path.dirname(os.path.abspath(__file__))
+    sys.path.insert(0, here)
+    import keymatch
+    kle = os.environ.get("PK_KLE", os.path.join(here, "..", "..", "PolyKybdHost", "polyhost", "res",
+                                                "polykybd-split72.json"))
+    return sorted(keymatch.code_atlas(json.load(open(os.path.join(here, "textures", "screens_layer0.json"),
+                                                     encoding="utf-8")), kle))
+
+
+def read_maps(maps):
+    """(uv, id) of a PK_MAP pass pair, each (2h, 2w, 3) float32."""
+    return (np.asarray(oiio.ImageBuf(os.path.join(maps, "uv.exr")).get_pixels(oiio.FLOAT))[..., :3],
+            np.asarray(oiio.ImageBuf(os.path.join(maps, "id.exr")).get_pixels(oiio.FLOAT))[..., :3])
+
+
+def screen_index(uv, idm):
+    """Per map pixel of a key screen: seen (bool), raw cell index (the screen_cells()
+    index; 126/127 the status panels), px (0..71), py (0..39) and the light it passes."""
+    seen = idm[..., 2] > 0.05
+    raw = np.floor(idm[..., 0] / np.maximum(idm[..., 2], 1e-6) * 128).astype(int)
+    px = np.clip(np.floor(uv[..., 0] / np.maximum(uv[..., 2], 1e-6) * 72), 0, 71).astype(np.int16)
+    py = np.clip(np.floor(uv[..., 1] / np.maximum(uv[..., 2], 1e-6) * 40), 0, 39).astype(np.int16)
+    return seen, raw, px, py, np.where(seen, uv[..., 2], 0).astype(np.float32)
+
+
 class Screens:
     """The keycap screens painted per frame from closeup_view.py's PK_MAP=uv / id passes
     (twice the view's size), in linear light: each key's 72x40 picture through the uv map,
@@ -200,23 +235,11 @@ class Screens:
     reproduces their legends pass. The status panels keep the legends pass."""
 
     def __init__(self, maps, legends, fit_atlas="promo/screens_layer1"):
-        import json
-        here = os.path.dirname(os.path.abspath(__file__))
-        sys.path.insert(0, here)
-        import keymatch
-        kle = os.environ.get("PK_KLE", os.path.join(here, "..", "..", "PolyKybdHost", "polyhost", "res",
-                                                    "polykybd-split72.json"))
-        cells = sorted(keymatch.code_atlas(json.load(open(os.path.join(here, "textures", "screens_layer0.json"),
-                                                          encoding="utf-8")), kle))
-        uv = np.asarray(oiio.ImageBuf(os.path.join(maps, "uv.exr")).get_pixels(oiio.FLOAT))[..., :3]
-        idm = np.asarray(oiio.ImageBuf(os.path.join(maps, "id.exr")).get_pixels(oiio.FLOAT))[..., :3]
+        cells = screen_cells()
+        uv, idm = read_maps(maps)
         H, W = legends.shape[:2]
         self.ss = uv.shape[1] // W
-        seen = idm[..., 2] > 0.05
-        raw = np.floor(idm[..., 0] / np.maximum(idm[..., 2], 1e-6) * 128).astype(int)
-        self.px = np.clip(np.floor(uv[..., 0] / np.maximum(uv[..., 2], 1e-6) * 72), 0, 71).astype(np.int16)
-        self.py = np.clip(np.floor(uv[..., 1] / np.maximum(uv[..., 2], 1e-6) * 40), 0, 39).astype(np.int16)
-        self.trans = np.where(seen, uv[..., 2], 0).astype(np.float32)
+        seen, raw, self.px, self.py, self.trans = screen_index(uv, idm)
         self.masks = {}
         for ci, lab in enumerate(cells):
             m = seen & (raw == ci)

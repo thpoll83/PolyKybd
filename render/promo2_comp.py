@@ -11,6 +11,7 @@ fireside render of the board, the keyboard's own models and four desktop clips.
 <clips>    promo2/scripts/rec_*: snow_chat, card_macros, legend_size, layout_editor (.mp4)
 <notes>    audio/music/perform_clair.py's notes (the melody the MIDI layer plays)
 <bed>      audio/music/make_bed_clair.sh (Clair de lune and the fire, 120 s)
+PK_PRESSES=<npz>  promo2/press_patches.py's held-key patches: pressed keys go down
 
 The scenes (seconds):
     0-34    the board by the fire on the MIDI layer: its keys play the melody (each played
@@ -57,7 +58,11 @@ def ease(x):
 
 class Promo:
     def __init__(self, view, maps, assets, clips, notes):
-        self.fl = F.FireLight(view, led_gain=float(os.environ.get("PK_LED_GAIN", 3.5)))
+        # the Fireplace effect at speed 200 (a step every 62 ms; the status panel's gauge
+        # says the same, promo2/status_panels.py) and the room's fire light flickering deeper
+        self.fl = F.FireLight(view, led_gain=float(os.environ.get("PK_LED_GAIN", 3.5)),
+                              step_ms=F.fire_rgb.step_ms(int(os.environ.get("PK_FIRE_SPEED", 200))),
+                              flicker_depth=float(os.environ.get("PK_FLICKER", 0.32)))
         self.sc = F.Screens(maps, self.fl.p["legends"])
         self.vh, self.vw = self.fl.base.shape[:2]
         self.gain = float(os.environ.get("PK_SCREEN_GAIN", 2.2))
@@ -79,7 +84,7 @@ class Promo:
             return np.asarray(Image.open(os.path.join(HERE, "textures", "promo", name)).convert("L"), np.float32) / 255
         self.st_l8 = {"L": png("status_left_l8.png"), "R": d["status_r_l8"].astype(np.float32) / 255}
         self.st_l1 = {"L": png("status_left_l1_en-US.png"), "R": d["status_r_l1"].astype(np.float32) / 255}
-        self.presses = F.midi_presses(notes)
+        self.notes = F.midi_presses(notes)
         self.clips = clips
         # key centres in view pixels, for framing
         self.cen = {}
@@ -87,6 +92,13 @@ class Promo:
             ys, xs = np.nonzero(m)
             self.cen[lab] = (xs.mean() / self.sc.ss / self.vw, ys.mean() / self.sc.ss / self.vh)
         self.snow_spec = json.load(open(os.path.join(HERE, "promo2", "snow_spec.json")))
+        # key travel: patches cut from the held-key renders (promo2/press_patches.py)
+        pp = os.environ.get("PK_PRESSES")
+        self.presses = None
+        if pp:
+            sys.path.insert(0, os.path.join(HERE, "promo2"))
+            import press_patches
+            self.presses = press_patches.Presses(pp)
 
     # -- framing -------------------------------------------------------------------
     def around(self, labels, z):
@@ -127,7 +139,10 @@ class Promo:
                 if lab in pic:
                     pic[lab] = (pic[lab] & ~halo) | ink
         self.fl.legends_light = self.sc.light(pic, self.gain, status=status)
-        img = Image.fromarray((self.fl.frame(t, rgb_on=rgb_on) * 255 + 0.5).astype(np.uint8))
+        lin = self.fl.frame_lin(t, rgb_on=rgb_on)
+        if down and self.presses is not None:
+            self.presses.apply(lin, self.fl, pic, down, self.gain, self.sc.rgb)
+        img = Image.fromarray((self.fl.vt(lin) * 255 + 0.5).astype(np.uint8))
         return self.crop(img, cam)
 
     # -- desktop clips ---------------------------------------------------------------
@@ -171,7 +186,7 @@ class Promo:
     # -- the timeline ----------------------------------------------------------------
     def frame(self, t):
         if t < 34.0:                                   # 1: the MIDI layer plays
-            down = {lab for t0, t1, lab in self.presses if t0 <= t < t1}
+            down = {lab for t0, t1, lab in self.notes if t0 <= t < t1}
             z = 1.0 + 0.22 * ease((t - 4.0) / 28.0)
             img = self.board(t, self.midi, self.st_l8, (0.5, 0.47, z), down=down)
             return fade(img, ease(t / 2.5))

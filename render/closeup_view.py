@@ -535,6 +535,16 @@ if not RGB or RGB_STUDIO:                          # the studio set: floor, wind
         fo_.visible_camera = False
         if hasattr(fo_, "lightgroup"):
             fo_.lightgroup = f"fire{k_}"
+    # PK_TWIG="u,v,turn_deg[,length_m[,seed]]": a fir twig lying on the desk (promo2/twig.py),
+    # its stem starting at image point (u,v) (0..1, from the bottom left), pointing turn_deg
+    # in the floor plane (0 = to the right)
+    for tw_ in (t for t in os.environ.get("PK_TWIG", "").split(";") if t.strip()):
+        _q = [float(v) for v in tw_.split(",")]
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "promo2"))
+        import twig as _twig
+        _b = floor_at(_q[0], _q[1])
+        _twig.build(bpy, (_b.x, _b.y), math.radians(_q[2]), _b.z,
+                    length=_q[3] if len(_q) > 3 else 0.30, seed=int(_q[4]) if len(_q) > 4 else 7)
     if os.environ.get("PK_COVE_ENERGY"):           # scale the floor's own light, so the suns' shadows on
         bpy.data.objects["cove light"].data.energy *= float(os.environ["PK_COVE_ENERGY"])   # it do not clip to white
     cl = os.environ.get("PK_COVE_LIGHT")           # "dx,dy,dz,size[,energy]": the floor's own light moved to

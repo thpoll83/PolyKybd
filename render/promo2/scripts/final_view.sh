@@ -1,10 +1,10 @@
 #!/bin/bash
 # the second promo's board view at 3840x2160 (about 15 min on 4 CPUs): light-group passes
 # for fire_light.py, then the uv/id screen maps (rendered at 1920, written at 3840)
-# usage: final_view.sh <out dir>
-F=${1:?out dir}; mkdir -p $F/M
+# usage: final_view.sh <out dir> [VAR=val ...]   (extra settings, e.g. PK_PRESS for a held-key view)
+F=${1:?out dir}; shift; mkdir -p $F/M
 H=$(cd "$(dirname "$0")" && pwd)
 COMMON=(PK_WINDOW= "PK_FIRE=-0.7,-0.2,0.10,120,0.2" PK_LIGHT=0.06 PK_LIGHT_RGB=0.5,0.6,1.0 PK_RGB=18,40
-        PK_RGB_STUDIO=1 PK_EMIT=6 PK_GLOW=6 PK_EMIT_WHITE=1)
+        PK_RGB_STUDIO=1 PK_EMIT=6 PK_GLOW=6 PK_EMIT_WHITE=1 "PK_TWIG=1.03,1.0,195,0.24" "$@")
 $H/fire.sh $F/img.png 64 3840 "${COMMON[@]}" PK_PASSES=$F
 for m in uv id; do $H/fire.sh $F/M/$m.exr 1 1920 "${COMMON[@]}" PK_MAP=$m; done
