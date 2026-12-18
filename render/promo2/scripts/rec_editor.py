@@ -1,4 +1,4 @@
-"""Records promo2 clip layout_editor (about 12 s): PolyKybdHost's real layout editor
+"""Records promo2 clip layout_editor (about 16 s): PolyKybdHost's real layout editor
 (KbLayoutDialog, built as tools/render_layout_editor.py builds it, with the firmware's
 own keymap) on the :5 desktop, in Preview mode. The mouse gives four keys of the right
 half's number row the media keys: previous, play/pause, next, mute. Each key's picture in
@@ -97,22 +97,25 @@ def main():
 
     cur = [960, 900]
 
-    def glide(x, y, secs=0.45):
-        x0, y0 = cur
-        n = max(2, int(secs * 60))
+    import random
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import human_mouse
+    rng = random.Random(5)
+
+    def glide(x, y):
+        """A hand's reach to (x, y): curved, slow at both ends, a small correction at the end
+        (human_mouse.py)."""
         t_end = time.time()
-        for k in range(1, n + 1):
-            f = k / n
-            f = f * f * (3 - 2 * f)
-            QCursor.setPos(int(x0 + (x - x0) * f), int(y0 + (y - y0) * f))
-            t_end += secs / n
+        for dt, px, py in human_mouse.samples(cur, (x, y), rng):
+            QCursor.setPos(int(round(px)), int(round(py)))
+            t_end += dt
             settle(max(0.0, t_end - time.time()))
         cur[:] = [x, y]
 
     QCursor.setPos(*cur)
     rec = subprocess.Popen(["ffmpeg", "-loglevel", "error", "-y", "-f", "x11grab", "-framerate", "30",
                             "-video_size", "1920x1080", "-draw_mouse", "1", "-i", os.environ.get("DISPLAY", ":5"),
-                            "-t", "14", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16",
+                            "-t", "16", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16",
                             "-pix_fmt", "yuv420p", out])
     t0 = time.time()
     settle(1.0)
@@ -120,13 +123,13 @@ def main():
     for label, name in EDITS:
         glide(*item_pos(key_item(label)))
         xdo("click", 1)
-        settle(0.4)
+        settle(0.3)
         glide(*button_pos(name))
         xdo("click", 1)
         log.append({"t": round(time.time() - t0, 2), "key": label, "keycode": name,
                     "value": dlg.keycode_browser.get_name_to_keycode_mapping()[name]})
-        settle(0.9)
-    settle(max(0.5, 13.5 - (time.time() - t0)))
+        settle(0.55)
+    settle(max(0.5, 15.5 - (time.time() - t0)))
     rec.wait()
     json.dump(log, open(os.path.splitext(out)[0] + ".json", "w"), indent=1)
     print(out, log)

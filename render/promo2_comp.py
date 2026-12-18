@@ -15,16 +15,17 @@ PK_PRESSES=<npz>  promo2/press_patches.py's held-key patches: pressed keys go do
 
 The scenes (seconds):
     0-34    the board by the fire on the MIDI layer: its keys play the melody (each played
-            key inverted), the Fireplace RGB effect burns, the status panels say MIDI / Fireplace
+            key held down and inverted), the Fireplace RGB effect burns, the status panels
+            say MIDI / Fireplace
     34-40.5 snow_chat: the assistant calls screen_effect
-    40.5-56 snow on every key (the call's spec, render/promo2/snow_spec.json), layer 1
-    56-60   the greeting macro keys on the number row, pressed one after another
-    60-71   card_macros: the card typed by them
-    71-74   the board, snowing
-    74-81   legend_size: Settings > Keyboard > Keycap Size > Large
-    81-90   the legends grow from small to large
-    90-103  layout_editor: four media keys assigned in the real editor
-    103-109 the media keys on the board
+    40.5-55 snow on every key (the call's spec, render/promo2/snow_spec.json), layer 1
+    55-63.3 legend_size: Settings > Keyboard > Keycap Size > Large
+    63.3-71.5 the legends grow from small to large
+    71.5-86.5 layout_editor: four media keys assigned in the real editor
+    86.5-92 the media keys on the board, Play pressed
+    92-96   the greeting macro keys on the number row, pressed one after another
+    96-107  card_macros: the card typed by them
+    107-109 the board, snowing
     109-116 fireworks (the host's preset) for the new year
     116-118 the PolyKybd mark on Esc
     118-120 the end card: PolyKybd, polykybd.org
@@ -196,44 +197,44 @@ class Promo:
             return self.clip("snow_chat", ct, box)
         snow = self.snow_spec
         snow_t0 = 39.0                                 # the call lands while the chat shows
-        if t < 56.0:                                   # 3: it snows
-            u = (t - 40.5) / 15.5
+        if t < 55.0:                                   # 3: it snows
+            u = (t - 40.5) / 14.5
             cam = lerp_cam((0.5, 0.47, 1.15), self.around(["1,2", "2,3", "1,4", "2,1"], 2.2), ease(u * 1.3))
             return self.board(t, self.l1, self.st_l1, cam, fx=self.fx_at(snow, snow_t0, t))
-        if t < 60.0:                                   # 4: the greeting macro keys
-            cells = {**self.l1, **self.macro}
-            order = ["0,1", "0,2", "0,3", "0,4", "0,5", "0,6"]
-            k = int((t - 56.4) / 0.55)
-            down = {order[k]} if 0 <= k < 6 and (t - 56.4) % 0.55 < 0.22 else set()
-            cam = self.around(order, 2.4)
-            return self.board(t, cells, self.st_l1, cam, fx=self.fx_at(snow, snow_t0, t), down=down)
-        if t < 71.0:                                   # 5: the card
-            ct = t - 60.0
-            return self.clip("card_macros", ct, zoom_box((410, 200, 1510, 870), ease(ct / 1.2), 1.35))
-        if t < 74.0:                                   # 6: the board, snowing
-            return self.board(t, self.l1, self.st_l1, (0.5, 0.47, 1.05), fx=self.fx_at(snow, snow_t0, t))
-        if t < 81.0:                                   # 7: Settings, Keycap Size
-            ct = t - 74.0
-            return self.clip("legend_size", ct, zoom_box((600, 560, 1540, 900), ease((ct - 2.0) / 1.2), 1.5))
-        if t < 90.0:                                   # 8: the legends grow
-            cells = self.l1_big if t >= 82.2 else self.l1
+        if t < 63.3:                                   # 4: Settings, Keycap Size (scrolled by 4.4 s)
+            ct = t - 55.0
+            return self.clip("legend_size", ct, zoom_box((600, 460, 1540, 860), ease((ct - 3.4) / 1.2), 1.5))
+        if t < 71.5:                                   # 5: the legends grow
+            cells = self.l1_big if t >= 64.5 else self.l1
             cam = self.around(["1,2", "2,2", "1,3", "2,3", "1,4"], 2.3)
             return self.board(t, cells, self.st_l1, cam, fx=self.fx_at(snow, snow_t0, t))
-        if t < 103.0:                                  # 9: the layout editor
-            ct = t - 90.0
+        if t < 86.5:                                   # 6: the layout editor
+            ct = t - 71.5
             return self.clip("layout_editor", ct, zoom_box((110, 40, 1810, 1030), ease(ct / 1.0), 1.12))
-        if t < 109.0:                                  # 10: the media keys on the board
-            cells = {**self.l1_big, **self.media}
+        big = {**self.l1_big, **self.media}
+        if t < 92.0:                                   # 7: the media keys on the board
             cx, cy, _ = self.around(["5,1", "5,2", "5,3", "5,4"], 2.4)
             cam = (cx, cy + 0.06, 2.4)            # the row and the one under it: the keys sit near the top
-            down = {"5,2"} if 105.0 <= t < 105.25 else set()
+            down = {"5,2"} if 88.5 <= t < 88.75 else set()
+            return self.board(t, big, self.st_l1, cam, fx=self.fx_at(snow, snow_t0, t), down=down)
+        if t < 96.0:                                   # 8: the greeting macro keys
+            cells = {**big, **self.macro}
+            order = ["0,1", "0,2", "0,3", "0,4", "0,5", "0,6"]
+            k = int((t - 92.4) / 0.55)
+            down = {order[k]} if 0 <= k < 6 and (t - 92.4) % 0.55 < 0.22 else set()
+            cam = self.around(order, 2.4)
             return self.board(t, cells, self.st_l1, cam, fx=self.fx_at(snow, snow_t0, t), down=down)
+        if t < 107.0:                                  # 9: the card
+            ct = t - 96.0
+            return self.clip("card_macros", ct, zoom_box((410, 200, 1510, 870), ease(ct / 1.2), 1.35))
+        if t < 109.0:                                  # 10: the board, snowing
+            return self.board(t, {**big, **self.macro}, self.st_l1, (0.5, 0.47, 1.05), fx=self.fx_at(snow, snow_t0, t))
         if t < 116.0:                                  # 11: fireworks
-            cells = {**self.l1_big, **self.media}
+            cells = {**big, **self.macro}
             fx = self.fx_at(SFX.preset("fireworks"), 109.0, t)
             return self.board(t, cells, self.st_l1, (0.5, 0.47, 1.0 + 0.08 * ease((t - 109) / 7)), fx=fx)
         if t < 118.0:                                  # 12: the mark on Esc
-            cells = {**self.l1_big, **self.media, "0,0": self.mark}
+            cells = {**big, **self.macro, "0,0": self.mark}
             cx, cy, _ = self.around(["0,0"], 3.0)
             img = self.board(t, cells, self.st_l1, (cx + 0.04, cy + 0.05, 3.0))
             return fade(img, 1.0 - ease((t - 117.3) / 0.7))

@@ -1,4 +1,4 @@
-"""Records promo2 clip legend_size (about 7 s): PolyKybdHost's real Settings dialog on
+"""Records promo2 clip legend_size (about 9 s): PolyKybdHost's real Settings dialog on
 the :5 desktop. The mouse opens Keyboard, picks Large under Keycap Size and clicks OK,
 as the docs' Legend Size page describes (tray menu > Settings > Keyboard > Keycap Size).
 
@@ -48,15 +48,18 @@ def main():
 
     cur = [1500, 950]
 
-    def glide(x, y, secs=0.5):
-        x0, y0 = cur
-        n = max(2, int(secs * 60))
+    import random
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import human_mouse
+    rng = random.Random(5)
+
+    def glide(x, y):
+        """A hand's reach to (x, y): curved, slow at both ends, a small correction at the end
+        (human_mouse.py)."""
         t_end = time.time()
-        for k in range(1, n + 1):
-            f = k / n
-            f = f * f * (3 - 2 * f)
-            QCursor.setPos(int(x0 + (x - x0) * f), int(y0 + (y - y0) * f))
-            t_end += secs / n
+        for dt, px, py in human_mouse.samples(cur, (x, y), rng):
+            QCursor.setPos(int(round(px)), int(round(py)))
+            t_end += dt
             settle(max(0.0, t_end - time.time()))
         cur[:] = [x, y]
 
@@ -67,7 +70,7 @@ def main():
     QCursor.setPos(*cur)
     rec = subprocess.Popen(["ffmpeg", "-loglevel", "error", "-y", "-f", "x11grab", "-framerate", "30",
                             "-video_size", "1920x1080", "-draw_mouse", "1", "-i", os.environ.get("DISPLAY", ":5"),
-                            "-t", "7.5", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16",
+                            "-t", "9", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16",
                             "-pix_fmt", "yuv420p", out])
     t0 = time.time()
     log = {}
@@ -82,21 +85,39 @@ def main():
     large = next(b for b in dlg.findChildren(QToolButton)
                  if b.isVisible() and b.text().replace("\n", " ").strip() == "Large")
     area = next(a for a in dlg.findChildren(QScrollArea) if a.widget() and a.widget().isAncestorOf(large))
-    area.ensureWidgetVisible(large, 0, 160)   # the Keycaps group, scrolled up into view
-    settle(0.5)
+    # the Keycaps group, scrolled up into view the way a hand does it: the pointer moves
+    # into the page, the wheel turns a few notches, each notch an eased step
+    bar = area.verticalScrollBar()
+    v0 = bar.value()
+    area.ensureWidgetVisible(large, 0, 160)
+    v1 = bar.value()
+    bar.setValue(v0)
+    settle(0.05)
+    c = area.viewport().mapToGlobal(area.viewport().rect().center())
+    glide(c.x() + 120, c.y() + 60)
+    notches = max(1, round((v1 - v0) / 120))
+    for k in range(notches):
+        a, b = v0 + (v1 - v0) * k / notches, v0 + (v1 - v0) * (k + 1) / notches
+        for j in range(1, 7):
+            f = j / 6
+            bar.setValue(int(a + (b - a) * (1 - (1 - f) ** 3)))
+            settle(1 / 60)
+        settle(rng.uniform(0.04, 0.09))
+    log["scrolled"] = round(time.time() - t0, 2)
+    settle(0.35)
     g = large.mapToGlobal(QPoint(large.width() // 2, large.height() // 2))
-    glide(g.x(), g.y(), 0.6)
+    glide(g.x(), g.y())
     click()
     log["large"] = round(time.time() - t0, 2)
     settle(0.9)
     ok = next(bb.button(QDialogButtonBox.Ok) for bb in dlg.findChildren(QDialogButtonBox)
               if bb.button(QDialogButtonBox.Ok) is not None)
     g = ok.mapToGlobal(QPoint(ok.width() // 2, ok.height() // 2))
-    glide(g.x(), g.y(), 0.5)
+    glide(g.x(), g.y())
     log["ok"] = round(time.time() - t0, 2)
     # not clicked: OK would close the dialog and write the setting to a keyboard that
     # is not there; the clip ends on the pointer over OK, the board takes it from there
-    settle(max(0.3, 7.2 - (time.time() - t0)))
+    settle(max(0.3, 8.7 - (time.time() - t0)))
     rec.wait()
     json.dump(log, open(os.path.splitext(out)[0] + ".json", "w"))
     print(out, log)
