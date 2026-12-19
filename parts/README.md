@@ -28,7 +28,7 @@ parts/
 | Keycap stems | `export/keycap_stem/keycap_stem_revAlpha_{1U,1U25}_{R1..R5,S1,S,S5}_10p.stl` | one file per plate in `keycap_stem/variants/`, over the shared `keycap_stem/keycap_stem.scad` |
 | Keycap stems, **moulded** (not printed) | B-Rep STEP `export/keycap_stem/stem_S_{1U,1U25}.step` + the A3 drawing `stem_S_{1U,1U25}_drawing.svg` | the same `keycap_stem.scad`, re-authored by `keycap_stem/step/` |
 | Status display holder | `export/display_holder/display_holder_r1.stl`, or `display_holder_dummy_r1.stl` to blank the cut-out | `display_holder/display_holder.scad` |
-| Cirque trackpad insert | `export/cirque_insert/cirque23_slim_insert_r8.stl` (23 mm), `cirque23_insert_high_r1.stl` (raised); 35 mm is experimental | `cirque_insert/*.scad` |
+| Cirque trackpad insert | `export/cirque_insert/cirque23_slim_insert_r8.stl` (23 mm), `cirque23_insert_high_r1.stl` (raised), `cirque35_insert_r3_4p.stl` (35 mm) | `cirque_insert/*.scad` |
 | Cover insert | `export/cover_insert/cover_insert_r3_10p.stl` | `cover_insert/cover_insert.scad` |
 | Rotary encoder insert | `export/rotary_enc_insert/rotary_enc_insert_r1.stl` | `rotary_enc_insert/rotary_enc_insert.scad` |
 | Tenting legs | `export/legs/legs_r2_8p.stl` (8 legs, 4 mirrored pairs at 29 mm pitch, 119 × 39 × 3.8 mm) | `legs/legs.scad` (`connected_8p()`) |
