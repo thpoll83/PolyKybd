@@ -49,6 +49,15 @@
   .caret { display: inline-block; width: 2px; height: 22px; background: var(--accent); margin-left: 1px; vertical-align: middle; }
   .send { width: 46px; height: 46px; border-radius: 50%; background: var(--accent); display: flex; align-items: center;
           justify-content: center; color: #1e2127; font-size: 20px; font-weight: 700; }
+  /* compact (?compact): a small window for the split screen, shown near full size over the board */
+  body.compact .win { left: 410px; top: 90px; width: 1100px; height: 500px; }
+  body.compact .side { width: 290px; }
+  body.compact .search { display: none; }
+  body.compact .contact { padding: 8px 14px; }
+  body.compact .av { width: 40px; height: 40px; font-size: 16px; }
+  body.compact .conv { padding: 14px 28px; gap: 10px; }
+  body.compact .head { height: 64px; }
+  body.compact .input { height: 70px; }
   .panel { position: absolute; left: 0; bottom: 0; width: 1920px; height: 40px; background: #e4e4e4; color: #333;
            display: flex; align-items: center; justify-content: space-between; padding: 0 16px; font-size: 13px; }
   .panel .task { background: #d0d0d0; padding: 5px 12px; border-radius: 3px; }
@@ -124,6 +133,7 @@ function render(t) {
     : esc(p.text.slice(0, typed)) + caret;
 }
 window.SEG = SEG; window.N = PEOPLE.length;
+if (location.search.includes("compact")) document.body.classList.add("compact");
 render(0);
 </script>
 </body>

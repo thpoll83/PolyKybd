@@ -1,6 +1,6 @@
 // Renders promo2 clip greet_chat: greet_chat.html at 1920x1080, 30 fps, frame by frame
 // (render(t) sets the page for time t), piped into ffmpeg.
-//     node render_chat.js <out.mp4>
+//     node render_chat.js <out.mp4> [compact]   (compact: the split-screen window, 1100x500 at 410,90)
 const { chromium } = require("playwright");
 const { spawn } = require("child_process");
 const path = require("path");
@@ -9,7 +9,7 @@ const path = require("path");
   const out = process.argv[2];
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
-  await page.goto("file://" + path.join(__dirname, "greet_chat.html"));
+  await page.goto("file://" + path.join(__dirname, "greet_chat.html") + (process.argv[3] === "compact" ? "?compact" : ""));
   await page.evaluate(() => document.fonts.ready);
   const total = await page.evaluate(() => window.SEG * window.N);
   const ff = spawn("ffmpeg", ["-v", "error", "-y", "-f", "image2pipe", "-framerate", "30", "-i", "-",

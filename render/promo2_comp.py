@@ -9,7 +9,7 @@ fireside render of the board, the keyboard's own models and four desktop clips.
 <maps>     its PK_MAP uv / id passes
 <assets>   promo2/assets.py: legends at two sizes, macro keys, media keys, status panels, mark
 <clips>    snow_chat, legend_size, macro_editor (promo2/scripts/rec_*) and greet_chat
-           (promo2/chat/render_chat.js), .mp4
+           (promo2/chat/render_chat.js ... compact), .mp4
 <notes>    audio/music/perform_clair.py's notes (the melody the MIDI layer plays)
 <bed>      audio/music/make_bed_clair.sh (Clair de lune and the fire, 120 s)
 PK_PRESSES=<npz>  promo2/press_patches.py's held-key patches: pressed keys go down
@@ -24,8 +24,9 @@ The scenes (seconds):
     61.3-68.5 the legends grow from small to large
     68.5-85 macro_editor: the six greeting macros go onto the number row in the real editor
             (three as they happen, a dissolve, then all six done)
-    85-105.4 six times: the greeting key pressed on the board, then greet_chat sends that
-            greeting to a relative in their language (promo2/chat)
+    85-105.4 the board with the greeting keys; each is pressed in turn and greet_chat, over
+            the top of the frame, sends that greeting to a relative in their language
+            (promo2/chat)
     105.4-109 the board, snowing
     109-116 fireworks (the host's preset) for the new year
     116-118 the PolyKybd mark on Esc
@@ -153,7 +154,7 @@ class Promo:
         return self.crop(img, cam)
 
     # -- desktop clips ---------------------------------------------------------------
-    def clip(self, name, ct, box=None):
+    def clip(self, name, ct, box=None, size=None):
         """Frame of clip `name` at its own time ct, optionally zoomed to box (x0, y0, x1, y1)
         in its 1920x1080 pixels."""
         path = os.path.join(self.clips, name + ".mp4")
@@ -176,7 +177,7 @@ class Promo:
         self._clip = cache
         img = Image.fromarray(cache[3])
         b = box or (0, 0, 1920, 1080)
-        return img.resize((W, H), Image.LANCZOS, box=b)
+        return img.resize(size or (W, H), Image.LANCZOS, box=b)
 
     # -- the end card ----------------------------------------------------------------
     def end_card(self, t):
@@ -189,6 +190,30 @@ class Promo:
             w_ = d.textlength(text, font=f)
             d.text(((W - w_) / 2, H * y), text, font=f, fill=tuple(int(c * a) for c in (236, 226, 210)))
         return img
+
+    # -- the chat above the board ----------------------------------------------------
+    @property
+    def chat_size(self):
+        h = int(H * 0.44)                      # the compact chat window, 1100 x 500
+        return (int(h * 1100 / 500), h)
+
+    def overlay(self, img, win, a):
+        """win (the chat window) over the top of img at opacity a, centred, with a soft
+        shadow, so the board stays in view beneath it."""
+        if a <= 0:
+            return img
+        w, h = win.size
+        x, y = (W - w) // 2, int(H * 0.035)
+        sh = getattr(self, "_shadow", None)
+        if sh is None or sh.size != (W, H):
+            m = Image.new("L", (W, H), 0)
+            ImageDraw.Draw(m).rounded_rectangle((x - 6, y + 4, x + w + 6, y + h + 14), radius=int(18 * SCALE),
+                                                fill=170)
+            sh = self._shadow = m.filter(ImageFilter.GaussianBlur(int(22 * SCALE) or 1))
+        base = Image.composite(Image.new("RGB", (W, H), (0, 0, 0)), img, sh.point(lambda v: int(v * a)))
+        top = base.crop((x, y, x + w, y + h))
+        base.paste(Image.blend(top, win, a), (x, y))
+        return base
 
     # -- the timeline ----------------------------------------------------------------
     def frame(self, t):
@@ -226,14 +251,15 @@ class Promo:
                 return Image.blend(early, late, ease((ct - 14.0) / 0.3))
             return late
         cells = {**self.l1_big, **self.macro}
-        if t < 105.4:                                  # 7: each greeting key pressed, then sent
+        if t < 105.4:                                  # 7: each greeting key pressed, its chat above
             k, u = int((t - 85.0) // 3.4), (t - 85.0) % 3.4
-            key = MACRO_KEYS[k]
-            if u < 1.1:
-                cam = self.around(MACRO_KEYS, 2.4)
-                down = {key} if 0.3 <= u < 0.55 else set()
-                return self.board(t, cells, self.st_l1, cam, fx=self.fx_at(snow, snow_t0, t), down=down)
-            return self.clip("greet_chat", k * 2.3 + (u - 1.1), zoom_box((230, 90, 1690, 950), 1.0, 1.25))
+            cx, cy, _ = self.around(MACRO_KEYS, 2.2)
+            cam = (cx + 0.02, cy - 0.09, 2.2)          # the number row in the lower half
+            down = {MACRO_KEYS[k]} if 0.3 <= u < 0.55 else set()
+            img = self.board(t, cells, self.st_l1, cam, fx=self.fx_at(snow, snow_t0, t), down=down)
+            ct = k * 2.3 + min(max(u - 0.3, 0.0), 2.29)   # the conversation runs from the press
+            a = 0.9 * ease((t - 85.0) / 0.4) * (1 - ease((t - 105.0) / 0.4))
+            return self.overlay(img, self.clip("greet_chat", ct, (410, 90, 1510, 590), self.chat_size), a)
         if t < 109.0:                                  # 8: the board, snowing
             return self.board(t, cells, self.st_l1, (0.5, 0.47, 1.05), fx=self.fx_at(snow, snow_t0, t))
         if t < 116.0:                                  # 9: fireworks
