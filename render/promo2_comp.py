@@ -27,9 +27,8 @@ The scenes (seconds):
     85-105.4 the board with the greeting keys; each is pressed in turn and greet_chat, over
             the top of the frame, sends that greeting to a relative in their language
             (promo2/chat)
-    105.4-109 the board, snowing
-    109-116 fireworks (the host's preset) for the new year
-    116-118 the PolyKybd mark on Esc
+    105.4-118 one wide shot, slowly closer: the snow, from 109 fireworks (the host's preset)
+            for the new year, fading to black from 116.5
     118-120 the end card: PolyKybd, polykybd.org
 No captions: what happens is on the keys and in the windows.
 """
@@ -264,16 +263,12 @@ class Promo:
             ct = k * 2.3 + min(max(u - 0.3, 0.0), 2.25)   # from the press; holds on its last frame
             a = 0.9 * ease((t - 85.0) / 0.4) * (1 - ease((t - 105.0) / 0.4))
             return self.overlay(img, self.clip("greet_chat", ct, (410, 90, 1510, 590), self.chat_size), a)
-        if t < 109.0:                                  # 8: the board, snowing
-            return self.board(t, cells, self.st_l1, (0.5, 0.47, 1.05), fx=self.fx_at(snow, snow_t0, t))
-        if t < 116.0:                                  # 9: fireworks
-            fx = self.fx_at(SFX.preset("fireworks"), 109.0, t)
-            return self.board(t, cells, self.st_l1, (0.5, 0.47, 1.0 + 0.08 * ease((t - 109) / 7)), fx=fx)
-        if t < 118.0:                                  # 10: the mark on Esc
-            cells = {**cells, "0,0": self.mark}
-            cx, cy, _ = self.around(["0,0"], 3.0)
-            img = self.board(t, cells, self.st_l1, (cx + 0.04, cy + 0.05, 3.0))
-            return fade(img, 1.0 - ease((t - 117.3) / 0.7))
+        if t < 118.0:                                  # 8: one wide shot to the end: the snow, then
+            cam = (0.5, 0.47, 1.0 + 0.08 * ease((t - 105.4) / 12.6))   # fireworks for the new year
+            fx = (self.fx_at(snow, snow_t0, t) if t < 109.0
+                  else self.fx_at(SFX.preset("fireworks"), 109.0, t))
+            img = self.board(t, cells, self.st_l1, cam, fx=fx)
+            return fade(img, 1.0 - ease((t - 116.5) / 1.5))   # to black, then the end card
         return self.end_card(t - 118.0)
 
 
