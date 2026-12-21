@@ -146,5 +146,5 @@ for side in ("left", "right"):
         img.fill(0xFF000000)
         for x, y in ss.render(side, sr._faces, layer=LAYER, layout=d._layer_name(LAYER), lang=LANG):
             img.setPixel(x, y, 0xFFCFE7F5)  # the editor preview's lit colour
-        img.save(os.path.join(out, f"status_{side}{suffix}_{LANG}.png"))
+        img.save(os.path.join(out, f"status_{side}_l{LAYER}_{LANG}.png"))
 print(f"{len(cells)} legends, blank: {blank}")
