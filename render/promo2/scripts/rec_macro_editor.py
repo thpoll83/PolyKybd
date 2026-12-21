@@ -1,9 +1,9 @@
-"""Records promo2 clip macro_editor (about 28 s): PolyKybdHost's real layout editor
+"""Records promo2 clip macro_editor (about 24 s): PolyKybdHost's real layout editor
 (KbLayoutDialog, built as tools/render_layout_editor.py builds it) on the :5 desktop, layer
-1, Preview mode. The keyboard it talks to is a stand-in that holds the six greeting macros
+1, Preview mode. The keyboard it talks to is a stand-in that holds the five greeting macros
 (promo2/macro_keys.py: a Christmas icon above each caption; each ends with Enter, so it
 sends itself). On the Macros tab the
-mouse gives the number row's keys 1..6 one greeting each: the key, the macro in the list,
+mouse gives the number row's keys 1..5 one greeting each: the key, the macro in the list,
 "Use on selected key". Each key's picture changes to the macro's caption on the click,
 as the keyboard's does.
 
@@ -125,7 +125,7 @@ def main():
     QCursor.setPos(*cur)
     rec = subprocess.Popen(["ffmpeg", "-loglevel", "error", "-y", "-f", "x11grab", "-framerate", "30",
                             "-video_size", "1920x1080", "-draw_mouse", "1", "-i", os.environ.get("DISPLAY", ":5"),
-                            "-t", "28", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16",
+                            "-t", "24", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16",
                             "-pix_fmt", "yuv420p", out])
     t0 = time.time()
     settle(0.8)
@@ -143,7 +143,7 @@ def main():
         xdo("click", 1)
         log.append({"t": round(time.time() - t0, 2), "key": key, "macro": i, "label": label})
         settle(0.3)
-    settle(max(0.5, 27.5 - (time.time() - t0)))
+    settle(max(0.5, 23.5 - (time.time() - t0)))
     rec.wait()
     json.dump(log, open(os.path.splitext(out)[0] + ".json", "w"), indent=1)
     print(out, log)

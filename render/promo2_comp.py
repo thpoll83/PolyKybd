@@ -22,9 +22,8 @@ The scenes (seconds):
     40.5-53 snow on every key (the call's spec, render/promo2/snow_spec.json), layer 1
     53-61.3 legend_size: Settings > Keyboard > Keycap Size > Large
     61.3-68.5 the legends grow from small to large
-    68.5-85 macro_editor: the six greeting macros go onto the number row in the real editor
-            (three as they happen, a dissolve, then all six done)
-    85-105.4 the board with the greeting keys; each is pressed in turn and greet_chat, over
+    68.5-88.4 macro_editor: the five greeting macros go onto the number row in the real editor
+    88.4-105.4 the board with the greeting keys; each is pressed in turn and greet_chat, over
             the top of the frame, sends that greeting to a relative in their language
             (promo2/chat)
     105.4-118 one wide shot, slowly closer: the snow, from 109 fireworks (the host's preset)
@@ -53,7 +52,7 @@ FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
 FONT_B = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 
 
-MACRO_KEYS = ["0,1", "0,2", "0,3", "0,4", "0,5", "0,6"]   # the greetings, promo2/macro_keys.py
+MACRO_KEYS = ["0,1", "0,2", "0,3", "0,4", "0,5"]   # the greetings, promo2/macro_keys.py
 
 
 def ease(x):
@@ -243,25 +242,18 @@ class Promo:
             cells = self.l1_big if t >= 62.5 else self.l1
             cam = self.around(["1,2", "2,2", "1,3", "2,3", "1,4"], 2.3)
             return self.board(t, cells, self.st_l1, cam, fx=self.fx_at(snow, snow_t0, t))
-        if t < 85.0:                                   # 6: the greetings go onto the number row
-            ct = t - 68.5                              # three assignments as they happen, then
-            box = zoom_box((110, 40, 1810, 1030), ease(ct / 1.0), 1.12)   # a cut to all six done
-            if ct < 14.0:
-                return self.clip("macro_editor", ct, box)
-            late = self.clip("macro_editor", 24.0 + (ct - 14.0), box)   # into the last assignment
-            if ct < 14.3:                              # a short dissolve over the cut
-                early = self.clip("macro_editor", ct, box)
-                return Image.blend(early, late, ease((ct - 14.0) / 0.3))
-            return late
+        if t < 88.4:                                   # 6: the greetings go onto the number row,
+            ct = t - 68.5                              # all five as they happen (from 1.3 s of the take)
+            return self.clip("macro_editor", 1.3 + ct, zoom_box((110, 40, 1810, 1030), ease(ct / 1.0), 1.12))
         cells = {**self.l1_big, **self.macro}
         if t < 105.4:                                  # 7: each greeting key pressed, its chat above
-            k, u = int((t - 85.0) // 3.4), (t - 85.0) % 3.4
+            k, u = int((t - 88.4) // 3.4), (t - 88.4) % 3.4
             cx, cy, _ = self.around(MACRO_KEYS, 2.2)
             cam = (cx + 0.02, cy - 0.09, 2.2)          # the number row in the lower half
             down = {MACRO_KEYS[k]} if 0.3 <= u < 0.55 else set()
             img = self.board(t, cells, self.st_l1, cam, fx=self.fx_at(snow, snow_t0, t), down=down)
             ct = k * 2.3 + min(max(u - 0.3, 0.0), 2.25)   # from the press; holds on its last frame
-            a = 0.9 * ease((t - 85.0) / 0.4) * (1 - ease((t - 105.0) / 0.4))
+            a = 0.9 * ease((t - 88.4) / 0.4) * (1 - ease((t - 105.0) / 0.4))
             return self.overlay(img, self.clip("greet_chat", ct, (410, 90, 1510, 590), self.chat_size), a)
         if t < 118.0:                                  # 8: one wide shot to the end: the snow, then
             cam = (0.5, 0.47, 1.0 + 0.08 * ease((t - 105.4) / 12.6))   # fireworks for the new year
