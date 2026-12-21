@@ -24,9 +24,9 @@ that outlives any one investigation.
   while `U24` sits happily on the board — it is one of 14 instances of
   `ni_buffer2.kicad_sch` (2 symbols → 28 SOT-353 buffers). This produced a false
   "orphan footprints declared by no schematic" alarm in 2026-08, and it is the **same
-  mistake shape** as the `Nexperia595` one already recorded in
-  `polykybd-claude/docs/repos/PolyKybdHost.md` — searching a designator instead of the thing itself. Once
-  was evidently not enough; search by value, `lib_id`, or footprint name.
+  mistake shape** as an earlier `Nexperia595` search: a designator searched instead of
+  the thing itself. Search by value, `lib_id`, or footprint name (rule in
+  `polykybd-claude/docs/repos/PolyKybd.md` → *KiCad boards*).
 
 - **`MPN` here usually holds an LCSC CATALOG ID, not a manufacturer part number — that is
   the convention, not a defect.** 39 of the 46 `MPN` properties in `rp_pico.kicad_sch` are
