@@ -1,4 +1,4 @@
-"""The second promo's closing board: ENJOY THE / HOLIDAY SEASON across both halves, every
+"""The second promo's closing board: ENJOY THE / HOLIDAY SEASON, each line across both halves, every
 key drawn with the MCP server's draw_key shapes (PolyKybdHost services/key_drawing.py),
 the way video 1's cake was:
 
@@ -19,9 +19,11 @@ sys.path.insert(0, HOST)
 # left half: rows 0..3 (keys 0..6; 3,1 does not exist), right half: rows 5..8 (keys 1..7)
 GARLAND = [f"0,{c}" for c in range(7)] + [f"5,{c}" for c in range(1, 8)]
 STARS = ["3,0"] + [f"3,{c}" for c in range(2, 7)] + [f"8,{c}" for c in range(1, 8)]
-LETTERS = ([(f"1,{c}", ch) for c, ch in zip(range(1, 6), "ENJOY")]
-           + [(f"2,{c}", ch) for c, ch in zip(range(2, 5), "THE")]
-           + [(f"6,{c}", ch) for c, ch in zip(range(1, 8), "HOLIDAY")]
+# read as two lines across both halves: ENJOY | THE, then HOLIDAY | SEASON; the first
+# line hugs the gap between the halves so the two words sit together
+LETTERS = ([(f"1,{c}", ch) for c, ch in zip(range(2, 7), "ENJOY")]
+           + [(f"6,{c}", ch) for c, ch in zip(range(1, 4), "THE")]
+           + [(f"2,{c}", ch) for c, ch in zip(range(0, 7), "HOLIDAY")]
            + [(f"7,{c}", ch) for c, ch in zip(range(1, 7), "SEASON")])
 
 
