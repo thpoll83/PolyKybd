@@ -420,6 +420,22 @@ env $LOOK PK_SIDE=right blender -b render/out/hero.blend --python render/closeup
   `PK_SPLAY_RIGHT=0` its rows slope across the frame.
 - The status panel shows today's firmware screen, not the photo's older one.
 
+The landing page's *Every layout on the keys* tile uses the same framing on
+the Georgian layout, on a textured deep teal mat. The view is turned 6 degrees
+and the studio lights run at 60%, so the glare on the caps is weaker.
+`PK_NO_SEEN_THROUGH=1` stops the lights from showing through the caps as a
+milky grey. Run it after the block above, which sets `H` and writes
+`/tmp/board_L1.json`. About 35 minutes:
+
+```bash
+PK_LANG=ka-GE QT_QPA_PLATFORM=offscreen $H render/export_screens.py ../PolyKybdHost /tmp/board_L1.json 1
+env PK_SPLAY=0 PK_SPLAY_RIGHT=0 PK_CLEAR_CASE=1 PK_COVE_RGB=0.012,0.10,0.11 PK_STRENGTH=1.6 \
+    PK_TINT=0.2,0.55,1.0 PK_STATUS=_l1 PK_COVE_GRAIN=600,0.35,2 PK_COVE_CLOUDS=25,0.35 \
+    PK_NO_SEEN_THROUGH=1 PK_LIGHT=0.6 \
+  blender -b render/out/hero.blend --python render/closeup_view.py -- \
+    georgian.png 256 1400 screens_layer1_ka-GE 0.6 0.76 0.15 66 -6 50
+```
+
 ### The Eden intro video
 
 The docs' First run video plays the Eden boot animation on both halves seen
