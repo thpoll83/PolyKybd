@@ -57,7 +57,7 @@ def main():
         """A hand's reach to (x, y): curved, slow at both ends, a small correction at the end
         (human_mouse.py)."""
         t_end = time.time()
-        for dt, px, py in human_mouse.samples(cur, (x, y), rng):
+        for dt, px, py in human_mouse.samples(cur, (x, y), rng, speed=1.3):
             QCursor.setPos(int(round(px)), int(round(py)))
             t_end += dt
             settle(max(0.0, t_end - time.time()))
@@ -70,18 +70,18 @@ def main():
     QCursor.setPos(*cur)
     rec = subprocess.Popen(["ffmpeg", "-loglevel", "error", "-y", "-f", "x11grab", "-framerate", "30",
                             "-video_size", "1920x1080", "-draw_mouse", "1", "-i", os.environ.get("DISPLAY", ":5"),
-                            "-t", "9", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16",
+                            "-t", "7.3", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16",
                             "-pix_fmt", "yuv420p", out])
     t0 = time.time()
     log = {}
-    settle(0.8)
+    settle(0.4)
     nav = dlg.findChild(QListWidget, "settingsNav")
     row = next(i for i in range(nav.count()) if nav.item(i).text().strip().lower().startswith("keyboard"))
     p = nav.viewport().mapToGlobal(nav.visualItemRect(nav.item(row)).center())
     glide(p.x(), p.y())
     click()
     log["keyboard"] = round(time.time() - t0, 2)
-    settle(0.9)
+    settle(0.5)
     large = next(b for b in dlg.findChildren(QToolButton)
                  if b.isVisible() and b.text().replace("\n", " ").strip() == "Large")
     area = next(a for a in dlg.findChildren(QScrollArea) if a.widget() and a.widget().isAncestorOf(large))
@@ -106,12 +106,12 @@ def main():
             settle(1 / 60)
         settle(rng.uniform(0.04, 0.09))
     log["scrolled"] = round(time.time() - t0, 2)
-    settle(0.35)
+    settle(0.2)
     g = large.mapToGlobal(QPoint(large.width() // 2, large.height() // 2))
     glide(g.x(), g.y())
     click()
     log["large"] = round(time.time() - t0, 2)
-    settle(0.9)
+    settle(0.5)
     ok = next(bb.button(QDialogButtonBox.Ok) for bb in dlg.findChildren(QDialogButtonBox)
               if bb.button(QDialogButtonBox.Ok) is not None)
     g = ok.mapToGlobal(QPoint(ok.width() // 2, ok.height() // 2))
@@ -119,7 +119,7 @@ def main():
     log["ok"] = round(time.time() - t0, 2)
     # not clicked: OK would close the dialog and write the setting to a keyboard that
     # is not there; the clip ends on the pointer over OK, the board takes it from there
-    settle(max(0.3, 8.7 - (time.time() - t0)))
+    settle(max(0.3, 7.0 - (time.time() - t0)))
     rec.wait()
     json.dump(log, open(os.path.splitext(out)[0] + ".json", "w"))
     print(out, log)

@@ -30,7 +30,7 @@ import human_mouse  # noqa: E402
 from macro_keys import MACROS  # noqa: E402
 
 N_MACROS = 16                           # the firmware's macro slots
-SPEED = 1.6                             # a practised hand: the reaches 1.6x quicker than a first try
+SPEED = 1.3                             # a practised hand: the reaches 1.3x quicker than a first try
 from polyhost.device.command_ids import MacroStyle  # noqa: E402
 ICON_STYLE = MacroStyle.ICON.value      # "Icon above the label": a Christmas symbol over the greeting
 

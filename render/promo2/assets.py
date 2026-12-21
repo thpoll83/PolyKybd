@@ -61,7 +61,9 @@ def main():
                          ("macro", macro_keys.macro_cells()),
                          ("media", media_cells()),
                          ("end0", greeting_board.tiles(0)),
-                         ("end1", greeting_board.tiles(1))):
+                         ("end1", greeting_board.tiles(1)),
+                         ("pre0", greeting_board.letterless(0)),
+                         ("pre1", greeting_board.letterless(1))):
         for lab, a in cells.items():
             data[f"{group}|{lab}"] = np.asarray(a, bool)
     from polyhost.services.app_icons import polykybd_mark
