@@ -160,11 +160,15 @@ class Promo:
         path = os.path.join(self.clips, name + ".mp4")
         cache = getattr(self, "_clip", None)
         n = int(round(ct * FPS))
+        if cache is not None and cache[0] == name and n == cache[1] - 1 and cache[3] is not None:
+            img = Image.fromarray(cache[3])            # the frame just read: a hold, no re-seek
+            return img.resize(size or (W, H), Image.LANCZOS, box=box or (0, 0, 1920, 1080))
         if cache is None or cache[0] != name or n < cache[1]:
             if cache:
                 cache[2].stdout.close()
                 cache[2].kill()
-            p = subprocess.Popen(["ffmpeg", "-v", "error", "-ss", f"{n / FPS:.3f}", "-i", path, "-f", "rawvideo",
+            # half a frame early: "-ss 2.267" (frame 68 rounded up) starts at frame 69
+            p = subprocess.Popen(["ffmpeg", "-v", "error", "-ss", f"{max(0.0, (n - 0.5) / FPS):.4f}", "-i", path, "-f", "rawvideo",
                                   "-pix_fmt", "rgb24", "-s", "1920x1080", "-"], stdout=subprocess.PIPE)
             cache = [name, n, p, None]
         p = cache[2]
