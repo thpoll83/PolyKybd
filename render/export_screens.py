@@ -32,7 +32,25 @@ from PyQt5.QtWidgets import QApplication  # noqa: E402
 app = QApplication([])
 from polyhost.gui.layout_dialog import kb_layout_dialog as kb  # noqa: E402
 
-COLS, ROWS, LAYERS = 8, 10, 8           # the split72 matrix; the editor reads 8 layers
+COLS, ROWS = 8, 10                      # the split72 matrix
+CONFIG_H = os.path.join(HOST, "..", "qmk_firmware", "keyboards", "polykybd", "config.h")
+
+
+def stored_layers():
+    """How many layers the firmware stores (DYNAMIC_KEYMAP_UPDATE_MAX_LAYER_COUNT): what
+    a keyboard reports to the editor. The preview names layer keys by index and takes
+    a smaller count for older firmware, which has fewer stored layers before the
+    flash ones; with 8 on firmware that stores 9, TO(_EMJ) and MO(_ADDLANG1) decoded
+    to the wrong layers and drew nothing. 8 without a firmware checkout."""
+    if os.path.exists(CONFIG_H):
+        m = re.search(r"#define\s+DYNAMIC_KEYMAP_UPDATE_MAX_LAYER_COUNT\s+(\d+)",
+                      open(CONFIG_H, encoding="utf-8").read())
+        if m:
+            return int(m.group(1))
+    return 8
+
+
+LAYERS = stored_layers()
 CELL_W, CELL_H, ATLAS_COLS = 72, 40, 10
 # the export could not resolve this token to a number; HYPR(KC_NO) is QK_MODS | 0x0F << 8
 UNRESOLVED = {"KC_HYPR": 0x0F00}
