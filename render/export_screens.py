@@ -138,4 +138,13 @@ sr = kb.StatusScreenRenderer(d._preview.status_faces())
 for side in ("left", "right"):
     suffix = f"_l{LAYER}" if LAYER else ""
     unlit(sr.render(side, LAYER, d._layer_name(LAYER))).save(os.path.join(out, f"status_{side}{suffix}.png"))
+    if LANG:
+        # with PK_LANG, also panels that name that language (the plain ones say en-US):
+        # status_<side>_l<N>_<lang>.png, used with PK_STATUS=_l<N>_<lang>
+        from polyhost.services import status_screen as ss
+        img = QImage(ss.PANEL_W, ss.PANEL_H, QImage.Format_RGB32)
+        img.fill(0xFF000000)
+        for x, y in ss.render(side, sr._faces, layer=LAYER, layout=d._layer_name(LAYER), lang=LANG):
+            img.setPixel(x, y, 0xFFCFE7F5)  # the editor preview's lit colour
+        img.save(os.path.join(out, f"status_{side}{suffix}_{LANG}.png"))
 print(f"{len(cells)} legends, blank: {blank}")

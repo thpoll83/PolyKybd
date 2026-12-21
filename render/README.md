@@ -413,7 +413,9 @@ env $LOOK PK_SIDE=right blender -b render/out/hero.blend --python render/closeup
 ```
 
 - `PK_LANG` draws a language in the layout editor's preview code; the atlas
-  is named `screens_layer<N>_<lang>`. The host venv needs PyQt5.
+  is named `screens_layer<N>_<lang>`. It also writes status panels that show that
+  language, `status_{left,right}_l<N>_<lang>.png`, picked with
+  `PK_STATUS=_l<N>_<lang>`. The plain `status_*_l<N>.png` show en-US. The host venv needs PyQt5.
 - `KC_HYPR` is drawn from the firmware's own legend (U+1F4AB in its 18 pt
   Hyper font): the editor preview leaves it blank.
 - ⚠️ The right half is turned 9 degrees for the hero shot. Without
@@ -430,7 +432,7 @@ milky grey. Run it after the block above, which sets `H` and writes
 ```bash
 PK_LANG=ka-GE QT_QPA_PLATFORM=offscreen $H render/export_screens.py ../PolyKybdHost /tmp/board_L1.json 1
 env PK_SPLAY=0 PK_SPLAY_RIGHT=0 PK_CLEAR_CASE=1 PK_COVE_RGB=0.012,0.10,0.11 PK_STRENGTH=1.6 \
-    PK_TINT=0.2,0.55,1.0 PK_STATUS=_l1 PK_COVE_GRAIN=600,0.35,2 PK_COVE_CLOUDS=25,0.35 \
+    PK_TINT=0.2,0.55,1.0 PK_STATUS=_l1_ka-GE PK_COVE_GRAIN=600,0.35,2 PK_COVE_CLOUDS=25,0.35 \
     PK_NO_SEEN_THROUGH=1 PK_LIGHT=0.6 \
   blender -b render/out/hero.blend --python render/closeup_view.py -- \
     georgian.png 256 1400 screens_layer1_ka-GE 0.6 0.76 0.15 66 -6 50
