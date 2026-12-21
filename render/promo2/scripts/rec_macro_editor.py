@@ -30,6 +30,7 @@ import human_mouse  # noqa: E402
 from macro_keys import MACROS  # noqa: E402
 
 N_MACROS = 16                           # the firmware's macro slots
+SPEED = 1.6                             # a practised hand: the reaches 1.6x quicker than a first try
 from polyhost.device.command_ids import MacroStyle  # noqa: E402
 ICON_STYLE = MacroStyle.ICON.value      # "Icon above the label": a Christmas symbol over the greeting
 
@@ -95,7 +96,7 @@ def main():
 
     def glide(x, y):
         t_end = time.time()
-        for dt, px, py in human_mouse.samples(cur, (x, y), rng):
+        for dt, px, py in human_mouse.samples(cur, (x, y), rng, speed=SPEED):
             QCursor.setPos(int(round(px)), int(round(py)))
             t_end += dt
             settle(max(0.0, t_end - time.time()))
@@ -128,21 +129,21 @@ def main():
                             "-t", "24", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16",
                             "-pix_fmt", "yuv420p", out])
     t0 = time.time()
-    settle(0.8)
+    settle(0.5)
     tb = tabs.tabBar()
     p = tb.mapToGlobal(tb.tabRect(ti).center())
-    click_at(p.x(), p.y(), 0.35)
+    click_at(p.x(), p.y(), 0.25)
     log = []
     for i, (key, label, _text, _icon) in enumerate(MACROS):
-        click_at(*key_pos(key), 0.2)
+        click_at(*key_pos(key), 0.12)
         if mt.list.currentRow() != i:              # the first macro is selected already
             r = mt.list.visualItemRect(mt.list.item(i)).center()
             g = mt.list.viewport().mapToGlobal(r)
-            click_at(g.x(), g.y(), 0.2)
+            click_at(g.x(), g.y(), 0.12)
         glide(*centre(mt.assign_btn))
         xdo("click", 1)
         log.append({"t": round(time.time() - t0, 2), "key": key, "macro": i, "label": label})
-        settle(0.3)
+        settle(0.2)
     settle(max(0.5, 23.5 - (time.time() - t0)))
     rec.wait()
     json.dump(log, open(os.path.splitext(out)[0] + ".json", "w"), indent=1)

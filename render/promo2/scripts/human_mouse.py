@@ -33,13 +33,14 @@ def _reach(p0, p1, secs, bow, hz=60):
     return out
 
 
-def samples(p0, p1, rng, side=1.0):
+def samples(p0, p1, rng, side=1.0, speed=1.0):
     """[(dt, x, y)] of a reach from p0 to p1. rng: random.Random. side: +1 or -1, the way the
-    arcs bow (a right hand mostly bows one way; pass the same side for a whole take)."""
+    arcs bow (a right hand mostly bows one way; pass the same side for a whole take).
+    speed: >1 a practised, quicker hand (the durations divided by it)."""
     d = math.hypot(p1[0] - p0[0], p1[1] - p0[1])
     if d < 3:
         return [(0.05, *p1)]
-    secs = min(1.0, max(0.3, 0.25 + 0.11 * math.log2(1 + d / 24))) * rng.uniform(0.9, 1.1)
+    secs = min(1.0, max(0.3, 0.25 + 0.11 * math.log2(1 + d / 24))) * rng.uniform(0.9, 1.1) / speed
     bow = side * rng.uniform(0.08, 0.18) * (1 if rng.random() < 0.8 else -1)
     # the main movement ends 4-8 % short of the target and a few pixels to the side
     ux, uy = (p1[0] - p0[0]) / d, (p1[1] - p0[1]) / d
@@ -48,5 +49,5 @@ def samples(p0, p1, rng, side=1.0):
     aim = (p1[0] - ux * short - uy * side_px, p1[1] - uy * short + ux * side_px)
     out = _reach(p0, aim, secs * 0.85, bow)
     out += _reach(aim, p1, max(0.12, secs * 0.25), 0.0)
-    out.append((rng.uniform(0.08, 0.16), *p1))    # the hand settles before it clicks
+    out.append((rng.uniform(0.08, 0.16) / speed, *p1))    # the hand settles before it clicks
     return out

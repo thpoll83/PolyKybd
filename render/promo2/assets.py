@@ -24,6 +24,7 @@ sys.path.insert(0, HOST)
 
 import legend_cells  # noqa: E402
 import macro_keys  # noqa: E402
+import greeting_board  # noqa: E402
 import status_panels  # noqa: E402
 
 # the media keys the layout editor clip assigns (scripts/rec_editor.py EDITS)
@@ -58,7 +59,9 @@ def main():
     for group, cells in (("legend_s0", legend_cells.legend_cells(0)),
                          ("legend_s2", legend_cells.legend_cells(2)),
                          ("macro", macro_keys.macro_cells()),
-                         ("media", media_cells())):
+                         ("media", media_cells()),
+                         ("end0", greeting_board.tiles(0)),
+                         ("end1", greeting_board.tiles(1))):
         for lab, a in cells.items():
             data[f"{group}|{lab}"] = np.asarray(a, bool)
     from polyhost.services.app_icons import polykybd_mark

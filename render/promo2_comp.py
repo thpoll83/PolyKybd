@@ -22,12 +22,13 @@ The scenes (seconds):
     40.5-53 snow on every key (the call's spec, render/promo2/snow_spec.json), layer 1
     53-61.3 legend_size: Settings > Keyboard > Keycap Size > Large
     61.3-68.5 the legends grow from small to large
-    68.5-88.4 macro_editor: the five greeting macros go onto the number row in the real editor
-    88.4-105.4 the board with the greeting keys; each is pressed in turn and greet_chat, over
+    68.5-81.9 macro_editor: the five greeting macros go onto the number row in the real editor
+    81.9-105.4 the board with the greeting keys; each is pressed in turn and greet_chat, over
             the top of the frame, sends that greeting to a relative in their language
             (promo2/chat)
     105.4-118 one wide shot, slowly closer: the snow, from 109 fireworks (the host's preset)
-            for the new year, fading to black from 116.5
+            for the new year, from 111.5 the keys say ENJOY THE HOLIDAY SEASON under a garland
+            (promo2/greeting_board.py), fading to black from 116.5
     118-120 the end card: PolyKybd, polykybd.org
 No captions: what happens is on the keys and in the windows.
 """
@@ -44,6 +45,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import fire_light as F  # noqa: E402
 import screen_fx_sim as SFX  # noqa: E402
+sys.path.insert(0, os.path.join(HERE, "promo2"))
+import greeting_board as GB  # noqa: E402
+
+BLANK = np.zeros((40, 72), bool)
 
 FPS, T = 30, 120.0
 SCALE = float(os.environ.get("PK_SCALE", 1.0))
@@ -83,6 +88,8 @@ class Promo:
         self.macro = grp["macro"]
         self.media = grp["media"]
         self.mark = d["mark"]
+        self.end = (grp["end0"], grp["end1"])          # promo2/greeting_board.py, two phases
+        self.letter_keys = {key for key, _ch in GB.LETTERS}
 
         def png(name):
             return np.asarray(Image.open(os.path.join(HERE, "textures", "promo", name)).convert("L"), np.float32) / 255
@@ -242,23 +249,33 @@ class Promo:
             cells = self.l1_big if t >= 62.5 else self.l1
             cam = self.around(["1,2", "2,2", "1,3", "2,3", "1,4"], 2.3)
             return self.board(t, cells, self.st_l1, cam, fx=self.fx_at(snow, snow_t0, t))
-        if t < 88.4:                                   # 6: the greetings go onto the number row,
-            ct = t - 68.5                              # all five as they happen (from 1.3 s of the take)
-            return self.clip("macro_editor", 1.3 + ct, zoom_box((110, 40, 1810, 1030), ease(ct / 1.0), 1.12))
+        if t < 81.9:                                   # 6: the greetings go onto the number row,
+            ct = t - 68.5                              # all five as they happen (from 0.8 s of the take)
+            return self.clip("macro_editor", 0.8 + ct, zoom_box((110, 40, 1810, 1030), ease(ct / 1.0), 1.12))
         cells = {**self.l1_big, **self.macro}
         if t < 105.4:                                  # 7: each greeting key pressed, its chat above
-            k, u = int((t - 88.4) // 3.4), (t - 88.4) % 3.4
+            k, u = int((t - 81.9) // 4.7), (t - 81.9) % 4.7
             cx, cy, _ = self.around(MACRO_KEYS, 2.2)
             cam = (cx + 0.02, cy - 0.09, 2.2)          # the number row in the lower half
             down = {MACRO_KEYS[k]} if 0.3 <= u < 0.55 else set()
             img = self.board(t, cells, self.st_l1, cam, fx=self.fx_at(snow, snow_t0, t), down=down)
-            ct = k * 2.3 + min(max(u - 0.3, 0.0), 2.25)   # from the press; holds on its last frame
-            a = 0.9 * ease((t - 88.4) / 0.4) * (1 - ease((t - 105.0) / 0.4))
+            ct = k * 3.4 + min(max(u - 0.3, 0.0), 3.35)   # from the press; holds on its last frame
+            a = 0.9 * ease((t - 81.9) / 0.4) * (1 - ease((t - 105.0) / 0.4))
             return self.overlay(img, self.clip("greet_chat", ct, (410, 90, 1510, 590), self.chat_size), a)
-        if t < 118.0:                                  # 8: one wide shot to the end: the snow, then
-            cam = (0.5, 0.47, 1.0 + 0.08 * ease((t - 105.4) / 12.6))   # fireworks for the new year
-            fx = (self.fx_at(snow, snow_t0, t) if t < 109.0
-                  else self.fx_at(SFX.preset("fireworks"), 109.0, t))
+        if t < 118.0:                                  # 8: one wide shot to the end: the snow,
+            z = 1.0 + 0.08 * ease((t - 105.4) / 12.6) + 0.07 * ease((t - 111.5) / 3.0)
+            cam = (0.5, 0.47, z)                       # fireworks, then the board (a bit closer)
+            fx = None                                  # wishes everyone happy holidays
+            if t < 109.0:
+                fx = self.fx_at(snow, snow_t0, t)
+            elif t < 111.5:
+                fx = self.fx_at(SFX.preset("fireworks"), 109.0, t)
+            else:
+                end = self.end[int((t - 111.5) / 0.5) % 2]           # the decoration twinkles
+                n = int((t - 111.9) / 0.08) + 1 if t >= 111.9 else 0  # the letters typed in
+                typed = {key for key, _ch in GB.LETTERS[:max(0, n)]}
+                cells = {lab: (end[lab] if lab in end and (lab not in self.letter_keys or lab in typed)
+                               else BLANK) for lab in cells}
             img = self.board(t, cells, self.st_l1, cam, fx=fx)
             return fade(img, 1.0 - ease((t - 116.5) / 1.5))   # to black, then the end card
         return self.end_card(t - 118.0)

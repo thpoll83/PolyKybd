@@ -43,3 +43,4 @@ def macro_cells():
         px = np.array([[q.pixel(x, y) & 0xFF for x in range(q.width())] for y in range(q.height())])
         out[key] = px > 127
     return out
+
