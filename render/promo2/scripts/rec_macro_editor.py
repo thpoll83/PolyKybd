@@ -135,9 +135,10 @@ def main():
     log = []
     for i, (key, label, _text, _icon) in enumerate(MACROS):
         click_at(*key_pos(key), 0.2)
-        r = mt.list.visualItemRect(mt.list.item(i)).center()
-        g = mt.list.viewport().mapToGlobal(r)
-        click_at(g.x(), g.y(), 0.2)
+        if mt.list.currentRow() != i:              # the first macro is selected already
+            r = mt.list.visualItemRect(mt.list.item(i)).center()
+            g = mt.list.viewport().mapToGlobal(r)
+            click_at(g.x(), g.y(), 0.2)
         glide(*centre(mt.assign_btn))
         xdo("click", 1)
         log.append({"t": round(time.time() - t0, 2), "key": key, "macro": i, "label": label})

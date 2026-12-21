@@ -91,10 +91,12 @@ def main():
     v0 = bar.value()
     area.ensureWidgetVisible(large, 0, 160)
     v1 = bar.value()
+    target = large.mapToGlobal(QPoint(large.width() // 2, large.height() // 2))   # where Large ends up
     bar.setValue(v0)
     settle(0.05)
-    c = area.viewport().mapToGlobal(area.viewport().rect().center())
-    glide(c.x() + 120, c.y() + 60)
+    # the hand goes straight to where Large will be and turns the wheel there, so the
+    # button scrolls up under the pointer (not via a stop on another script's button)
+    glide(target.x(), target.y() + 40)
     notches = max(1, round((v1 - v0) / 120))
     for k in range(notches):
         a, b = v0 + (v1 - v0) * k / notches, v0 + (v1 - v0) * (k + 1) / notches

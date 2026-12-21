@@ -248,7 +248,7 @@ class Promo:
             box = zoom_box((110, 40, 1810, 1030), ease(ct / 1.0), 1.12)   # a cut to all six done
             if ct < 14.0:
                 return self.clip("macro_editor", ct, box)
-            late = self.clip("macro_editor", 25.4 + (ct - 14.0), box)
+            late = self.clip("macro_editor", 24.0 + (ct - 14.0), box)   # into the last assignment
             if ct < 14.3:                              # a short dissolve over the cut
                 early = self.clip("macro_editor", ct, box)
                 return Image.blend(early, late, ease((ct - 14.0) / 0.3))
