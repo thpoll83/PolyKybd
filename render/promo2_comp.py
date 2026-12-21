@@ -257,7 +257,7 @@ class Promo:
             cam = (cx + 0.02, cy - 0.09, 2.2)          # the number row in the lower half
             down = {MACRO_KEYS[k]} if 0.3 <= u < 0.55 else set()
             img = self.board(t, cells, self.st_l1, cam, fx=self.fx_at(snow, snow_t0, t), down=down)
-            ct = k * 2.3 + min(max(u - 0.3, 0.0), 2.29)   # the conversation runs from the press
+            ct = k * 2.3 + min(max(u - 0.3, 0.0), 2.25)   # from the press; holds on its last frame
             a = 0.9 * ease((t - 85.0) / 0.4) * (1 - ease((t - 105.0) / 0.4))
             return self.overlay(img, self.clip("greet_chat", ct, (410, 90, 1510, 590), self.chat_size), a)
         if t < 109.0:                                  # 8: the board, snowing
