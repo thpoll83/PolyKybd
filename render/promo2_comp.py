@@ -116,7 +116,7 @@ class Promo:
         if pp:
             sys.path.insert(0, os.path.join(HERE, "promo2"))
             import press_patches
-            self.presses = press_patches.Presses(pp)
+            self.presses = press_patches.Presses(pp, view_w=self.vw)
 
     # -- framing -------------------------------------------------------------------
     def around(self, labels, z):
@@ -166,31 +166,40 @@ class Promo:
     # -- desktop clips ---------------------------------------------------------------
     def clip(self, name, ct, box=None, size=None):
         """Frame of clip `name` at its own time ct, optionally zoomed to box (x0, y0, x1, y1)
-        in its 1920x1080 pixels."""
+        in 1920x1080 units (a 3840x2160 clip, recorded with REC_SCALE=2, is read at its own
+        size and the box scaled to it)."""
         path = os.path.join(self.clips, name + ".mp4")
+        sizes = self.__dict__.setdefault("_clip_size", {})
+        if name not in sizes:
+            wh = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v", "-show_entries",
+                                 "stream=width,height", "-of", "csv=p=0", path],
+                                capture_output=True, text=True, check=True).stdout.split(",")
+            sizes[name] = (int(wh[0]), int(wh[1]))
+        cw, ch = sizes[name]
+        k = cw / 1920
+        b = tuple(v * k for v in (box or (0, 0, 1920, 1080)))
         cache = getattr(self, "_clip", None)
         n = int(round(ct * FPS))
         if cache is not None and cache[0] == name and n == cache[1] - 1 and cache[3] is not None:
             img = Image.fromarray(cache[3])            # the frame just read: a hold, no re-seek
-            return img.resize(size or (W, H), Image.LANCZOS, box=box or (0, 0, 1920, 1080))
+            return img.resize(size or (W, H), Image.LANCZOS, box=b)
         if cache is None or cache[0] != name or n < cache[1]:
             if cache:
                 cache[2].stdout.close()
                 cache[2].kill()
             # half a frame early: "-ss 2.267" (frame 68 rounded up) starts at frame 69
             p = subprocess.Popen(["ffmpeg", "-v", "error", "-ss", f"{max(0.0, (n - 0.5) / FPS):.4f}", "-i", path, "-f", "rawvideo",
-                                  "-pix_fmt", "rgb24", "-s", "1920x1080", "-"], stdout=subprocess.PIPE)
+                                  "-pix_fmt", "rgb24", "-"], stdout=subprocess.PIPE)
             cache = [name, n, p, None]
         p = cache[2]
         while cache[1] <= n:
-            buf = p.stdout.read(1920 * 1080 * 3)
-            if len(buf) < 1920 * 1080 * 3:
+            buf = p.stdout.read(cw * ch * 3)
+            if len(buf) < cw * ch * 3:
                 break                                   # past its end: hold the last frame
-            cache[3] = np.frombuffer(buf, np.uint8).reshape(1080, 1920, 3)
+            cache[3] = np.frombuffer(buf, np.uint8).reshape(ch, cw, 3)
             cache[1] += 1
         self._clip = cache
         img = Image.fromarray(cache[3])
-        b = box or (0, 0, 1920, 1080)
         return img.resize(size or (W, H), Image.LANCZOS, box=b)
 
     # -- the end card ----------------------------------------------------------------

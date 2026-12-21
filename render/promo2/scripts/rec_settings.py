@@ -74,7 +74,7 @@ def main():
     cur[:] = [p.x() + 6, p.y() + 3]
     QCursor.setPos(*cur)
     rec = subprocess.Popen(["ffmpeg", "-loglevel", "error", "-y", "-f", "x11grab", "-framerate", "30",
-                            "-video_size", "1920x1080", "-draw_mouse", "1", "-i", os.environ.get("DISPLAY", ":5"),
+                            "-video_size", os.environ.get("REC_SIZE", "1920x1080"), "-draw_mouse", "1", "-i", os.environ.get("DISPLAY", ":5"),
                             "-t", "6.0", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16",
                             "-pix_fmt", "yuv420p", out])
     t0 = time.time()

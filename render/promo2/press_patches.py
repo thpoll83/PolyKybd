@@ -94,16 +94,22 @@ def build(base, base_maps, press_dir, out):
 class Presses:
     """The patches of build(), applied to a frame in linear light."""
 
-    def __init__(self, npz):
+    def __init__(self, npz, view_w=None):
+        """view_w: the width of the view they go on; twice the patches' (the 4K build's
+        7680 view, promo2_comp.py) repeats each patch pixel 2x2, enough for a key held
+        a quarter second."""
         d = np.load(npz)
         self.ss = int(d["ss"])
-        self.glow_k = max(1, int(d["w"]) // 400)
+        r = 1 if view_w is None else view_w // int(d["w"])
+        self.glow_k = max(1, int(d["w"]) * r // 400)
         self.keys = {}
         for k in d.files:
             if k.endswith("|box"):
                 lab = k[:-4]
                 p = {n: d[lab + "|" + n] for n in ("box", "mask", *GROUPS,
                                                     "bpx", "bpy", "btr", "vpx", "vpy", "vtr")}
+                if r > 1:
+                    p = {n: (v * r if n == "box" else v.repeat(r, 0).repeat(r, 1)) for n, v in p.items()}
                 p["mask"] = p["mask"].astype(np.float32)[..., None]
                 for g in GROUPS:
                     p[g] = p[g].astype(np.float32)

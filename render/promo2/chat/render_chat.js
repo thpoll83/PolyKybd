@@ -8,7 +8,8 @@ const path = require("path");
 (async () => {
   const out = process.argv[2];
   const browser = await chromium.launch();
-  const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+  const page = await browser.newPage({ viewport: { width: 1920, height: 1080 },
+                                      deviceScaleFactor: Number(process.env.REC_SCALE || 1) });   // 2: a 3840x2160 clip
   await page.goto("file://" + path.join(__dirname, "greet_chat.html") + (process.argv[3] === "compact" ? "?compact" : ""));
   await page.evaluate(() => document.fonts.ready);
   const total = await page.evaluate(() => window.SEG * window.N);
