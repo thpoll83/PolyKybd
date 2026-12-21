@@ -396,8 +396,10 @@ blender -b render/out/hero.blend --python render/closeup_view.py -- \
 ### The language close-ups
 
 The docs' Languages page shows the left half on Greek and the right half on
-French AZERTY, matched 1:1 to two old phone photos: the clear case on a purple
-mat, the columns square to the frame. About 35 minutes each:
+French AZERTY, matched 1:1 to two old phone photos: the clear case, the columns
+square to the frame. The French shot is on a purple mat; the Greek shot (firmware
+1.23.4) is on a navy cutting mat with an orange grid, with its status panel in el-GR
+and without the milky caps (`PK_NO_SEEN_THROUGH=1`, lights at 60%). About 35 minutes each:
 
 ```bash
 H=../PolyKybdHost/.venv/bin/python
@@ -406,7 +408,10 @@ for L in el-GR fr-FR; do
   PK_LANG=$L QT_QPA_PLATFORM=offscreen $H render/export_screens.py ../PolyKybdHost /tmp/board_L1.json 1
 done
 LOOK="PK_SPLAY=0 PK_SPLAY_RIGHT=0 PK_CLEAR_CASE=1 PK_COVE_RGB=0.19,0.045,0.22 PK_STRENGTH=1.6 PK_TINT=0.2,0.55,1.0 PK_STATUS=_l1"
-env $LOOK blender -b render/out/hero.blend --python render/closeup_view.py -- \
+env PK_SPLAY=0 PK_SPLAY_RIGHT=0 PK_CLEAR_CASE=1 PK_STRENGTH=1.6 PK_TINT=0.2,0.55,1.0 \
+    PK_STATUS=_l1_el-GR PK_COVE_RGB=0.03,0.03,0.035 PK_MAT_GRID=0.015,0.025,0.07,0.75,0.28,0.04 \
+    PK_NO_SEEN_THROUGH=1 PK_LIGHT=0.6 \
+  blender -b render/out/hero.blend --python render/closeup_view.py -- \
     greek.png 256 1400 screens_layer1_el-GR 0.6 0.76 0.15 66 0 50
 env $LOOK PK_SIDE=right blender -b render/out/hero.blend --python render/closeup_view.py -- \
     altgr.png 256 1400 screens_layer1_fr-FR 0.74 0.8 0.165 66 0 50
