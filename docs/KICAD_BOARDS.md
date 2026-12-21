@@ -25,7 +25,7 @@ that outlives any one investigation.
   `ni_buffer2.kicad_sch` (2 symbols → 28 SOT-353 buffers). This produced a false
   "orphan footprints declared by no schematic" alarm in 2026-08, and it is the **same
   mistake shape** as the `Nexperia595` one already recorded in
-  `PolyKybdHost/CLAUDE.md` — searching a designator instead of the thing itself. Once
+  `polykybd-claude/docs/repos/PolyKybdHost.md` — searching a designator instead of the thing itself. Once
   was evidently not enough; search by value, `lib_id`, or footprint name.
 
 - **`MPN` here usually holds an LCSC CATALOG ID, not a manufacturer part number — that is
