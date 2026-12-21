@@ -18,13 +18,14 @@ The scenes (seconds):
     0-34    the board by the fire on the MIDI layer: its keys play the melody (each played
             key held down and inverted), the Fireplace RGB effect burns, the status panels
             say MIDI / Fireplace
-    34-40.5 snow_chat: the assistant calls screen_effect
-    40.5-53 snow on every key (the call's spec, render/promo2/snow_spec.json), layer 1
-    53-58.6 legend_size: Settings > Keyboard > Keycap Size > Large
-    58.6-66.4 the legends grow from small to large
+    34-39.6 snow_chat: the assistant calls screen_effect
+    39.6-53 snow on every key (the call's spec, render/promo2/snow_spec.json), layer 1
+    53-57.9 legend_size: Settings > Keyboard > Keycap Size > Large
+    57.9-66.4 the legends grow from small to large (the snow's close shot)
     66.4-81.9 macro_editor: the five greeting macros go onto the number row in the real editor
     81.9-105.4 the board with the greeting keys; each is pressed in turn and greet_chat, over
-            the top of the frame, sends that greeting to a relative in their language
+            the top of the frame, sends that greeting in its language (the firmware's attention
+            ring marks each press)
             (promo2/chat)
     105.4-118 one wide shot, slowly closer: the snow, from 109 fireworks (the host's preset)
             for the new year, from 111.5 every key: a garland, ENJOY THE / HOLIDAY SEASON on a
@@ -48,6 +49,7 @@ import fire_light as F  # noqa: E402
 import screen_fx_sim as SFX  # noqa: E402
 sys.path.insert(0, os.path.join(HERE, "promo2"))
 import greeting_board as GB  # noqa: E402
+import focus_ring as FR  # noqa: E402
 
 BLANK = np.zeros((40, 72), bool)
 
@@ -77,6 +79,7 @@ class Promo:
         self.vh, self.vw = self.fl.base.shape[:2]
         self.gain = float(os.environ.get("PK_SCREEN_GAIN", 2.2))
         os.environ.setdefault("PK_SCREEN_GLOW", "0.22")
+        os.environ.setdefault("PK_STATUS_GAIN", "0.7")       # the status panels a little dimmer than the keys
         d = np.load(assets)
         grp = {}
         for k in d.files:
@@ -90,7 +93,7 @@ class Promo:
         self.media = grp["media"]
         self.mark = d["mark"]
         self.end = (grp["end0"], grp["end1"])          # promo2/greeting_board.py, two phases
-        self.pre = (grp["pre0"], grp["pre1"])          # the checker squares before their letter
+        self.end_plain = grp["endp"]                   # the message without the checker
         self.letter_keys = {key for key, _ch in GB.LETTERS}
 
         def png(name):
@@ -233,24 +236,22 @@ class Promo:
             z = 1.0 + 0.22 * ease((t - 4.0) / 28.0)
             img = self.board(t, self.midi, self.st_l8, (0.5, 0.47, z), down=down)
             return fade(img, ease(t / 2.5))
-        if t < 40.5:                                   # 2: the assistant
+        if t < 39.6:                                   # 2: the assistant, at its scale from the start
             ct = t - 34.0
-            box = zoom_box((260, 300, 1514, 786), ease(ct / 1.0), 1.25)
-            return self.clip("snow_chat", ct, box)
+            return self.clip("snow_chat", ct, zoom_box((260, 300, 1514, 786), 1.0, 1.25))
         snow = self.snow_spec
         snow_t0 = 39.0                                 # the call lands while the chat shows
+        close = self.around([f"{r},{c}" for r in range(4) for c in range(7)], 3.2)   # the left half's block
         if t < 53.0:                                   # 3: it snows
-            u = (t - 40.5) / 12.5
-            left = [f"{r},{c}" for r in range(4) for c in range(7)]    # the left half's main block
-            cam = lerp_cam((0.5, 0.47, 1.15), self.around(left, 2.8), ease(u * 1.3))
+            u = (t - 39.6) / 13.4
+            cam = lerp_cam((0.5, 0.47, 1.15), close, ease(u * 1.3))
             return self.board(t, self.l1, self.st_l1, cam, fx=self.fx_at(snow, snow_t0, t))
-        if t < 58.6:                                   # 4: Settings, Keycap Size (scrolled by 2.8 s)
+        if t < 57.9:                                   # 4: Settings, Keycap Size (scrolled by 2.3 s)
             ct = t - 53.0
-            return self.clip("legend_size", ct, zoom_box((600, 460, 1540, 860), ease((ct - 1.9) / 1.0), 1.5))
-        if t < 66.4:                                   # 5: the legends grow
-            cells = self.l1_big if t >= 59.8 else self.l1
-            cam = self.around(["1,2", "2,2", "1,3", "2,3", "1,4"], 2.3)
-            return self.board(t, cells, self.st_l1, cam, fx=self.fx_at(snow, snow_t0, t))
+            return self.clip("legend_size", ct, zoom_box((600, 460, 1540, 860), ease((ct - 1.3) / 1.0), 1.5))
+        if t < 66.4:                                   # 5: the legends grow, seen as the snow was
+            cells = self.l1_big if t >= 59.1 else self.l1
+            return self.board(t, cells, self.st_l1, close, fx=self.fx_at(snow, snow_t0, t))
         if t < 81.9:                                   # 6: the greetings go onto the number row,
             ct = t - 66.4                              # all five as they happen (from 0.8 s of the take)
             return self.clip("macro_editor", 0.8 + ct, zoom_box((110, 40, 1810, 1030), ease(ct / 1.0), 1.12))
@@ -260,7 +261,9 @@ class Promo:
             cx, cy, _ = self.around(MACRO_KEYS, 2.2)
             cam = (cx + 0.02, cy - 0.09, 2.2)          # the number row in the lower half
             down = {MACRO_KEYS[k]} if 0.3 <= u < 0.55 else set()
-            img = self.board(t, cells, self.st_l1, cam, fx=self.fx_at(snow, snow_t0, t), down=down)
+            ring = FR.ink(MACRO_KEYS[k], (u - 0.3) * 1000) if u >= 0.3 else {}   # the attention ring
+            pic = {lab: (c | ring[lab] if lab in ring else c) for lab, c in cells.items()}
+            img = self.board(t, pic, self.st_l1, cam, fx=self.fx_at(snow, snow_t0, t), down=down)
             ct = k * 3.4 + min(max(u - 0.3, 0.0), 3.35)   # from the press; holds on its last frame
             a = 0.9 * ease((t - 81.9) / 0.4) * (1 - ease((t - 105.0) / 0.4))
             return self.overlay(img, self.clip("greet_chat", ct, (410, 90, 1510, 590), self.chat_size), a)
@@ -272,13 +275,12 @@ class Promo:
                 fx = self.fx_at(snow, snow_t0, t)
             elif t < 111.5:
                 fx = self.fx_at(SFX.preset("fireworks"), 109.0, t)
-            else:                                      # every screen, 3,1 and 4,3 included
-                ph = int((t - 111.5) / 1.0) % 2        # the checker and the decoration swap each second
-                end, pre = self.end[ph], self.pre[ph]
-                n = int((t - 111.9) / 0.08) + 1 if t >= 111.9 else 0  # the letters typed in
-                typed = {key for key, _ch in GB.LETTERS[:max(0, n)]}
-                cells = {lab: (end[lab] if lab in end and (lab not in self.letter_keys or lab in typed)
-                               else pre.get(lab, BLANK)) for lab in self.sc.masks}
+            else:                                      # every screen, 3,1 and 4,3 included: the
+                if t < 112.8:                          # message at once, plain; then the checker
+                    end = self.end_plain               # swapping every second
+                else:
+                    end = self.end[int((t - 112.8) / 1.0) % 2]
+                cells = {lab: end.get(lab, BLANK) for lab in self.sc.masks}
             img = self.board(t, cells, self.st_l1, cam, fx=fx)
             return fade(img, 1.0 - ease((t - 116.5) / 1.5))   # to black, then the end card
         return self.end_card(t - 118.0)

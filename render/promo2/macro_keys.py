@@ -15,11 +15,11 @@ sys.path.insert(0, HOST)
 # key, label, text, icon: the number row's keys 1..5 on the left half. The icons are
 # glyphs of the keyboard's emoji / symbol font packs, drawn above the label ("Icon above
 # the label", the Macros tab's style), as the firmware's render_macro_key() does.
-MACROS = [("0,1", "Merry", "Merry Christmas!", 0x1F384),        # Christmas tree
-          ("0,2", "Frohe", "Frohe Weihnachten!", 0x1F31F),      # glowing star
-          ("0,3", "Feliz", "Feliz Navidad!", 0x1F381),          # wrapped gift
-          ("0,4", "Buon", "Buon Natale!", 0x1F514),             # bell
-          ("0,5", "God Jul", "God Jul!", 0x1F98C)]              # reindeer
+MACROS = [("0,1", "Merry EN", "Merry Christmas!", 0x1F384),        # Christmas tree
+          ("0,2", "Frohe DE", "Frohe Weihnachten!", 0x1F31F),      # glowing star
+          ("0,3", "Feliz ES", "Feliz Navidad!", 0x1F381),          # wrapped gift
+          ("0,4", "Buon IT", "Buon Natale!", 0x1F514),             # bell
+          ("0,5", "God Jul SV", "God Jul!", 0x1F98C)]              # reindeer
 
 
 def macro_cells():

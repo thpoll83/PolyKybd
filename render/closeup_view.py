@@ -710,7 +710,8 @@ if passes:                                         # a tuning page (studio light
     for o in sc.objects:
         if o.type == "LIGHT" and not o.name.startswith("fire "):   # a fire light keeps its own group
             o.lightgroup = "sheen" if o.name == "cap sheen" else ("floor" if o.name == "cove light" else "studio")
-        elif o.type == "MESH" and ("lit legends" in o.name or "status" in o.name.lower()):
+        elif o.type == "MESH" and ("lit legends" in o.name or "status" in o.name.lower()
+                                   or "driver chips" in o.name):   # the chips' glow with the screens
             o.lightgroup = "legends"
         elif o in _leds:
             o.lightgroup = "leds"

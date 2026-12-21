@@ -67,18 +67,19 @@ def main():
         subprocess.run(["xdotool", "click", "1"], check=True)
 
     settle(1.0)
-    QCursor.setPos(*cur)
-    rec = subprocess.Popen(["ffmpeg", "-loglevel", "error", "-y", "-f", "x11grab", "-framerate", "30",
-                            "-video_size", "1920x1080", "-draw_mouse", "1", "-i", os.environ.get("DISPLAY", ":5"),
-                            "-t", "7.3", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16",
-                            "-pix_fmt", "yuv420p", out])
-    t0 = time.time()
-    log = {}
-    settle(0.4)
+    # the pointer starts ON the Keyboard section: the scene opens with the click
     nav = dlg.findChild(QListWidget, "settingsNav")
     row = next(i for i in range(nav.count()) if nav.item(i).text().strip().lower().startswith("keyboard"))
     p = nav.viewport().mapToGlobal(nav.visualItemRect(nav.item(row)).center())
-    glide(p.x(), p.y())
+    cur[:] = [p.x() + 6, p.y() + 3]
+    QCursor.setPos(*cur)
+    rec = subprocess.Popen(["ffmpeg", "-loglevel", "error", "-y", "-f", "x11grab", "-framerate", "30",
+                            "-video_size", "1920x1080", "-draw_mouse", "1", "-i", os.environ.get("DISPLAY", ":5"),
+                            "-t", "6.0", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16",
+                            "-pix_fmt", "yuv420p", out])
+    t0 = time.time()
+    log = {}
+    settle(0.35)
     click()
     log["keyboard"] = round(time.time() - t0, 2)
     settle(0.5)
@@ -119,7 +120,7 @@ def main():
     log["ok"] = round(time.time() - t0, 2)
     # not clicked: OK would close the dialog and write the setting to a keyboard that
     # is not there; the clip ends on the pointer over OK, the board takes it from there
-    settle(max(0.3, 7.0 - (time.time() - t0)))
+    settle(max(0.3, 5.7 - (time.time() - t0)))
     rec.wait()
     json.dump(log, open(os.path.splitext(out)[0] + ".json", "w"))
     print(out, log)

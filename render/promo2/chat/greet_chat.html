@@ -81,16 +81,16 @@
 <script>
 // one conversation per greeting macro, in the macro order (promo2/macro_keys.py)
 const PEOPLE = [
-  {name: "Grandma", col: "#b0573f", before: "The cookies are ready!", text: "Merry Christmas!",
-   reply: "Merry Christmas to you too! \u2665"},
-  {name: "Oma Lotte", col: "#4f7d5c", before: "Die Pl\u00e4tzchen sind fertig!", text: "Frohe Weihnachten!",
-   reply: "Danke, dir auch! \u2665"},
+  {name: "Jamie", col: "#3f7f8e", before: "Got the tree up yet?", text: "Merry Christmas!",
+   reply: "Merry Christmas to you too!", stat: "online"},
+  {name: "Papa", col: "#4f7d5c", before: "Kommst du morgen zum Essen?", text: "Frohe Weihnachten!",
+   reply: "Danke, dir auch! Bis morgen \u2665", stat: "online"},
   {name: "Abuela Carmen", col: "#9a6a2f", before: "\u00a1Ya est\u00e1n las galletas!", text: "Feliz Navidad!",
-   reply: "\u00a1Gracias, igualmente! \u2665"},
-  {name: "Nonna Rosa", col: "#7b4f8e", before: "I biscotti sono pronti!", text: "Buon Natale!",
-   reply: "Grazie, anche a te! \u2665"},
-  {name: "Mormor Ingrid", col: "#3f6c96", before: "Pepparkakorna \u00e4r klara!", text: "God Jul!",
-   reply: "Tack, detsamma! \u2665"},
+   reply: "\u00a1Gracias, igualmente! \u2665", stat: "online"},
+  {name: "Giulia", col: "#7b4f8e", before: "Ci vediamo a gennaio!", text: "Buon Natale!",
+   reply: "Grazie, anche a te!", stat: "online"},
+  {name: "Team Stockholm", col: "#3f6c96", before: "Gl\u00f6gg p\u00e5 fredag?", text: "God Jul!",
+   reply: "God jul p\u00e5 dig ocks\u00e5!", stat: "5 members"},
 ];
 const SEG = 3.4, T_TYPE = 0.15, CHAR = 0.03, T_TYPING = 1.5, T_REPLY = 2.5;
 const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
@@ -116,7 +116,7 @@ function render(t) {
   const hav = document.getElementById("hav");
   hav.style.background = p.col; hav.textContent = initials(p.name);
   document.getElementById("hname").textContent = p.name;
-  document.getElementById("hstat").textContent = (u >= T_TYPING && u < T_REPLY) ? "typing\u2026" : "online";
+  document.getElementById("hstat").textContent = (u >= T_TYPING && u < T_REPLY) ? "typing\u2026" : p.stat;
   let conv = `<div class="day">Today</div><div class="msg in">${esc(p.before)}<div class="meta">18:${12 + 7 * k}</div></div>`;
   if (sent) conv += `<div class="msg out">${esc(p.text)}<div class="meta">19:44 ${read ? "\u2713\u2713" : "\u2713"}</div></div>`;
   if (u >= T_TYPING && u < T_REPLY) {

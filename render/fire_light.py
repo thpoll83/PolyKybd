@@ -247,6 +247,11 @@ class Screens:
                 self.masks[lab] = m
         st = (seen & (raw >= 126)).astype(np.float32)
         self.status = self.down(st)[..., None]
+        # the legends pass OUTSIDE the screens: the light the displays throw on the glass
+        # edges under them, the driver chips and the caps; kept when the screens are
+        # repainted (PK_SCREEN_SPILL scales it, 0 drops it)
+        cover = np.clip(self.down(seen.astype(np.float32)) * 1.5, 0, 1)[..., None]
+        self.spill = legends * (1 - cover) * float(os.environ.get("PK_SCREEN_SPILL", 1.0))
         # the status panels, 128x64 each: 126 the left half's, 127 the right's
         self.smask = {side: seen & (raw == k) for k, side in ((126, "L"), (127, "R"))}
         self.spx = np.clip(np.floor(uv[..., 0] / np.maximum(uv[..., 2], 1e-6) * 128), 0, 127).astype(np.int16)
@@ -295,7 +300,8 @@ class Screens:
         status: {"L"/"R": 64x128 picture} painted on the panels; None keeps the pass's."""
         st = (self.legends * self.status if status is None
               else self.paint_status(status)[..., None] * self.srgb)
-        return gain * (st + self.paint(cells)[..., None] * self.rgb)
+        st = st * float(os.environ.get("PK_STATUS_GAIN", 1.0))
+        return gain * (st + self.paint(cells)[..., None] * self.rgb) + self.spill
 
 
 # the note keys of the MIDI layer (keymap _ML) at the default octave: C4..F5, as promo_prep.py
